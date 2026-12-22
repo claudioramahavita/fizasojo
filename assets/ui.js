@@ -1,0 +1,369 @@
+/* ===== Interface : navigation, fenêtres, formulaires, reçus ===== */
+'use strict';
+const IC = {
+  home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.6 3.1-6 6.5-6s6 2.4 6.5 6M16 4.6a3.5 3.5 0 0 1 0 6.8M21.5 20c-.3-2.6-1.7-4.6-3.8-5.5"/>',
+  coins: '<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6M4.5 12v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+  flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  heart: '<path d="M12 20s-7.5-4.6-9.2-9.3C1.7 7.4 3.8 4 7.2 4c2 0 3.6 1.1 4.8 2.8C13.2 5.1 14.8 4 16.8 4c3.4 0 5.5 3.4 4.4 6.7C19.5 15.4 12 20 12 20z"/>',
+  file: '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+  cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M8 3v4M16 3v4M3.5 10h17"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+  print: '<path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2"/><path d="M6 14h12v7H6z"/>',
+  xls: '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 12l6 6M15 12l-6 6"/>',
+  share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  receipt: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+  msg: '<path d="M20 12a8 8 0 0 1-11.8 7L4 20l1.1-4A8 8 0 1 1 20 12z"/>',
+  bank: '<path d="M3 10 12 4l9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>',
+  down: '<path d="M12 4v12M6 11l6 6 6-6M5 20h14"/>', up: '<path d="M12 20V8M6 13l6-6 6 6M5 4h14"/>',
+  swap: '<path d="M7 7h13l-4-4M17 17H4l4 4"/>', alert: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  tree: '<rect x="9" y="2.5" width="6" height="5" rx="1.2"/><rect x="2.5" y="16.5" width="6" height="5" rx="1.2"/><rect x="15.5" y="16.5" width="6" height="5" rx="1.2"/><path d="M12 7.5V12M5.5 16.5V12h13v4.5"/>',
+  repeat: '<path d="M17 2.5 20.5 6 17 9.5"/><path d="M3.5 11V9a3 3 0 0 1 3-3h14M7 21.5 3.5 18 7 14.5"/><path d="M20.5 13v2a3 3 0 0 1-3 3h-14"/>',
+  zin: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6M11 8v6"/>', zout: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6"/>', save: '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7M8 21v-7h8v7"/>'
+};
+const ic = (k, c = 'i') => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
+
+/* ---------- Navigation ---------- */
+const PAGES = [
+  ['dashboard', 'Tableau de bord', 'home', 'Gestion'], ['membres', 'Membres', 'users'], ['arbre', 'Arbre familial', 'tree'], ['cotisations', 'Cotisations', 'coins'],
+  ['collectes', 'Activités', 'flag'], ['aides', 'Aides de solidarité', 'heart'], ['operations', 'Opérations', 'list'],
+  ['rapports', 'Rapports', 'file', 'Pilotage'], ['agenda', 'Agenda', 'cal'], ['parametres', 'Paramètres & statuts', 'gear']
+];
+const TABS = [['dashboard', 'Accueil', 'home'], ['membres', 'Membres', 'users'], ['operations', 'Opérations', 'list'], ['rapports', 'Rapports', 'file'], ['_more', 'Plus', 'more']];
+let page = (location.hash.slice(1) || 'dashboard').split('?')[0];
+const $ = s => document.querySelector(s);
+
+function lateCount() { return S.members.filter(m => memberActive(m, today()) && obligations(m).total > 0).length; }
+function renderNav() {
+  const late = lateCount();
+  $('#sidenav').innerHTML = PAGES.map(([id, l, i, sec]) => (sec ? `<div class="nav-sec">${sec}</div>` : '') +
+    `<button class="nav ${page === id ? 'on' : ''}" onclick="go('${id}')">${ic(i)}<span>${l}</span>${id === 'membres' && late ? `<span class="badge" title="Membres avec impayés">${late}</span>` : ''}</button>`).join('');
+  $('#tabnav').innerHTML = TABS.map(([id, l, i]) => `<button class="nav ${page === id || (id === '_more' && !TABS.some(t => t[0] === page)) ? 'on' : ''}" onclick="${id === '_more' ? 'openMore()' : `go('${id}')`}">${ic(i)}<span>${l}</span></button>`).join('');
+  const org = (sel, txt) => document.querySelectorAll(sel).forEach(e => { e.textContent = txt; });
+  org('.org-name', S.settings.name); org('.org-full', S.settings.fullName || 'Association familiale'); org('.brand .logo', orgInitials());
+  $('#backup-info').innerHTML = S.settings.lastBackup ? `Dernière sauvegarde : <b>${fdate(S.settings.lastBackup)}</b>` : '<b style="color:#f3b8b8">Aucune sauvegarde</b> — pensez à sauvegarder';
+}
+function go(p) { page = p; location.hash = p; closeModal(); render(); window.scrollTo(0, 0); }
+function render() { renderNav(); $('#main').innerHTML = (S.settings.demo ? demoBanner() : '') + (Pages[page] || Pages.dashboard)(); afterRender(); }
+let afterHooks = [];
+function afterRender() { afterHooks.forEach(f => f()); afterHooks = []; }
+function demoBanner() { return `<div class="banner"><span>${ic('alert')} Vous consultez des <b>données de démonstration</b>. Quand vous êtes prêt, démarrez avec les vraies données de votre association.</span><button class="btn gold sm" onclick="openSetup()">Démarrer avec nos données</button></div>`; }
+function openMore() {
+  sheet('Plus', `<div class="grid" style="gap:6px">${PAGES.filter(p => !TABS.some(t => t[0] === p[0])).map(([id, l, i]) => `<button class="btn sec block" style="justify-content:flex-start;padding:13px" onclick="go('${id}')">${ic(i)} ${l}</button>`).join('')}
+  <button class="btn sec block" style="justify-content:flex-start;padding:13px" onclick="exportBackup()">${ic('save')} Sauvegarder les données</button></div>`, '');
+}
+
+/* ---------- Fenêtres & messages ---------- */
+function sheet(title, body, foot, wide) {
+  $('#sheet').className = 'sheet' + (wide ? ' wide' : '');
+  $('#sheet').innerHTML = `<div class="sheet-h"><h2>${title}</h2><button class="icon-btn" onclick="closeModal()" aria-label="Fermer">${ic('x')}</button></div><div class="sheet-b">${body}</div>${foot ? `<div class="sheet-f">${foot}</div>` : ''}`;
+  $('#modal').classList.add('open');
+  setTimeout(() => { const f = $('#sheet .sheet-b input:not([type=checkbox]):not([type=date]), #sheet .sheet-b select'); if (f && matchMedia('(min-width:861px)').matches) f.focus(); }, 60);
+}
+function closeModal() { $('#modal').classList.remove('open'); }
+let toastT;
+function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('show'), 2600); }
+const opt = (v, l, sel) => `<option value="${esc(v)}" ${sel ? 'selected' : ''}>${esc(l)}</option>`;
+const memberOptions = (sel, list = S.members) => list.slice().sort((a, b) => callName(a).localeCompare(callName(b))).map(m => opt(m.id, optName(m), m.id === sel)).join('');
+const amountField = (id, val, label = 'Montant (Ar)', hint = 'Saisissez le montant en ariary') => `<div class="field"><label for="${id}">${label}</label><input class="input amount-in" id="${id}" inputmode="numeric" autocomplete="off" value="${val ? num(val) : ''}" placeholder="0" oninput="fmtAmt(this)"><div class="hint" id="${id}_w" data-h="${esc(hint)}">${val ? arLettres(val) : esc(hint)}</div></div>`;
+function fmtAmt(el) { const v = parseAmt(el.value); el.value = v ? num(v) : ''; const w = $('#' + el.id + '_w'); if (w) w.textContent = v ? arLettres(v) : (w.dataset.h || ''); el.dispatchEvent(new Event('amount')); }
+const modeChips = (sel = 'Espèces', id = 'f_mode') => `<div class="field"><label>Mode de paiement</label><div class="chips" id="${id}">${MODES.map(m => `<button type="button" class="${m === sel ? 'on' : ''}" onclick="pickChip(this);syncAccount()">${m}</button>`).join('')}</div></div>`;
+const accountSelect = (sel = 'caisse', id = 'f_acc', label = 'Compte concerné') => `<div class="field"><label for="${id}">${label}</label><select class="select" id="${id}">${accounts().map(a => opt(a.id, a.name, a.id === sel)).join('')}</select></div>`;
+function pickChip(b) { b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); }
+const chipVal = id => ($(`#${id} button.on`) || {}).textContent;
+function syncAccount() { const m = chipVal('f_mode'), a = $('#f_acc'); if (m && a) a.value = MODE_ACCOUNT[m]; }
+const v = id => ($('#' + id) || {}).value;
+
+/* ---------- Choix d'une nouvelle opération : entrée, sortie ou mouvement entre caisses ---------- */
+const sensPill = t => t.type === 'in' ? '<span class="pill xs ok">Entrée</span>' : t.type === 'out' ? '<span class="pill xs ko">Sortie</span>' : '<span class="pill xs ne">Mouvement</span>';
+function openNew() {
+  const b = (fn, i, t, d) => `<button class="btn sec block" style="justify-content:flex-start;padding:12px 14px;text-align:left;gap:12px" onclick="${fn}">${ic(i)}<span><b style="display:block">${t}</b><span class="muted small" style="font-weight:500;white-space:normal">${d}</span></span></button>`;
+  const g = (t, cls, d, items) => `<div style="margin-bottom:16px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span class="pill ${cls}">${t}</span><span class="small muted">${d}</span></div><div class="grid" style="gap:8px">${items}</div></div>`;
+  sheet('Nouvelle opération',
+    g('Entrée d\'argent', 'ok', 'l\'argent arrive dans une caisse', b('openCotis()', 'coins', 'Cotisation d\'un membre', 'Mensuelle ou annuelle, avec reçu numéroté') + b('openRecurPay()', 'repeat', 'Participation à une activité mensuelle', 'Réunion, culte, caisse d\'entraide…') + b('openContrib()', 'flag', 'Contribution à une collecte', 'Fête, famadihana, travaux, mariage…') + b("openTx('in')", 'down', 'Autre entrée', 'Don, intérêts bancaires…')) +
+    g('Sortie d\'argent', 'ko', 'l\'argent quitte l\'association', b('openAide()', 'heart', 'Aide de solidarité à un membre', 'Deuil, maladie, mariage… selon le barème') + b("openTx('out','',{preset:'participation'})", 'flag', 'Participation de l\'association', 'L\'association participe à une opération précise') + b("openTx('out')", 'up', 'Autre sortie', 'Achats, frais, dépense d\'une activité…')) +
+    g('Mouvement entre caisses', 'ne', 'le total ne change pas', b("openTx('tr','',{from:'mobile',to:'caisse'})", 'swap', 'Retrait Mobile Money en espèces', 'Le Mobile Money baisse, les espèces augmentent') + b("openTx('tr','',{from:'caisse',to:'banque'})", 'bank', 'Dépôt des espèces à la banque', 'Les espèces baissent, la Caisse d\'Épargne augmente') + b("openTx('tr')", 'swap', 'Autre mouvement', 'Retrait à la banque, envoi vers Mobile Money…')));
+}
+
+/* ---------- Cotisation ---------- */
+function openCotis(mid) {
+  const list = S.members.filter(m => !m.exempt && memberActive(m, today()));
+  const m0 = mById(mid) || list[0];
+  if (!m0) return toast('Ajoutez d\'abord un membre');
+  sheet('Encaisser une cotisation', `
+    <div class="field"><label for="c_mem">Membre</label><select class="select" id="c_mem" onchange="cotisUpdate(true)">${memberOptions(m0.id, list)}</select><div class="hint" id="c_state"></div></div>
+    <div class="field"><label>Nombre de mois payés</label><div class="chips" id="c_n">${[1, 2, 3, 6, 12].map(n => `<button type="button" onclick="pickChip(this);cotisUpdate()">${n === 12 ? '12 mois (1 an)' : n + ' mois'}</button>`).join('')}</div></div>
+    ${amountField('c_amt', 0)}
+    <div class="alert ok" id="c_cover" style="margin-top:-4px"></div>
+    ${modeChips(m0.phone ? 'MVola' : 'Espèces')}
+    <div class="f2">${accountSelect(MODE_ACCOUNT[m0.phone ? 'MVola' : 'Espèces'])}<div class="field"><label for="c_date">Date</label><input class="input" type="date" id="c_date" value="${today()}"></div></div>`,
+    `<button class="btn sec" onclick="closeModal()">Annuler</button><button class="btn pri" onclick="saveCotis()">${ic('receipt')} Encaisser et éditer le reçu</button>`);
+  $('#c_amt').addEventListener('amount', cotisCover);
+  cotisUpdate(true);
+}
+function cotisUpdate(memberChanged) {
+  const m = mById(v('c_mem')), st = cotisStatus(m), fee = S.settings.fee;
+  if (memberChanged) { const n = m.plan === 'annuel' ? 12 : Math.max(1, st.monthsLate || 1); const want = [1, 2, 3, 6, 12].includes(n) ? n : 1; document.querySelectorAll('#c_n button').forEach(b => b.classList.toggle('on', parseInt(b.textContent) === want)); }
+  const n = parseInt(chipVal('c_n')) || 1; $('#c_amt').value = num(n * fee); fmtAmt($('#c_amt'));
+  $('#c_state').innerHTML = `Formule ${m.plan === 'annuel' ? 'annuelle' : 'mensuelle'} · ${st.arrears ? `<span class="bad">${st.monthsLate} mois de retard (${ar(st.arrears)})</span>` : st.advance ? `<span class="good">En avance de ${ar(st.advance)}</span>` : '<span class="good">À jour</span>'}`;
+}
+function cotisCover() {
+  const m = mById(v('c_mem')), st = cotisStatus(m), fee = S.settings.fee, amt = parseAmt(v('c_amt')), el = $('#c_cover');
+  if (!amt || !fee) { el.style.display = 'none'; return; }
+  const start = ymAdd(ymOf(m.joined), st.covered), months = Math.floor((st.paid % fee + amt) / fee);
+  el.style.display = ''; el.className = 'alert ok';
+  el.textContent = months ? `Ce paiement couvre ${months} mois : ${ymLabel(start, true)} → ${ymLabel(ymAdd(start, months - 1), true)}` : 'Paiement partiel : le mois sera complété au prochain versement';
+}
+function saveCotis() {
+  const m = mById(v('c_mem')), amt = parseAmt(v('c_amt')), fee = S.settings.fee;
+  if (!amt) return toast('Saisissez un montant');
+  const st = cotisStatus(m), start = ymAdd(ymOf(m.joined), st.covered), n = Math.floor((st.paid % fee + amt) / fee);
+  const label = n > 1 ? `Cotisation ${ymLabel(start)} → ${ymLabel(ymAdd(start, n - 1))} (${n} mois)` : n === 1 ? `Cotisation ${ymLabel(start, true)}` : 'Cotisation (versement partiel)';
+  const t = addTx({ type: 'in', amount: amt, cat: 'Cotisation', label, date: v('c_date') || today(), member: m.id, mode: chipVal('f_mode'), account: v('f_acc'), months: n });
+  render(); showReceipt(t.id); toast('Cotisation encaissée');
+}
+
+/* ---------- Contribution à une activité ---------- */
+function openContrib(cid, mid) {
+  const open = S.collectes.filter(c => !c.closed);
+  if (!open.length) { toast('Créez d\'abord une activité ou collecte'); return go('collectes'); }
+  const c0 = cById(cid) || open[0];
+  sheet('Contribution à une activité', `
+    <div class="field"><label for="k_col">Activité / collecte</label><select class="select" id="k_col" onchange="contribUpdate()">${open.map(c => opt(c.id, `${c.title} — ${ar(c.amount)} par membre`, c.id === c0.id)).join('')}</select></div>
+    <div class="field"><label for="k_mem">Membre</label><select class="select" id="k_mem" onchange="contribUpdate(true)"></select><div class="hint" id="k_state"></div></div>
+    ${amountField('k_amt', 0)}${modeChips('Espèces')}
+    <div class="f2">${accountSelect('caisse')}<div class="field"><label for="k_date">Date</label><input class="input" type="date" id="k_date" value="${today()}"></div></div>`,
+    `<button class="btn sec" onclick="closeModal()">Annuler</button><button class="btn pri" onclick="saveContrib()">${ic('receipt')} Enregistrer et éditer le reçu</button>`);
+  contribUpdate(false, mid);
+}
+function contribUpdate(memberOnly, mid) {
+  const c = cById(v('k_col'));
+  if (!memberOnly) { const ms = collecteMembers(c), unpaid = ms.filter(m => contribPaid(c, m.id) < c.amount); $('#k_mem').innerHTML = memberOptions(mid || (unpaid[0] || ms[0] || {}).id, ms.length ? ms : S.members); }
+  const m = mById(v('k_mem')); if (!m) return;
+  const rest = Math.max(0, c.amount - contribPaid(c, m.id));
+  $('#k_state').innerHTML = rest ? `Reste à verser : <b>${ar(rest)}</b>` : '<span class="good">Déjà réglé en totalité</span>';
+  $('#k_amt').value = rest ? num(rest) : ''; fmtAmt($('#k_amt'));
+}
+function saveContrib() {
+  const c = cById(v('k_col')), m = mById(v('k_mem')), amt = parseAmt(v('k_amt'));
+  if (!amt || !m) return toast('Choisissez un membre et un montant');
+  const t = addTx({ type: 'in', amount: amt, cat: 'Contribution activité', label: c.title, date: v('k_date') || today(), member: m.id, collecte: c.id, mode: chipVal('f_mode'), account: v('f_acc') });
+  render(); showReceipt(t.id); toast('Contribution enregistrée');
+}
+
+/* ---------- Aide de solidarité (barème statutaire) ---------- */
+function openAide(mid) {
+  const list = S.members.filter(m => memberActive(m, today()));
+  if (!list.length) return toast('Ajoutez d\'abord un membre');
+  sheet('Verser une aide de solidarité', `
+    <div class="field"><label for="a_mem">Membre bénéficiaire</label><select class="select" id="a_mem" onchange="aideCheck()">${memberOptions(mid || list[0].id, list)}</select></div>
+    <div class="field"><label for="a_type">Événement</label><select class="select" id="a_type" onchange="aideType()">${S.settings.aides.map(a => opt(a.id, a.label + (a.amount ? ' — ' + ar(a.amount) : ' — montant libre'))).join('')}</select><div class="hint">Montants fixés dans Paramètres &amp; statuts</div></div>
+    ${amountField('a_amt', 0, 'Montant de l\'aide (Ar)')}
+    <div id="a_elig"></div>
+    <div class="field"><label for="a_note">Précision (facultatif)</label><input class="input" id="a_note" placeholder="Ex : décès de la mère de Hery, le 12 mars"></div>
+    ${modeChips('Espèces')}
+    <div class="f2">${accountSelect('caisse', 'f_acc', 'Payé depuis')}<div class="field"><label for="a_date">Date</label><input class="input" type="date" id="a_date" value="${today()}"></div></div>`,
+    `<button class="btn sec" onclick="closeModal()">Annuler</button><button class="btn pri" onclick="saveAide()">${ic('heart')} Enregistrer l'aide</button>`);
+  $('#a_amt').addEventListener('amount', aideCheck);
+  aideType();
+}
+function aideType() { const a = S.settings.aides.find(x => x.id === v('a_type')); $('#a_amt').value = a.amount ? num(a.amount) : ''; fmtAmt($('#a_amt')); aideCheck(); }
+function aideCheck() {
+  const m = mById(v('a_mem')), amt = parseAmt(v('a_amt')), e = eligibility(m, amt, v('a_date') || today()), bal = balanceAt(today(), v('f_acc'));
+  const warnFunds = amt > bal ? `<div class="alert wa">Le compte choisi n'a que ${ar(bal)} disponibles.</div>` : '';
+  $('#a_elig').innerHTML = (e.ok ? `<div class="alert ok">Membre éligible selon les statuts${e.already ? ` · déjà ${ar(e.already)} d'aides reçues cette année` : ''}.</div>`
+    : `<div class="alert ko"><b>Conditions des statuts non remplies :</b><ul>${e.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>
+       <label class="check"><input type="checkbox" id="a_force"> Accorder quand même (décision du bureau)</label>`) + warnFunds;
+}
+function saveAide() {
+  const m = mById(v('a_mem')), amt = parseAmt(v('a_amt')), a = S.settings.aides.find(x => x.id === v('a_type'));
+  if (!amt) return toast('Saisissez le montant de l\'aide');
+  const e = eligibility(m, amt, v('a_date') || today());
+  if (!e.ok && !($('#a_force') || {}).checked) return toast('Cochez « Accorder quand même » pour valider l\'exception');
+  const nt = addTx({ type: 'out', amount: amt, cat: 'Aide de solidarité', aide: a.id, label: `${a.label} — ${m.name}`, note: v('a_note') + (!e.ok ? ' [Exception accordée par le bureau]' : ''), date: v('a_date') || today(), member: m.id, mode: chipVal('f_mode'), account: v('f_acc') });
+  closeModal(); render(); toast('Aide enregistrée'); showReceipt(nt.id);
+}
+
+/* ---------- Opération libre (et modification de toute opération) ---------- */
+let txType = 'in';
+const TR_PRESETS = { 'mobile>caisse': 'Retrait Mobile Money en espèces', 'caisse>banque': 'Dépôt des espèces à la banque', 'banque>caisse': 'Retrait d\'espèces à la banque', 'caisse>mobile': 'Dépôt d\'espèces sur Mobile Money' };
+// Frais liés à un mouvement : chacun devient une sortie (avec son propre bon), prise sur la caisse qui le paie
+const FEES = {
+  retrait: { s: 'Frais de retrait / transfert', l: 'Frais de retrait / transfert', cat: 'Frais de retrait / transfert', acc: () => [v('t_from'), v('t_to')].includes('mobile') ? 'mobile' : v('t_from') },
+  deplacement: { s: 'Déplacement', l: 'Frais de déplacement', cat: 'Frais de déplacement', acc: () => 'caisse' },
+  parking: { s: 'Parking (vélo, moto…)', l: 'Frais de parking', cat: 'Frais de parking', acc: () => 'caisse' },
+  banque: { s: 'Frais bancaires', l: 'Frais bancaires', cat: 'Frais bancaires', acc: () => 'banque' }
+};
+const ACC_MODE = { caisse: 'Espèces', mobile: 'MVola', banque: 'Virement bancaire' };
+const feeBlock = () => `<div class="field"><label>Frais liés à ce mouvement (facultatif)</label><div id="t_fees"></div>
+  <div class="chips" id="t_feeadd">${Object.entries(FEES).map(([k, f]) => `<button type="button" onclick="feeAdd('${k}')">+ ${f.s}</button>`).join('')}</div>
+  <div class="hint">Chaque frais devient une sortie, avec son propre bon, prise sur la caisse qui le paie.</div></div>`;
+let feeN = 0;
+function feeAdd(k, auto) {
+  const f = FEES[k], id = 'fee' + (++feeN), box = $('#t_fees'); if (!box) return;
+  const row = document.createElement('div'); row.className = 'fee'; row.dataset.k = k; if (auto) row.dataset.auto = '1';
+  row.innerHTML = `<div class="fee-h"><b>${f.l}</b><button type="button" class="link" onclick="this.closest('.fee').remove();txPreview()">Retirer</button></div>
+    <div class="f2"><div class="field"><label for="${id}">Montant (Ar)</label><input class="input amount-in" id="${id}" inputmode="numeric" autocomplete="off" placeholder="0" oninput="fmtAmt(this)"></div>
+    <div class="field"><label for="${id}_a">Payé depuis</label><select class="select" id="${id}_a">${accounts().map(a => opt(a.id, a.name, a.id === f.acc())).join('')}</select></div></div>`;
+  box.appendChild(row); $('#' + id).addEventListener('amount', txPreview); $('#' + id + '_a').addEventListener('change', txPreview);
+  if (!auto) $('#' + id).focus();
+  txPreview();
+}
+// Un retrait Mobile Money a toujours des frais de retrait ; le dépôt à la banque n'en a pas forcément (déplacement, parking : à ajouter si besoin)
+function feeAuto(k) {
+  document.querySelectorAll('#t_fees .fee[data-auto]').forEach(r => { if (!parseAmt(r.querySelector('input').value)) r.remove(); });
+  if (k.startsWith('mobile>') && !$('#t_fees .fee[data-k=retrait]')) feeAdd('retrait', true);
+}
+const feeRows = () => [...document.querySelectorAll('#t_fees .fee')].map(r => ({ k: r.dataset.k, amt: parseAmt(r.querySelector('input').value), acc: r.querySelector('select').value })).filter(x => x.amt > 0);
+const trMax = () => balanceAt(undefined, v('t_from')) - feeRows().filter(x => x.acc === v('t_from')).reduce((s, x) => s + x.amt, 0);
+function feeLinked(t) {
+  const l = S.tx.filter(x => x.link === t.id);
+  return l.length ? `<div class="field"><label>Frais liés</label>${l.map(x => `<div class="mv"><div><b>${esc(x.cat)}</b><span class="small muted">${esc(x.ref)} · ${esc(accName(x.account))}</span></div><span class="num bad">− ${ar(x.amount)}</span></div>`).join('')}<div class="hint">Chaque frais se modifie à part, depuis la liste des opérations.</div></div>` : '';
+}
+// Quand on change les caisses à la main : libellé, mode de paiement et frais suivent
+function trSync() {
+  const f = v('t_from'), to = v('t_to'), k = f + '>' + to, lab = $('#t_lab'), mob = [f, to].includes('mobile'), cur = chipVal('f_mode');
+  if (lab && (!lab.value.trim() || Object.values(TR_PRESETS).includes(lab.value))) lab.value = TR_PRESETS[k] || '';
+  if (mob !== (MODE_ACCOUNT[cur] === 'mobile')) document.querySelectorAll('#f_mode button').forEach(b => b.classList.toggle('on', b.textContent === (mob ? 'MVola' : 'Espèces')));
+  document.querySelectorAll('#t_pre button').forEach(b => b.classList.toggle('on', (b.getAttribute('onclick') || '').includes(`'${k}'`)));
+  feeAuto(k); txPreview();
+}
+function openTx(type = 'in', id, pre = {}) {
+  const t = id ? S.tx.find(x => x.id === id) : null; txType = t ? t.type : type;
+  const L = { in: 'Entrée d\'argent', out: 'Sortie d\'argent', tr: 'Mouvement entre caisses' };
+  const cat0 = t ? t.cat : (pre && pre.preset === 'participation') ? 'Participation de l\'association' : '';
+  const from0 = t ? t.account : (pre && pre.from) || 'mobile', to0 = t ? t.to : (pre && pre.to) || 'caisse', key0 = from0 + '>' + to0;
+  const help = { in: 'Entrée : de l\'argent arrive dans une caisse de l\'association.', out: 'Sortie : de l\'argent quitte l\'association. Indiquez à qui et pourquoi.', tr: 'Mouvement : l\'argent change seulement de caisse. Une caisse baisse, l\'autre augmente d\'autant : le total de l\'association ne change pas.' };
+  const links = `<option value="">— Aucune —</option>${S.collectes.map(c => opt(c.id, c.title, t && t.collecte === c.id)).join('')}${(S.recurring || []).map(r => opt('r:' + r.id, r.title + ' (mensuelle)', t && t.recur === r.id)).join('')}`;
+  sheet(t ? `Modifier l'opération ${t.ref}` : L[txType], `
+    ${t ? '' : `<div class="seg">${[['in', 'Entrée'], ['out', 'Sortie'], ['tr', 'Mouvement']].map(([k, l]) => `<button type="button" class="${k === txType ? 'on' : ''}" onclick="openTx('${k}')">${l}</button>`).join('')}</div>`}
+    <div class="alert ${txType === 'in' ? 'ok' : txType === 'out' ? 'ko' : 'wa'}" style="margin-top:0">${help[txType]}</div>
+    ${amountField('t_amt', t ? t.amount : 0)}
+    ${txType === 'tr' ? `${t ? '' : `<div class="field"><label>Mouvement courant</label><div class="chips" id="t_pre">${Object.entries(TR_PRESETS).map(([k, l]) => `<button type="button" class="${k === key0 ? 'on' : ''}" onclick="pickChip(this);trPreset('${k}')">${l}</button>`).join('')}</div></div>`}
+      <div class="f2">${accountSelect(from0, 't_from', 'Sort de la caisse')}${accountSelect(to0, 't_to', 'Entre dans la caisse')}</div><div class="prev" id="t_prev"></div>
+      ${t ? feeLinked(t) : feeBlock()}`
+    : `<div class="f2"><div class="field"><label for="t_cat">Nature</label><select class="select" id="t_cat">${(t && !CATS[txType].includes(t.cat) ? [t.cat] : []).concat(CATS[txType]).map(c => opt(c, c, c === cat0)).join('')}</select></div>
+        <div class="field"><label for="t_mem">Membre concerné</label><select class="select" id="t_mem"><option value="">— Aucun —</option>${memberOptions(t && t.member)}</select></div></div>
+      ${txType === 'out' ? `<div class="field"><label for="t_payee">Payé à (bénéficiaire, fournisseur, opération)</label><input class="input" id="t_payee" value="${esc(t && t.payee || '')}" placeholder="Ex : église du village, maçon, mariage de Gaby…"></div>` : ''}
+      <div class="field"><label for="t_col">Activité liée</label><select class="select" id="t_col">${links}</select></div>`}
+    <div class="field"><label for="t_lab">Libellé</label><input class="input" id="t_lab" value="${esc(t ? t.label : txType === 'tr' ? TR_PRESETS[key0] || '' : '')}" placeholder="${txType === 'out' ? 'Ex : Participation à la construction du temple' : 'Décrivez l\'opération'}"></div>
+    ${modeChips(t ? t.mode : txType === 'tr' && [from0, to0].includes('mobile') ? 'MVola' : 'Espèces')}
+    <div class="f2">${txType === 'tr' ? '<div></div>' : accountSelect(t ? t.account : 'caisse', 'f_acc', txType === 'in' ? 'Entre dans la caisse' : 'Sort de la caisse')}<div class="field"><label for="t_date">Date</label><input class="input" type="date" id="t_date" value="${t ? t.date : today()}"></div></div>${txType === 'tr' ? '' : '<div class="prev" id="t_prev"></div>'}
+    <div class="field"><label for="t_note">Justificatif / note</label><input class="input" id="t_note" value="${esc(t && t.note || '')}" placeholder="N° de facture, référence MVola, n° de bordereau…"></div>`,
+    `${t ? `<button class="btn danger" style="margin-right:auto" onclick="delTx('${t.id}')">${ic('trash')} Supprimer</button>` : ''}<button class="btn sec" onclick="closeModal()">Annuler</button><button class="btn pri" onclick="saveTx('${t ? t.id : ''}')">Enregistrer</button>`);
+  txEdit = t ? t.id : ''; txWire();
+  if (txType === 'tr' && !t) feeAuto(key0);
+}
+function trPreset(k) { const [f, t] = k.split('>'); $('#t_from').value = f; $('#t_to').value = t; $('#t_lab').value = TR_PRESETS[k]; const m = f === 'mobile' || t === 'mobile' ? 'MVola' : 'Espèces'; document.querySelectorAll('#f_mode button').forEach(b => b.classList.toggle('on', b.textContent === m)); feeAuto(k); txPreview(); }
+let txEdit = '';
+// Effet d'une opération déjà enregistrée sur une caisse (pour l'aperçu quand on la modifie)
+const accEffect = (t, a) => !t ? 0 : t.type === 'tr' ? (t.to === a ? t.amount : 0) - (t.account === a ? t.amount : 0) : t.account === a ? (t.type === 'in' ? t.amount : -t.amount) : 0;
+function txWire() {
+  const amt = $('#t_amt'); if (amt) amt.addEventListener('amount', txPreview);
+  ['f_acc', 't_from', 't_to'].forEach(id => { const e = $('#' + id); if (e) e.addEventListener('change', txType === 'tr' && !txEdit && id !== 'f_acc' ? trSync : txPreview); });
+  document.querySelectorAll('#f_mode button').forEach(b => b.addEventListener('click', () => setTimeout(txPreview)));
+  txPreview();
+}
+// Aperçu : ce que l'opération enlève ou ajoute à chaque caisse
+function txPreview() {
+  const box = $('#t_prev'); if (!box) return;
+  const amt = parseAmt(v('t_amt')), t = txEdit && S.tx.find(x => x.id === txEdit), bal = a => balanceAt(undefined, a) - accEffect(t, a);
+  const line = (a, d) => { const b = bal(a), after = b + d; return { neg: d < 0 && after < 0, h: `<div class="mv"><div><b>${esc(accName(a))}</b><span class="small muted">${ar(b)} → <b class="${after < 0 ? 'bad' : ''}">${ar(after)}</b></span></div><span class="num ${d > 0 ? 'good' : d < 0 ? 'bad' : 'muted'}">${d > 0 ? '+ ' : d < 0 ? '− ' : ''}${ar(Math.abs(d))}</span></div>` }; };
+  let ls, extra = '';
+  if (txType === 'tr') {
+    const f = v('t_from'), to = v('t_to');
+    if (f === to) { box.innerHTML = '<div class="small bad">Choisissez deux caisses différentes.</div>'; return; }
+    const fs = t ? [] : feeRows(), d = {}, add = (a, x) => { d[a] = (d[a] || 0) + x; }, tf = fs.reduce((s, x) => s + x.amt, 0), all = t ? 0 : trMax();
+    add(f, -amt); add(to, amt); fs.forEach(x => add(x.acc, -x.amt));
+    ls = Object.entries(d).map(([a, x]) => line(a, x));
+    extra = `<div class="small muted" style="margin-top:6px">${tf ? `Dont frais : − ${ar(tf)}, enregistrés comme sorties. Total de l'association : ${ar(balanceAt())} → <b>${ar(balanceAt() - tf)}</b>.` : `Total de l'association inchangé : ${ar(balanceAt())}.`}${all > 0 ? ` <button type="button" class="link" onclick="trAll()">Tout transférer (${ar(all)})</button>` : ''}</div>`;
+  } else ls = [line(v('f_acc'), txType === 'in' ? amt : -amt)];
+  box.innerHTML = `<div class="l">Effet sur les caisses</div>${ls.map(x => x.h).join('')}${extra}${ls.some(x => x.neg) ? '<div class="alert ko" style="margin:8px 0 0">Le solde deviendrait négatif : vérifiez le montant ou la caisse choisie.</div>' : ''}`;
+}
+function trAll() { const e = $('#t_amt'); e.value = Math.max(0, trMax()); fmtAmt(e); }
+function saveTx(id) {
+  const amt = parseAmt(v('t_amt')); if (!amt) return toast('Saisissez un montant');
+  const o = { amount: amt, mode: chipVal('f_mode'), date: v('t_date') || today(), note: v('t_note').trim() };
+  if (txType === 'tr') { Object.assign(o, { cat: 'Mouvement entre caisses', account: v('t_from'), to: v('t_to') }); if (o.account === o.to) return toast('Choisissez deux caisses différentes'); }
+  else { const col = v('t_col') || ''; Object.assign(o, { cat: v('t_cat'), member: v('t_mem'), account: v('f_acc'), collecte: col && !col.startsWith('r:') ? col : undefined, recur: col.startsWith('r:') ? col.slice(2) : undefined }); if (txType === 'out') o.payee = v('t_payee').trim(); }
+  o.label = v('t_lab').trim() || (txType === 'tr' ? `${accName(o.account)} → ${accName(o.to)}` : o.cat + (o.payee ? ' — ' + o.payee : o.member ? ' — ' + callName(mById(o.member)) : ''));
+  const fees = !id && txType === 'tr' ? feeRows() : [], old = id && S.tx.find(x => x.id === id), d = {}, add = (a, x) => { d[a] = (d[a] || 0) + x; };
+  if (txType === 'tr') { add(o.account, -amt); add(o.to, amt); } else add(o.account, txType === 'in' ? amt : -amt);
+  fees.forEach(x => add(x.acc, -x.amt));
+  const neg = Object.entries(d).filter(([, x]) => x < 0).map(([a, x]) => [a, balanceAt(undefined, a) - accEffect(old, a) + x]).filter(([, b]) => b < 0);
+  if (neg.length && !confirm(`Après cette opération, ${neg.map(([a, b]) => `${accName(a)} serait à ${ar(b)}`).join(' et ')}. Enregistrer quand même ?`)) return;
+  let nt;
+  if (old) { Object.assign(old, o); save(); }
+  else {
+    nt = addTx(Object.assign({ type: txType }, o));
+    for (const x of fees) addTx({ type: 'out', amount: x.amt, cat: FEES[x.k].cat, label: `${FEES[x.k].l} — ${o.label}`, date: o.date, account: x.acc, mode: x.acc === o.account ? o.mode : ACC_MODE[x.acc] || 'Espèces', note: o.note, link: nt.id });
+  }
+  closeModal(); render(); toast(old ? 'Opération modifiée' : fees.length ? `Mouvement et ${fees.length > 1 ? fees.length + ' frais enregistrés' : 'frais enregistrés'}` : 'Opération enregistrée');
+  if (nt) showReceipt(nt.id);
+}
+function delTx(id) {
+  const t = S.tx.find(x => x.id === id), l = S.tx.filter(x => x.link === id);
+  if (!confirm(`Supprimer l'opération ${t.ref} (${ar(t.amount)})${l.length ? ` et ${l.length > 1 ? `ses ${l.length} frais liés` : 'son frais lié'} (${l.map(x => `${x.ref} : ${ar(x.amount)}`).join(', ')})` : ''} ? Cette action est définitive.`)) return;
+  S.tx = S.tx.filter(x => x.id !== id && x.link !== id); save(); closeModal(); render(); toast(l.length ? 'Opération et frais supprimés' : 'Opération supprimée');
+}
+
+/* ---------- Documents : en-tête, reçu, impression ---------- */
+function docHead(title, sub) {
+  const s = S.settings;
+  return `<div class="doc-head"><div class="doc-org"><div class="logo">${esc(orgInitials())}</div><div><b>${esc(s.name)}</b>${s.fullName ? `<span class="doc-full">${esc(s.fullName)}</span>` : ''}<span>Association familiale${s.siege ? ' · ' + esc(s.siege) : ''}</span><span>${esc(s.bank)}${s.accountNo ? ' · Compte n° ' + esc(s.accountNo) : ''}${s.phone ? ' · Tél. ' + esc(s.phone) : ''}</span></div></div>
+  <div class="doc-title">${s.demo ? '<div class="demo-mark">Exemple · données fictives</div>' : ''}<h2>${title}</h2>${sub ? `<div>${sub}</div>` : ''}<div>Édité le ${fdate(today())}</div></div></div>`;
+}
+function docSign() { const s = S.settings; return `<div class="sign"><div>Le Trésorier<br><b>${esc(s.tresorier)}</b></div><div>Le Président<br><b>${esc(s.president)}</b></div></div>`; }
+// Chaque opération a sa pièce : reçu (entrée), bon de sortie (sortie), pièce de mouvement (entre caisses)
+const SENS = { in: 'Entrée d\'argent', out: 'Sortie d\'argent', tr: 'Mouvement entre caisses' };
+const docTitle = t => t.type === 'out' ? 'Bon de sortie' : t.type === 'tr' ? 'Pièce de mouvement' : t.member ? 'Reçu' : 'Pièce d\'entrée';
+const payeeOf = t => t.payee || (t.member ? offName(mById(t.member)) : '');
+const actOf = t => ((t.collecte && cById(t.collecte)) || (t.recur && rById(t.recur)) || {}).title || '';
+function receiptHtml(t) {
+  const m = mById(t.member), s = S.settings, act = actOf(t), fl = S.tx.filter(x => x.link === t.id), lk = t.link && S.tx.find(x => x.id === t.link);
+  const row = (l, val) => val ? `<tr><td>${l}</td><td>${val}</td></tr>` : '';
+  const sig = list => `<div class="sign" style="grid-template-columns:repeat(${list.length},1fr);gap:${list.length > 2 ? 18 : 40}px">${list.map(([l, n]) => `<div>${l}<br><b>${esc(n || '')}</b></div>`).join('')}</div>`;
+  let who = '', place, words, foot;
+  if (t.type === 'tr') {
+    who = `<p>De <b>${esc(accName(t.account))}</b> vers <b>${esc(accName(t.to))}</b></p>`;
+    place = row('Sort de', `<b>${esc(accName(t.account))}</b> <span class="bad">− ${ar(t.amount)}</span>`) + row('Entre dans', `<b>${esc(accName(t.to))}</b> <span class="good">+ ${ar(t.amount)}</span>`);
+    words = 'Arrêtée la présente pièce à la somme de';
+    foot = `<p class="small muted" style="margin-top:12px">Ce mouvement déplace l'argent d'une caisse à l'autre : le total de l'association ne change pas${fl.length ? ' (les frais liés sont des sorties, chacune avec son propre bon)' : ''}.</p>` + sig([['Le Trésorier', s.tresorier], ['Le Président', s.president]]);
+  } else if (t.type === 'out') {
+    who = `<p>Payé à : <b>${esc(payeeOf(t) || '—')}</b></p>`;
+    place = row('Sort de', `<b>${esc(accName(t.account))}</b>`);
+    words = 'Arrêté le présent bon à la somme de';
+    foot = sig([['Le Trésorier', s.tresorier], ['Le Président', s.president], ['Le Bénéficiaire', payeeOf(t)]]);
+  } else {
+    who = m ? `<p>Reçu de : <b>${esc(offName(m))}</b></p>` : '';
+    place = row('Entre dans', `<b>${esc(accName(t.account))}</b>`);
+    words = m ? 'Arrêté le présent reçu à la somme de' : 'Arrêtée la présente pièce à la somme de';
+    foot = `<div class="sign" style="grid-template-columns:1fr"><div style="max-width:240px;margin-left:auto">Le Trésorier<br><b>${esc(s.tresorier)}</b></div></div>`;
+  }
+  return `<div class="doc receipt" style="margin:0 auto">${docHead(docTitle(t), `N° ${esc(t.ref)}`)}
+  <div class="sens ${t.type}">${SENS[t.type]}</div>${who}
+  <div class="big">${ar(t.amount)}</div><p><i>${words} : ${arLettres(t.amount)}.</i></p>
+  <table style="margin-top:14px"><tbody>
+   ${row('Objet', `<b>${esc(t.label)}</b>`)}${t.type === 'tr' ? '' : row('Nature', esc(t.cat))}${row('Activité', esc(act))}
+   ${row('Date', fdateL(t.date))}${row('Mode de paiement', esc(t.mode || ''))}${place}${row('Ancien n°', t.refWas ? `${esc(t.refWas)} <span class="small">(changé à la synchronisation : ce numéro avait aussi été donné sur un autre appareil)</span>` : '')}${row('Justificatif / note', esc(t.note || ''))}${row('Lié au mouvement', lk ? `${esc(lk.ref)} — ${esc(lk.label)}` : '')}${row(fl.length > 1 ? 'Frais liés' : 'Frais lié', fl.map(x => `${esc(x.ref)} · ${esc(x.cat)} : <span class="bad">− ${ar(x.amount)}</span> (${esc(accName(x.account))})`).join('<br>'))}</tbody></table>${foot}</div>`;
+}
+function showReceipt(id) {
+  const t = S.tx.find(x => x.id === id); if (!t) return;
+  sheet(`${docTitle(t)} ${t.ref}`, `<div class="paper" style="padding:22px">${receiptHtml(t)}</div>`,
+    `<button class="btn sec" onclick="shareReceipt('${t.id}')">${ic('msg')} Envoyer par WhatsApp</button><button class="btn pri" onclick="printHtml(receiptHtml(S.tx.find(x=>x.id==='${t.id}')))">${ic('print')} Imprimer / PDF</button>`, true);
+}
+function shareReceipt(id) {
+  const t = S.tx.find(x => x.id === id), m = mById(t.member), act = actOf(t);
+  const lines = t.type === 'tr'
+    ? [`${accName(t.account)} → ${accName(t.to)} : *${ar(t.amount)}*`, `(${arLettres(t.amount)})`, `Objet : ${t.label}`, `Date : ${fdate(t.date)}`, 'L\'argent change seulement de caisse : le total de l\'association ne change pas.']
+    : t.type === 'out'
+      ? [`Montant : *${ar(t.amount)}* (${arLettres(t.amount)})`, `Payé à : ${payeeOf(t) || '—'}`, `Objet : ${t.label}`, `Nature : ${t.cat}`, act && `Activité : ${act}`, `Date : ${fdate(t.date)} · sort de : ${accName(t.account)}`]
+      : [m && `Reçu de : ${offName(m)}`, `Montant : *${ar(t.amount)}* (${arLettres(t.amount)})`, `Objet : ${t.label}`, act && `Activité : ${act}`, `Date : ${fdate(t.date)} · ${t.mode || ''}`, m && 'Merci pour votre contribution !'];
+  shareText(`*${S.settings.name}* — ${docTitle(t)} N° ${t.ref}\n${SENS[t.type]}\n` + lines.filter(Boolean).join('\n'), docTitle(t) + ' ' + t.ref, m && m.phone);
+}
+function printHtml(html) { $('#print').innerHTML = `<div class="paper">${html}</div>`; setTimeout(() => window.print(), 50); }

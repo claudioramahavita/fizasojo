@@ -1,0 +1,134 @@
+/* ===== Pages : tableau de bord, membres, fiche membre, cotisations ===== */
+'use strict';
+const Pages = {};
+const head = (title, sub, actions = '') => `<div class="page-h"><div><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div><div class="actions-row desk">${actions}</div></div>`;
+const avatar = m => `<div class="av" style="background:${['#142d52', '#7a5a14', '#1f6f50', '#5b3f9e', '#9a3b2f', '#2b6aa3', '#6b6f19'][(m.name.charCodeAt(0) + m.name.length) % 7]}">${esc(initials(callName(m)))}</div>`;
+const who = (m, sub) => `<div class="who">${avatar(m)}<div style="min-width:0"><b>${esc(callName(m))}</b><span>${esc(sub ?? (m.nick ? m.name : m.role))}</span></div></div>`;
+function statusPill(m, ob) {
+  if (!memberActive(m, today())) return '<span class="pill ne">Sorti</span>';
+  if (ob.total > 0) return `<span class="pill ko">Doit ${ar(ob.total)}</span>`;
+  if (m.exempt) return '<span class="pill ne">Exonéré</span>';
+  if (ob.cotis.advance > 0) return `<span class="pill go">En avance</span>`;
+  return '<span class="pill ok">À jour</span>';
+}
+function reminderText(m) {
+  const ob = obligations(m), s = S.settings;
+  return `Bonjour ${callName(m)},\npetit rappel de la part de *${s.name}* : il reste *${ar(ob.total)}* à régler.\n` +
+    ob.items.map(i => `• ${i.label} : ${ar(i.amount)}`).join('\n') +
+    `\n\nVous pouvez payer en espèces auprès du trésorier${s.tresorier ? ' (' + s.tresorier + ')' : ''} ou par Mobile Money${s.phone ? ' au ' + s.phone : ''}. Merci pour votre soutien à la famille !`;
+}
+function remind(id) { const m = mById(id); shareText(reminderText(m), 'Rappel ' + S.settings.name, m.phone); }
+
+/* ---------- Tableau de bord ---------- */
+Pages.dashboard = () => {
+  const t = today(), ym = ymOf(t), s = S.settings, tot = balanceAt(t);
+  const mtx = S.tx.filter(x => x.date.startsWith(ym) && !x.opening);
+  const rin = mtx.filter(x => x.type === 'in').reduce((a, x) => a + x.amount, 0), rout = mtx.filter(x => x.type === 'out').reduce((a, x) => a + x.amount, 0);
+  const act = members().filter(m => memberActive(m, t)), payers = act.filter(m => !m.exempt), upd = payers.filter(m => cotisStatus(m).arrears === 0).length;
+  const debtors = act.map(m => ({ m, ob: obligations(m) })).filter(x => x.ob.total > 0).sort((a, b) => b.ob.total - a.ob.total);
+  const dueTotal = debtors.reduce((a, x) => a + x.ob.total, 0);
+  const recent = S.tx.slice().sort((a, b) => b.date.localeCompare(a.date) || b.ref.localeCompare(a.ref)).slice(0, 6);
+  const openC = S.collectes.filter(c => !c.closed).slice(0, 3), ev = S.events.filter(e => e.date >= t).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
+  const hour = new Date().getHours();
+  return head(`${hour < 12 ? 'Bonjour' : hour < 18 ? 'Bon après-midi' : 'Bonsoir'}`, `Situation de ${esc(s.name)} au ${fdateL(t)}`,
+      `<button class="btn sec" onclick="go('rapports')">${ic('file')} Rapports</button><button class="btn pri" onclick="openNew()">${ic('plus')} Nouvelle opération</button>`) + `
+  <div class="grid g21" style="margin-bottom:16px">
+    <div class="card hero"><div class="l">${ic('bank')} Trésorerie totale de l'association</div><div class="big">${ar(tot)}</div>
+      <div class="accs">${accounts().map(a => `<div class="acc"><span>${esc(a.name)}</span><b>${ar(balanceAt(t, a.id))}</b></div>`).join('')}</div>
+      <div class="btns"><button class="btn gold sm" onclick="openCotis()">${ic('coins')} Encaisser une cotisation</button><button class="btn glass sm" onclick="openAide()">${ic('heart')} Verser une aide</button><button class="btn glass sm" onclick="openTx('tr')">${ic('swap')} Mouvement entre caisses</button><button class="btn glass sm" onclick="openNew()">${ic('plus')} Autre</button></div></div>
+    <div class="card"><div class="card-h"><div><h3>À relancer</h3><div class="sub">${debtors.length} membre${debtors.length > 1 ? 's' : ''} · ${ar(dueTotal)} au total</div></div><button class="btn ghost sm" onclick="openReport('impayes')">Rapport</button></div>
+      ${debtors.slice(0, 5).map(({ m, ob }) => `<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line-2)">${who(m, ob.items.map(i => i.kind === 'Cotisation' ? `${ob.cotis.monthsLate} mois` : i.label).join(' · '))}<b class="num nowrap" style="margin-left:auto">${ar(ob.total)}</b><button class="icon-btn" title="Envoyer un rappel" onclick="remind('${m.id}')">${ic('msg')}</button></div>`).join('') || '<div class="empty">Tout le monde est à jour.</div>'}
+      ${debtors.length > 5 ? `<button class="btn sec sm block" style="margin-top:10px" onclick="go('membres')">Voir les ${debtors.length} membres</button>` : ''}</div>
+  </div>
+  <div class="grid g4" style="margin-bottom:16px">
+    <div class="card tile"><div class="l">${ic('down')} Entrées du mois</div><div class="v">${ar(rin)}</div><div class="d">${cap(ymLabel(ym, true))}</div></div>
+    <div class="card tile"><div class="l">${ic('up')} Sorties du mois</div><div class="v">${ar(rout)}</div><div class="d">dont aides : ${ar(mtx.filter(x => x.cat === 'Aide de solidarité').reduce((a, x) => a + x.amount, 0))}</div></div>
+    <div class="card tile"><div class="l">${ic('coins')} Cotisations à jour</div><div class="v">${upd} / ${payers.length}</div><div class="prog g" style="margin-top:8px"><i style="width:${payers.length ? upd / payers.length * 100 : 0}%"></i></div></div>
+    <div class="card tile"><div class="l">${ic('alert')} Reste à encaisser</div><div class="v">${ar(dueTotal)}</div><div class="d">cotisations et activités</div></div>
+  </div>
+  <div class="grid g21" style="margin-bottom:16px">
+    ${chartCard('ch-dash', 'Entrées et sorties d\'argent', '12 derniers mois, hors mouvements entre caisses', monthlyRows(ymAdd(ym, -11), 12))}
+    <div class="card"><div class="card-h"><h3>Activités en cours</h3><button class="btn ghost sm" onclick="go('collectes')">Tout voir</button></div>
+      ${(S.recurring || []).filter(recActive).map(recDashLine).join('')}${openC.map(c => { const st = collecteStatus(c); return `<div style="padding:9px 0;border-bottom:1px solid var(--line-2);cursor:pointer" onclick="openCollecteDetail('${c.id}')"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(c.title)}</b><span class="muted small nowrap">${st.payers}/${st.members.length} ont payé</span></div><div class="prog" style="margin:7px 0 4px"><i style="width:${st.rate * 100}%"></i></div><div class="small muted">${ar(st.received)} reçus sur ${ar(st.expected)} · échéance ${fdate(c.date)}</div></div>`; }).join('') || ((S.recurring || []).some(recActive) ? '' : '<div class="empty">Aucune activité en cours</div>')}
+      <div class="card-h" style="margin:16px 0 6px"><h3>Prochains rendez-vous</h3></div>
+      ${ev.map(e => `<div style="display:flex;gap:10px;padding:7px 0"><div class="pill go" style="min-width:64px;justify-content:center">${fdate(e.date).slice(0, 5)}</div><div><b>${esc(e.title)}</b><div class="small muted">${esc(e.place)}</div></div></div>`).join('') || '<div class="muted small">Aucun événement prévu</div>'}
+    </div>
+  </div>
+  <div class="card"><div class="card-h"><h3>Dernières opérations</h3><button class="btn ghost sm" onclick="go('operations')">Journal complet</button></div>${txTable(recent, true)}</div>`;
+};
+
+/* ---------- Tableau d'opérations (réutilisé) ---------- */
+const txFlow = t => t.type === 'tr' ? `${accName(t.account)} → ${accName(t.to)}` : (t.type === 'in' ? 'Entre dans : ' : 'Sort de : ') + accName(t.account);
+function txTable(list, compactView, acc) {
+  if (!list.length) return '<div class="empty">Aucune opération</div>';
+  return `<div class="tbl-wrap"><table class="tbl cards"><thead><tr><th>Opération</th><th>Date</th>${compactView ? '' : '<th>Nature</th><th>Caisse · mode</th>'}<th class="n">Montant</th><th></th></tr></thead><tbody>
+  ${list.map(t => { const m = mById(t.member);
+    // Avec un filtre sur une caisse, un mouvement est une entrée ou une sortie de cette caisse
+    const dir = t.type === 'tr' ? (acc && t.to === acc ? 'in' : acc && t.account === acc ? 'out' : 'tr') : t.type, sign = dir === 'in' ? '+' : dir === 'out' ? '−' : '⇄ ';
+    const sub = t.type === 'out' && t.payee ? `Payé à : ${t.payee}${m ? ' · ' + callName(m) : ''}` : m ? callName(m) : t.type === 'tr' && compactView ? txFlow(t) : '';
+    return `<tr><td class="main-cell" data-l=""><div><div class="op-top"><span class="ref">${esc(t.ref)}</span>${sensPill(t)}</div><div style="font-weight:600">${esc(t.label)}</div>${sub ? `<div class="small muted">${esc(sub)}</div>` : ''}</div></td>
+    <td data-l="Date" class="nowrap">${fdate(t.date)}</td>
+    ${compactView ? '' : `<td data-l="Nature">${esc(t.type === 'tr' ? 'Mouvement entre caisses' : t.cat)}</td><td data-l="Caisse · mode" class="small">${esc(txFlow(t))}<br><span class="muted">${esc(t.mode || '')}</span></td>`}
+    <td data-l="Montant" class="n nowrap amt-${dir}">${sign}${ar(t.amount)}</td>
+    <td class="n" data-l=""><div class="row-act">${t.opening ? '' : `<button class="icon-btn" title="${docTitle(t)}" onclick="showReceipt('${t.id}')">${ic('receipt')}</button>`}<button class="icon-btn" title="Modifier" onclick="openTx('${t.type}','${t.id}')">${ic('edit')}</button></div></td></tr>`; }).join('')}
+  </tbody></table></div>`;
+}
+// Ligne « libellé » en première colonne : sur ordinateur on affiche la référence avec le libellé
+Pages.membres = () => {
+  const q = (window.mq || '').toLowerCase(), f = window.mf || 'tous', t = today();
+  let list = members().map(m => ({ m, ob: obligations(m) }));
+  const counts = { tous: list.length, retard: list.filter(x => x.ob.total > 0 && memberActive(x.m, t)).length, ajour: list.filter(x => !x.ob.total && memberActive(x.m, t)).length, sortis: list.filter(x => !memberActive(x.m, t)).length };
+  if (q) list = list.filter(x => memberText(x.m).includes(q));
+  if (f === 'retard') list = list.filter(x => x.ob.total > 0 && memberActive(x.m, t)); else if (f === 'ajour') list = list.filter(x => !x.ob.total && memberActive(x.m, t)); else if (f === 'sortis') list = list.filter(x => !memberActive(x.m, t));
+  list.sort((a, b) => callName(a.m).localeCompare(callName(b.m)));
+  return head('Membres', `${counts.tous} membres · ${counts.retard} avec des impayés`, `<button class="btn sec" onclick="go('arbre')">${ic('tree')} Arbre familial</button><button class="btn sec" onclick="openReport('impayes')">${ic('file')} Rapport des impayés</button><button class="btn pri" onclick="openMember()">${ic('plus')} Ajouter un membre</button>`) + `
+  <div class="filters"><input class="input grow" type="search" placeholder="Rechercher un nom, un surnom, un foyer, un téléphone…" value="${esc(window.mq || '')}" oninput="window.mq=this.value;render();const i=document.querySelector('.filters input');i.focus();i.setSelectionRange(i.value.length,i.value.length)">
+    <div class="tabs">${[['tous', 'Tous'], ['retard', 'Impayés'], ['ajour', 'À jour'], ['sortis', 'Sortis']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" onclick="window.mf='${k}';render()">${l} (${counts[k]})</button>`).join('')}</div></div>
+  <div class="card flat-m"><div class="tbl-wrap"><table class="tbl cards"><thead><tr><th>Membre</th><th>Foyer</th><th>Inscription</th><th>Formule</th><th>Situation</th><th class="n"></th></tr></thead><tbody>
+  ${list.map(({ m, ob }) => `<tr><td class="main-cell" data-l="" style="cursor:pointer" onclick="openMemberCard('${m.id}')">${who(m, (m.nick ? m.name + ' · ' : '') + m.role)}</td>
+    <td data-l="Foyer">${esc(m.foyer || '—')}</td><td data-l="Inscription" class="nowrap">${fdate(m.joined)}</td>
+    <td data-l="Formule">${m.exempt ? 'Exonéré' : m.plan === 'annuel' ? 'Annuelle' : 'Mensuelle'}</td><td data-l="Situation">${statusPill(m, ob)}</td>
+    <td class="n" data-l=""><div class="row-act">${ob.total ? `<button class="icon-btn" title="Envoyer un rappel WhatsApp" onclick="remind('${m.id}')">${ic('msg')}</button>` : ''}${!m.exempt && memberActive(m, t) ? `<button class="icon-btn" title="Encaisser" onclick="openCotis('${m.id}')">${ic('coins')}</button>` : ''}<button class="icon-btn" title="Fiche du membre" onclick="openMemberCard('${m.id}')">${ic('file')}</button><button class="icon-btn" title="Modifier" onclick="openMember('${m.id}')">${ic('edit')}</button></div></td></tr>`).join('') || `<tr><td colspan="6"><div class="empty">Aucun membre${q ? ' ne correspond à la recherche' : ' : ajoutez le premier'}</div></td></tr>`}
+  </tbody></table></div></div><button class="btn pri block" style="margin-top:14px" onclick="openMember()">${ic('plus')} Ajouter un membre</button>`;
+};
+
+/* ---------- Fiche d'un membre ---------- */
+function openMemberCard(id) {
+  const m = mById(id), ob = obligations(m), cs = ob.cotis, pays = S.tx.filter(t => t.member === id && t.type === 'in').sort((a, b) => b.date.localeCompare(a.date));
+  const aides = aidesOf(id).sort((a, b) => b.date.localeCompare(a.date)), aideTot = aides.reduce((s, t) => s + t.amount, 0);
+  sheet(esc(callName(m)), `<div style="margin:-4px 0 14px">${who(m, `${m.nick ? m.name + ' · ' : ''}${m.role}${m.foyer ? ' · ' + m.foyer : ''}`)}</div>
+   <div class="grid g3" style="gap:10px;margin-bottom:14px">
+    <div class="card tile" style="padding:12px"><div class="l">Inscrit le</div><div class="v" style="font-size:16px">${fdate(m.joined)}</div><div class="d">${m.exempt ? 'Exonéré de cotisation' : m.plan === 'annuel' ? 'Formule annuelle' : 'Formule mensuelle'}</div></div>
+    <div class="card tile" style="padding:12px"><div class="l">Cotisations</div><div class="v" style="font-size:16px">${m.exempt ? '—' : cs.paidUntil ? 'Payé jusqu\'à ' + ymLabel(cs.paidUntil) : 'Rien payé'}</div><div class="d">${ar(cs.paid)} versés depuis l'inscription</div></div>
+    <div class="card tile" style="padding:12px"><div class="l">Reste dû</div><div class="v ${ob.total ? 'bad' : 'good'}" style="font-size:16px">${ar(ob.total)}</div><div class="d">${ob.total ? ob.items.length + ' obligation(s)' : 'À jour'}</div></div></div>
+   ${ob.items.length ? `<div class="alert ko"><b>Obligations non remplies</b><ul>${ob.items.map(i => `<li>${esc(i.label)} : <b>${ar(i.amount)}</b></li>`).join('')}</ul></div>` : ''}
+   ${familyLinks(m)}
+   <h4 style="margin:16px 0 6px">Aides reçues (${ar(aideTot)})</h4>
+   ${aides.length ? aides.map(t => `<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line-2)"><span>${fdate(t.date)} · ${esc((S.settings.aides.find(a => a.id === t.aide) || {}).label || t.label)}</span><b class="num">${ar(t.amount)}</b></div>`).join('') : '<div class="muted small">Aucune aide reçue</div>'}
+   <h4 style="margin:16px 0 6px">Derniers paiements</h4>
+   ${pays.slice(0, 8).map(t => `<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line-2)"><span><span class="ref">${t.ref}</span> ${fdate(t.date)} · ${esc(t.label)}</span><b class="num good">${ar(t.amount)}</b></div>`).join('') || '<div class="muted small">Aucun paiement</div>'}`,
+   `${ob.total ? `<button class="btn sec" onclick="remind('${id}')">${ic('msg')} Rappel WhatsApp</button>` : ''}<button class="btn sec" onclick="closeModal();openReport('releve','${id}')">${ic('file')} Relevé imprimable</button><button class="btn sec" onclick="openMember('${id}')">${ic('edit')} Modifier</button>${!m.exempt && memberActive(m, today()) ? `<button class="btn pri" onclick="openCotis('${id}')">${ic('coins')} Encaisser</button>` : ''}`, true);
+}
+
+/* ---------- Cotisations : grille annuelle ---------- */
+Pages.cotisations = () => {
+  const y = window.cy || today().slice(0, 4), fee = S.settings.fee, t = today();
+  const list = members().filter(m => m.joined && m.joined.slice(0, 4) <= y && (!m.left || m.left.slice(0, 4) >= y)).sort((a, b) => callName(a).localeCompare(callName(b)));
+  const end = y === t.slice(0, 4) ? t : `${y}-12-31`;
+  const recu = S.tx.filter(x => x.cat === 'Cotisation' && x.date.startsWith(y)).reduce((s, x) => s + x.amount, 0);
+  const late = list.filter(m => !m.exempt && cotisStatus(m, end).arrears > 0);
+  const years = [...new Set(S.tx.map(x => x.date.slice(0, 4)).concat(t.slice(0, 4)))].sort();
+  const lab = { paid: '✓', partial: '½', late: '!', todo: '', na: '–' }, tt = { paid: 'Payé', partial: 'Paiement partiel', late: 'En retard', todo: 'À venir', na: 'Non concerné' };
+  return head(`Cotisations ${y}`, `Tarif fixe : ${ar(fee)} par mois, soit ${ar(fee * 12)} par an`, `<button class="btn sec" onclick="openReport('impayes')">${ic('file')} Rapport des impayés</button><button class="btn pri" onclick="openCotis()">${ic('coins')} Encaisser</button>`) + `
+  <div class="filters"><div class="tabs">${years.map(k => `<button class="${k === y ? 'on' : ''}" onclick="window.cy='${k}';render()">${k}</button>`).join('')}</div></div>
+  <div class="grid g3" style="margin-bottom:16px">
+    <div class="card tile"><div class="l">Encaissé en ${y}</div><div class="v">${ar(recu)}</div></div>
+    <div class="card tile"><div class="l">Membres en retard</div><div class="v">${late.length}</div><div class="d">${late.map(m => esc(callName(m))).slice(0, 4).join(', ')}${late.length > 4 ? '…' : ''}</div></div>
+    <div class="card tile"><div class="l">Retard cumulé</div><div class="v bad">${ar(late.reduce((s, m) => s + cotisStatus(m, end).arrears, 0))}</div></div></div>
+  <div class="card"><div class="card-h"><h3>Suivi mois par mois</h3><div class="legend">${['paid', 'partial', 'late', 'todo'].map(k => `<span><span class="dot ${k}">${lab[k]}</span>${tt[k]}</span>`).join('')}</div></div>
+  <div class="tbl-wrap"><table class="tbl mgrid"><thead><tr><th>Membre</th>${Array.from({ length: 12 }, (_, i) => `<th style="text-align:center">${toDate(`${y}-${pad(i + 1)}-01`).toLocaleDateString('fr-FR', { month: 'narrow' })}</th>`).join('')}<th class="n">Situation</th></tr></thead><tbody>
+  ${list.map(m => { const st = cotisStatus(m, end); return `<tr><td style="white-space:nowrap"><b>${esc(callName(m))}</b><div class="small muted">${m.exempt ? 'Exonéré' : m.plan === 'annuel' ? 'Annuelle' : 'Mensuelle'}</div></td>
+    ${Array.from({ length: 12 }, (_, i) => { const k = monthState(m, `${y}-${pad(i + 1)}`, cotisStatus(m)); return `<td class="m"><span class="dot ${k}" title="${tt[k]}">${lab[k]}</span></td>`; }).join('')}
+    <td class="n">${m.exempt ? '<span class="pill ne">Exonéré</span>' : st.arrears ? `<button class="btn danger sm" onclick="openCotis('${m.id}')">${ar(st.arrears)}</button>` : '<span class="pill ok">À jour</span>'}</td></tr>`; }).join('') || '<tr><td colspan="14"><div class="empty">Aucun membre cette année</div></td></tr>'}
+  </tbody></table></div></div>`;
+};

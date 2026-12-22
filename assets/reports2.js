@@ -1,0 +1,98 @@
+/* ===== Rapports (suite) : journal, aides, activité, relevé de membre, annuaire + page Rapports ===== */
+'use strict';
+Rep.journal = p => {
+  const acc = RP.account, start = balanceAt(dayBefore(p.from), acc || undefined);
+  const list = S.tx.filter(t => inPeriod(t, p) && (!acc || t.account === acc || t.to === acc)).sort((a, b) => a.date.localeCompare(b.date) || a.ref.localeCompare(b.ref));
+  let bal = start, tin = 0, tout = 0;
+  const lines = list.map(t => {
+    let i = 0, o = 0;
+    if (t.type === 'tr') { if (acc === t.to) i = t.amount; else if (acc === t.account) o = t.amount; } else if (t.type === 'in') i = t.amount; else o = t.amount;
+    bal += i - o; tin += i; tout += o;
+    const m = mById(t.member), n = t.payee || (m ? callName(m) : '');
+    const sens = t.type === 'tr' ? (acc ? (i ? 'Entrée' : 'Sortie') + ' (mouvement)' : 'Mouvement') : t.type === 'in' ? 'Entrée' : 'Sortie';
+    return { t, i, o, bal, sens, lib: t.label + (n && !t.label.includes(n) ? ` — ${n}` : '') + (t.type === 'tr' ? ` (${accName(t.account)} → ${accName(t.to)}${acc ? '' : ' : ' + ar(t.amount) + ', total inchangé'})` : '') };
+  });
+  const trs = list.filter(t => t.type === 'tr'), accLbl = acc ? accName(acc) : 'Toutes les caisses';
+  const sc = s => `<span style="font-weight:600;color:${s.startsWith('Entrée') ? '#1d7a4f' : s.startsWith('Sortie') ? '#b4372b' : '#555'}">${s}</span>`;
+  const check = { banque: ' À comparer avec le relevé de la banque.', caisse: ' À comparer avec les espèces réellement comptées.', mobile: ' À comparer avec le solde affiché sur le téléphone Mobile Money.' }[acc] || '';
+  const body = kpis([['Solde au ' + fdate(p.from), ar(start)], ['Entrées', ar(tin), 'good'], ['Sorties', ar(tout)], ['Solde au ' + fdate(p.to), ar(bal)]]) +
+    `<h4>${esc(accLbl)}</h4>${htbl(['N° pièce', 'Date', 'Sens', 'Libellé', 'Entrée·', 'Sortie·', 'Solde·'],
+      [['', fdate(dayBefore(p.from)), '', '<i>Solde reporté</i>', '', '', ar(start)], ...lines.map(l => [`<span style="font-family:monospace">${esc(l.t.ref)}</span>`, fdate(l.t.date), sc(l.sens), `${esc(l.lib)}${l.t.mode ? ` <span style="color:#777">· ${esc(l.t.mode)}</span>` : ''}`, l.i ? ar(l.i) : '', l.o ? ar(l.o) : '', ar(l.bal)])],
+      ['Totaux', '', '', `${lines.length} opérations`, ar(tin), ar(tout), ar(bal)])}
+    <div class="stmt">Solde au ${fdateL(p.to)} : <b>${ar(bal)}</b> (${arLettres(bal)}).${check}${!acc && trs.length ? ` Les ${trs.length} mouvement(s) entre caisses (${ar(sum(trs))}) ne changent pas le total : chacun est une sortie pour une caisse et une entrée pour l'autre.` : ''}</div>`;
+  const rows = [...xhead('Journal — ' + accLbl, p), H(['N° pièce', 'Date', 'Sens', 'Libellé', 'Nature', 'Membre (surnom)', 'Payé à', 'Mode', 'Caisse', 'Entrée', 'Sortie', 'Solde']),
+    ['', XD(dayBefore(p.from)), '', 'Solde reporté', '', '', '', '', '', '', '', XM(start)],
+    ...lines.map(l => { const m = mById(l.t.member); return [l.t.ref, XD(l.t.date), l.sens, l.t.label, l.t.cat, m ? callName(m) : '', l.t.payee || '', l.t.mode || '', txFlow(l.t).replace(/^(Entre dans|Sort de) : /, ''), l.i ? XM(l.i) : '', l.o ? XM(l.o) : '', XM(l.bal)]; }),
+    [XB('Totaux'), '', '', '', '', '', '', '', '', XMB(tin), XMB(tout), XMB(bal)]];
+  const text = `📒 *${S.settings.name} — ${accLbl}*\nPériode ${p.label}\nSolde de départ : ${ar(start)}\n⬆️ Entrées : ${ar(tin)}\n⬇️ Sorties : ${ar(tout)}${!acc && trs.length ? `\n⇄ Mouvements entre caisses : ${ar(sum(trs))} (total inchangé)` : ''}\n*Solde final : ${ar(bal)}*\n(${lines.length} opérations)`;
+  return { title: 'Journal des opérations', sub: esc(accLbl) + ' · période ' + p.label, body, sheets: [{ name: 'Journal', cols: [13, 11, 18, 42, 22, 20, 22, 14, 30, 14, 14, 15], rows }], text, sign: true };
+};
+Rep.aides = p => {
+  const list = S.tx.filter(t => t.cat === 'Aide de solidarité' && inPeriod(t, p)).sort((a, b) => a.date.localeCompare(b.date)), T = sum(list);
+  const lbl = t => (S.settings.aides.find(a => a.id === t.aide) || {}).label || t.label;
+  const by = Object.entries(list.reduce((o, t) => { (o[lbl(t)] ||= []).push(t); return o; }, {}));
+  const body = kpis([['Aides versées', list.length], ['Montant total', ar(T)], ['Bénéficiaires', new Set(list.map(t => t.member)).size], ['Fonds restants', ar(balanceAt(p.to))]]) +
+    `<h4>Par type d'événement</h4>${htbl(['Événement', 'Nombre·', 'Montant·'], by.map(([k, a]) => [esc(k), a.length, ar(sum(a))]), ['Total', list.length, ar(T)])}
+    <h4>Détail</h4>${htbl(['Date', 'Bénéficiaire', 'Événement', 'Précision', 'Montant·'], list.map(t => [fdate(t.date), esc(offName(mById(t.member))), esc(lbl(t)), esc(t.note || ''), ar(t.amount)]), ['Total', '', '', '', ar(T)])}`;
+  const rows = [...xhead('Aides de solidarité', p), H(['Date', 'Bénéficiaire', 'Surnom', 'Événement', 'Précision', 'Montant']), ...list.map(t => { const m = mById(t.member); return [XD(t.date), m ? m.name : '', m && m.nick || '', lbl(t), t.note || '', XM(t.amount)]; }), [XB('Total'), '', '', '', '', XMB(T)]];
+  const text = `🤝 *${S.settings.name} — Aides de solidarité*\nPériode ${p.label}\n${list.length} aides pour *${ar(T)}*\n\n${by.map(([k, a]) => `• ${k} : ${a.length} (${ar(sum(a))})`).join('\n')}`;
+  return { title: 'Aides de solidarité', sub: 'Période ' + p.label, body, sheets: [{ name: 'Aides', cols: [11, 24, 18, 28, 36, 15], rows }], text, sign: true };
+};
+
+Rep.collecte = () => {
+  const c = cById(RP.collecte) || S.collectes[0];
+  if (!c) return { title: 'Bilan d\'une activité', sub: '', body: '<p>Aucune activité enregistrée.</p>', sheets: [], text: '' };
+  const st = collecteStatus(c), rows0 = st.members.map(m => ({ m, paid: contribPaid(c, m.id) })).sort((a, b) => callName(a.m).localeCompare(callName(b.m)));
+  const dep = S.tx.filter(t => t.type === 'out' && t.collecte === c.id), D = sum(dep);
+  const body = kpis([['Contribution par membre', ar(c.amount)], ['Attendu', ar(st.expected)], ['Reçu', ar(st.received), 'good'], ['Reste à recevoir', ar(Math.max(0, st.expected - st.received)), 'late']]) +
+    `<p style="margin-top:10px">${esc(c.note || '')} Échéance : <b>${fdate(c.date)}</b>.</p>
+    <h4>Contributions des membres</h4>${htbl(['Membre', 'Versé·', 'Reste·', 'Statut'], rows0.map(({ m, paid }) => [`<b>${esc(callName(m))}</b>${m.nick ? ` <span style="color:#666">(${esc(m.name)})</span>` : ''}`, ar(paid), paid >= c.amount ? '—' : `<span class="late">${ar(c.amount - paid)}</span>`, paid >= c.amount ? 'Réglé' : paid ? '<span class="late">Partiel</span>' : '<span class="late">Non payé</span>']), ['Total', ar(sum(rows0, r => r.paid)), ar(sum(rows0, r => Math.max(0, c.amount - r.paid))), `${st.payers}/${st.members.length} réglés`])}
+    <h4>Sorties pour l'activité</h4>${htbl(['Date', 'Libellé', 'Montant·'], dep.map(t => [fdate(t.date), esc(t.label), ar(t.amount)]), ['Total dépensé', '', ar(D)])}
+    <div class="stmt">Solde de l'activité (reçu − dépensé) : <b>${arS(st.received - D)}</b>.</div>`;
+  const rows = [...xhead('Bilan — ' + c.title), H(['Membre (surnom)', 'Nom officiel', 'Versé', 'Reste', 'Statut']), ...rows0.map(({ m, paid }) => [callName(m), m.name, XM(paid), XM(Math.max(0, c.amount - paid)), paid >= c.amount ? 'Réglé' : paid ? 'Partiel' : 'Non payé']),
+    [XB('Total'), '', XMB(sum(rows0, r => r.paid)), XMB(sum(rows0, r => Math.max(0, c.amount - r.paid))), ''], [], H(['Sorties pour l\'activité', 'Date', 'Montant']), ...dep.map(t => [t.label, XD(t.date), XM(t.amount)]), [XB('Total dépensé'), '', XMB(D)]];
+  return { title: 'Bilan d\'activité', sub: esc(c.title), body, sheets: [{ name: 'Activité', cols: [30, 26, 15, 15, 12], rows }], text: collecteText(c.id), sign: true };
+};
+
+Rep.releve = p => {
+  const m = mById(RP.member) || members()[0];
+  if (!m) return { title: 'Relevé de membre', sub: '', body: '<p>Aucun membre.</p>', sheets: [], text: '' };
+  const ob = obligations(m, p.asOf), pays = S.tx.filter(t => t.member === m.id && t.type === 'in' && inPeriod(t, p)).sort((a, b) => a.date.localeCompare(b.date)), aides = aidesOf(m.id).filter(t => inPeriod(t, p));
+  const body = `<table style="margin-bottom:6px"><tbody><tr><td style="width:180px">Nom officiel</td><td><b>${esc(m.name)}</b></td></tr>${m.nick ? `<tr><td>Surnom</td><td>${esc(m.nick)}</td></tr>` : ''}<tr><td>Foyer · rôle</td><td>${esc(m.foyer || '—')} · ${esc(m.role)}</td></tr><tr><td>Inscription</td><td>${fdateL(m.joined)} · formule ${m.exempt ? 'exonérée' : m.plan === 'annuel' ? 'annuelle' : 'mensuelle'}</td></tr><tr><td>Cotisations payées jusqu'à</td><td>${m.exempt ? '—' : ob.cotis.paidUntil ? cap(ymLabel(ob.cotis.paidUntil, true)) : 'Rien payé'}</td></tr></tbody></table>` +
+    kpis([['Versé sur la période', ar(sum(pays)), 'good'], ['Reste dû au ' + fdate(p.asOf), ar(ob.total), ob.total ? 'late' : ''], ['Aides reçues sur la période', ar(sum(aides))], ['Statut', ob.total ? 'Pas à jour' : 'À jour', ob.total ? 'late' : 'good']]) +
+    `<h4>Obligations non remplies au ${fdate(p.asOf)}</h4>${htbl(['Nature', 'Détail', 'Montant·'], ob.items.map(i => [i.kind, esc(i.label), `<span class="late">${ar(i.amount)}</span>`]), ['Total dû', '', ar(ob.total)])}
+    <h4>Paiements de la période</h4>${htbl(['N° reçu', 'Date', 'Objet', 'Mode', 'Montant·'], pays.map(t => [`<span style="font-family:monospace">${t.ref}</span>`, fdate(t.date), esc(t.label), esc(t.mode || ''), ar(t.amount)]), ['Total', '', '', '', ar(sum(pays))])}
+    ${aides.length ? `<h4>Aides reçues</h4>${htbl(['Date', 'Événement', 'Montant·'], aides.map(t => [fdate(t.date), esc((S.settings.aides.find(a => a.id === t.aide) || {}).label || t.label), ar(t.amount)]), ['Total', '', ar(sum(aides))])}` : ''}`;
+  const rows = [...xhead('Relevé de ' + offName(m), p), H(['N° reçu', 'Date', 'Objet', 'Mode', 'Montant']), ...pays.map(t => [t.ref, XD(t.date), t.label, t.mode || '', XM(t.amount)]), [XB('Total versé'), '', '', '', XMB(sum(pays))], [], H(['Obligations non remplies', '', '', '', 'Montant']), ...ob.items.map(i => [i.label, '', '', '', XM(i.amount)]), [XB('Total dû'), '', '', '', XMB(ob.total)]];
+  const text = `Bonjour ${callName(m)},\nvoici votre relevé *${S.settings.name}* (${p.label}) :\n• Versé : ${ar(sum(pays))}\n${ob.total ? `• Reste à régler : *${ar(ob.total)}*\n${ob.items.map(i => `   – ${i.label} : ${ar(i.amount)}`).join('\n')}` : '• Vous êtes à jour, merci !'}${m.exempt ? '' : `\n• Cotisations payées jusqu'à : ${ob.cotis.paidUntil ? ymLabel(ob.cotis.paidUntil, true) : '—'}`}`;
+  return { title: 'Relevé de membre', sub: esc(offName(m)) + ' · période ' + p.label, body, sheets: [{ name: 'Relevé', cols: [14, 11, 44, 16, 15], rows }], text, phone: m.phone, sign: true };
+};
+
+Rep.annuaire = p => {
+  const list = members().slice().sort((a, b) => (a.foyer || 'zz').localeCompare(b.foyer || 'zz') || callName(a).localeCompare(callName(b)));
+  const sit = m => !memberActive(m, p.asOf) ? 'Sorti' : m.exempt ? 'Exonéré' : obligations(m, p.asOf).total ? 'Impayés' : 'À jour';
+  const body = htbl(['Surnom', 'Nom officiel', 'Foyer', 'Rôle', 'Téléphone', 'Inscription', 'Formule', 'Situation'], list.map(m => [`<b>${esc(m.nick || '—')}</b>`, esc(m.name), esc(m.foyer || ''), esc(m.role), esc(m.phone || ''), fdate(m.joined), m.exempt ? 'Exonéré' : m.plan === 'annuel' ? 'Annuelle' : 'Mensuelle', sit(m) === 'Impayés' ? '<span class="late">Impayés</span>' : sit(m)]));
+  const rows = [...xhead('Liste des membres'), H(['Surnom', 'Nom officiel', 'Foyer', 'Rôle', 'Téléphone', 'Inscription', 'Formule', 'Situation']), ...list.map(m => [m.nick || '', m.name, m.foyer || '', m.role, m.phone || '', XD(m.joined), m.exempt ? 'Exonéré' : m.plan === 'annuel' ? 'Annuelle' : 'Mensuelle', sit(m)])];
+  return { title: 'Liste des membres', sub: list.length + ' membres', body, sheets: [{ name: 'Membres', cols: [20, 24, 16, 16, 16, 12, 11, 11], rows }], text: `👥 *${S.settings.name}* — ${list.length} membres\n` + list.map(m => `• ${optName(m)}${m.phone ? ' · ' + m.phone : ''}`).join('\n') };
+};
+
+/* ---------- Page Rapports ---------- */
+let lastReport = null;
+function buildReport() { const p = period(); const r = Rep[RP.type](p); r.p = p; lastReport = r; return r; }
+const reportDoc = r => `<div class="doc">${docHead(r.title, r.sub)}${r.body}${r.sign ? docSign() : ''}<div class="foot">${esc(S.settings.name)} · document généré le ${fdate(today())}</div></div>`;
+Pages.rapports = () => {
+  const r = buildReport(), noPeriod = ['collecte', 'annuaire'].includes(RP.type);
+  const extra = RP.type === 'journal' ? `<select class="select" onchange="RP.account=this.value;render()">${opt('', 'Tous les comptes')}${accounts().map(a => opt(a.id, a.name, RP.account === a.id)).join('')}</select>`
+    : RP.type === 'releve' ? `<select class="select" onchange="RP.member=this.value;render()">${memberOptions(RP.member || (members()[0] || {}).id, members())}</select>`
+    : RP.type === 'collecte' ? `<select class="select" onchange="RP.collecte=this.value;render()">${S.collectes.map(c => opt(c.id, c.title, RP.collecte === c.id)).join('')}</select>`
+    : RP.type === 'mensuelles' ? `<select class="select" onchange="RP.recur=this.value;render()">${(S.recurring || []).map(r => opt(r.id, r.title, RP.recur === r.id)).join('')}</select>`
+    : RP.type === 'impayes' ? `<label class="check"><input type="checkbox" ${RP.foyer ? 'checked' : ''} onchange="RP.foyer=this.checked;render()"> Regrouper par foyer</label>` : '';
+  return head('Rapports', 'Documents prêts à imprimer, à envoyer sur WhatsApp ou à ouvrir dans Excel') + `
+  <div class="grid g4" style="margin-bottom:16px">${REPORTS.map(([k, l, d, i]) => `<button class="card" style="text-align:left;cursor:pointer;padding:14px;${RP.type === k ? 'border-color:var(--gold);box-shadow:0 0 0 3px rgba(200,160,74,.18)' : ''}" onclick="RP.type='${k}';render()"><div style="display:flex;gap:10px;align-items:center">${ic(i)}<b style="font-size:13.5px">${l}</b></div><div class="small muted" style="margin-top:4px">${d}</div></button>`).join('')}</div>
+  <div class="filters">${noPeriod ? '' : `<select class="select" onchange="RP.preset=this.value;render()">${PRESETS.map(([k, l]) => opt(k, l, RP.preset === k)).join('')}</select>
+    ${RP.preset === 'perso' ? `<input class="input" type="date" value="${r.p.from}" onchange="RP.from=this.value;render()"><input class="input" type="date" value="${r.p.to}" onchange="RP.to=this.value;render()">` : `<span class="muted small">${r.p.label}</span>`}`}${extra}
+    <div class="actions-row" style="margin-left:auto"><button class="btn sec" onclick="shareReport()">${ic('msg')} WhatsApp</button><button class="btn sec" onclick="excelReport()">${ic('xls')} Excel</button><button class="btn pri" onclick="printHtml(reportDoc(lastReport))">${ic('print')} Imprimer / PDF</button></div></div>
+  <div class="paper">${reportDoc(r)}</div>`;
+};
+function excelReport() { const r = lastReport; if (!r.sheets.length) return toast('Rien à exporter'); download(`${r.title.replace(/\W+/g, '-').toLowerCase()}-${today()}.xlsx`, XL.blob(r.sheets)); toast('Fichier Excel téléchargé'); }
+function shareReport() { const r = lastReport; if (!r.text) return toast('Rien à partager'); shareText(r.text + `\n\n_${S.settings.name} · ${fdate(today())}_`, r.title, RP.type === 'releve' ? r.phone : ''); }

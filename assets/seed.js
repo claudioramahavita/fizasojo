@@ -1,0 +1,125 @@
+/* ===== Données de démonstration (remplacées dès que l'association démarre avec ses vraies données) ===== */
+'use strict';
+function seedDemo() {
+  const now = today(), Y = +now.slice(0, 4), L = Y - 1, fee = 10000, tx = [];
+  const d = (y, m, day) => { const s = `${y}-${pad(m)}-${pad(day)}`; return s > now ? now : s; };
+  const push = o => tx.push(Object.assign({ id: uid(), member: '', mode: 'Espèces', account: 'caisse' }, o));
+  const M = [
+    ['Rakoto Jean', 'Président(e)', `${L}-01-15`, 'mensuel', 0, 'Foyer Rakoto', '034 00 000 01'],
+    ['Rasoa Marie', 'Trésorier(e)', `${L}-01-15`, 'annuel', 0, 'Foyer Rakoto', '034 00 000 02'],
+    ['Randria Paul', 'Secrétaire', `${L}-06-01`, 'mensuel', 3, 'Foyer Randria', '034 00 000 03'],
+    ['Rabe Hery', 'Membre', `${L}-03-10`, 'mensuel', 0, 'Foyer Rabe', '034 00 000 04'],
+    ['Razafy Lalao', 'Membre', `${Y}-02-01`, 'annuel', 0, 'Foyer Randria', '034 00 000 05'],
+    ['Ravelo Fanja', 'Membre', `${Y}-09-01`, 'mensuel', 0, 'Foyer Rabe', ''],
+    ['Andria Solofo', 'Conseiller(e)', `${L}-05-20`, 'mensuel', 5, 'Foyer Andria', '034 00 000 06'],
+    ['Rakotobe Tiana', 'Membre', `${L}-09-01`, 'mensuel', 0, 'Foyer Rakoto', '', true]
+  ];
+  const members = M.map(([name, role, joined, plan, late, foyer, phone, exempt], i) => ({
+    id: uid(), name, role, joined, plan, foyer, phone, exempt: !!exempt, note: exempt ? 'Étudiant : exonéré de cotisation' : '', _late: late, _mode: MODES[i % 3]
+  }));
+  const nicks = ['Dadabe Jean', 'Mère de Gabriel', '', 'Le mignon', '', 'Fanjasoa', 'Tonton Solo', 'Petit Tiana'];
+  members.forEach((m, i) => { m.nick = nicks[i]; });
+  const settings = Object.assign(defaultSettings(), { demo: true, demoVersion: DEMO_VERSION, president: 'Rakoto Jean', tresorier: 'Rasoa Marie', accountNo: '•••• 4821', phone: '034 00 000 00' });
+  S = { settings, members, tx, collectes: [], events: [], recurring: [] };
+
+  // Soldes d'ouverture
+  push({ type: 'in', amount: 1800000, cat: 'Solde d\'ouverture', label: 'Solde d\'ouverture — Caisse d\'Épargne', date: `${L}-01-01`, account: 'banque', mode: 'Virement bancaire', opening: true });
+  push({ type: 'in', amount: 150000, cat: 'Solde d\'ouverture', label: 'Solde d\'ouverture — Caisse (espèces)', date: `${L}-01-01`, opening: true });
+
+  // Cotisations : chaque membre paie tout sauf ses mois de retard
+  for (const m of members) {
+    if (m.exempt) continue;
+    const paidMonths = monthsDue(m, now) - m._late, mode = m._mode, account = MODE_ACCOUNT[mode];
+    let ym = ymOf(m.joined), left = paidMonths;
+    while (left > 0) {
+      if (m.plan === 'annuel') {
+        const n = Math.min(left, 12 - (+ym.slice(5)) + 1), y = +ym.slice(0, 4);
+        push({ type: 'in', amount: n * fee, cat: 'Cotisation', label: `Cotisation annuelle ${y} (${n} mois)`, date: d(y, +ym.slice(5), 20), member: m.id, mode, account, months: n });
+        ym = ymAdd(ym, n); left -= n;
+      } else {
+        const [y, mo] = ym.split('-').map(Number);
+        push({ type: 'in', amount: fee, cat: 'Cotisation', label: `Cotisation ${ymLabel(ym, true)}`, date: d(y, mo, 5), member: m.id, mode, account, months: 1 });
+        ym = ymAdd(ym, 1); left--;
+      }
+    }
+  }
+
+  // Collectes pour les activités
+  const c1 = { id: uid(), title: `Réfection du tombeau familial`, date: `${Y}-08-31`, amount: 50000, scope: 'all', note: 'Décision de l\'assemblée générale de janvier' };
+  const c2 = { id: uid(), title: `Fête de fin d'année ${Y}`, date: `${Y}-12-20`, amount: 20000, scope: 'all', note: 'Repas familial et cadeaux des enfants' };
+  S.collectes.push(c1, c2);
+  members.forEach((m, i) => {
+    if (memberActive(m, c1.date) && ![2, 6].includes(i)) push({ type: 'in', amount: c1.amount, cat: 'Contribution activité', label: c1.title, date: d(Y, 8, 10 + i), member: m.id, collecte: c1.id, mode: m._mode, account: MODE_ACCOUNT[m._mode] });
+    if ([0, 1, 3, 5].includes(i)) push({ type: 'in', amount: c2.amount, cat: 'Contribution activité', label: c2.title, date: d(Y, 12, 1 + i), member: m.id, collecte: c2.id, mode: m._mode, account: MODE_ACCOUNT[m._mode] });
+    if (i === 6) push({ type: 'in', amount: 10000, cat: 'Contribution activité', label: c2.title + ' (acompte)', date: d(Y, 12, 8), member: m.id, collecte: c2.id, mode: m._mode, account: MODE_ACCOUNT[m._mode] });
+  });
+
+  // Aides de solidarité versées selon le barème
+  const aide = (i, aid, m, day, mode) => { const a = settings.aides.find(x => x.id === aid); push({ type: 'out', amount: a.amount, cat: 'Aide de solidarité', aide: aid, label: `${a.label} — ${members[i].name}`, date: d(Y, m, day), member: members[i].id, mode, account: MODE_ACCOUNT[mode] }); };
+  aide(3, 'deces-p', 3, 12, 'Virement bancaire');
+  aide(1, 'maladie', 8, 4, 'MVola');
+  aide(0, 'naissance', 10, 15, 'Espèces');
+
+  // Dépenses, frais, intérêts, dépôts en banque
+  push({ type: 'out', amount: 420000, cat: 'Dépense d\'activité', label: 'Réfection du tombeau — maçon et matériaux', date: d(Y, 9, 14), collecte: c1.id, account: 'banque', mode: 'Chèque' });
+  push({ type: 'out', amount: 95000, cat: 'Dépense d\'activité', label: 'Fête de fin d\'année — achats', date: d(Y, 12, 18), collecte: c2.id });
+  for (const q of [3, 6, 9, 12]) for (const y of [L, Y]) push({ type: 'out', amount: 5000, cat: 'Frais bancaires', label: 'Frais de tenue de compte', date: d(y, q, 28), account: 'banque', mode: 'Virement bancaire' });
+  push({ type: 'in', amount: 36000, cat: 'Intérêts bancaires', label: `Intérêts du livret ${L}`, date: `${L}-12-31`, account: 'banque', mode: 'Virement bancaire' });
+  push({ type: 'out', amount: 60000, cat: 'Achats & fournitures', label: 'Registre, carnets de reçus, tampon', date: d(Y, 1, 20) });
+  for (const [y, m, a] of [[L, 12, 250000], [Y, 6, 200000], [Y, 11, 150000]]) push({ type: 'tr', amount: a, cat: 'Mouvement entre caisses', label: 'Dépôt des espèces à la banque', date: d(y, m, 30), account: 'caisse', to: 'banque', mode: 'Espèces' });
+  // Le Mobile Money est retiré en espèces (avec des frais), puis les espèces sont déposées à la banque
+  const wd = uid(), dp = uid();
+  push({ id: wd, type: 'tr', amount: 400000, cat: 'Mouvement entre caisses', label: 'Retrait Mobile Money en espèces', date: d(Y, 9, 26), account: 'mobile', to: 'caisse', mode: 'MVola', note: 'Retrait chez l\'agent MVola' });
+  push({ type: 'out', amount: 4000, cat: 'Frais de retrait / transfert', label: 'Frais de retrait / transfert — Retrait Mobile Money en espèces', date: d(Y, 9, 26), account: 'mobile', mode: 'MVola', link: wd });
+  push({ id: dp, type: 'tr', amount: 400000, cat: 'Mouvement entre caisses', label: 'Dépôt des espèces à la banque', date: d(Y, 9, 30), account: 'caisse', to: 'banque', mode: 'Espèces', note: 'Bordereau de versement n° 0457' });
+  push({ type: 'out', amount: 200, cat: 'Frais de parking', label: 'Frais de parking — Dépôt des espèces à la banque', date: d(Y, 9, 30), account: 'caisse', mode: 'Espèces', note: 'Parking du vélo devant la banque', link: dp });
+  // Participations de l'association à des opérations précises
+  push({ type: 'out', amount: 300000, cat: 'Participation de l\'association', label: 'Participation à la construction de l\'église du village', payee: 'Comité de construction de l\'église', date: d(Y, 5, 12), account: 'banque', mode: 'Chèque', note: 'Décision de l\'assemblée du 3 mai' });
+
+  // Activités mensuelles obligatoires : payées par trimestre, avec quelques retards
+  const r1 = { id: uid(), title: 'Réunion mensuelle', amount: 2000, start: `${Y}-01`, end: '', scope: 'all', members: [], note: 'Participation au goûter de la réunion du premier dimanche' };
+  const r2 = { id: uid(), title: 'Culte familial mensuel', amount: 3000, start: `${Y}-06`, end: '', scope: 'all', members: [], note: 'Offrande et organisation du culte' };
+  S.recurring.push(r1, r2);
+  const recLateBy = { 2: 3, 6: 4, 7: 2 };
+  for (const r of [r1, r2]) members.forEach((m, i) => {
+    if (!recConcerned(r, m)) return;
+    let left = recMonthsDue(r, m, now) - (r === r1 ? recLateBy[i] || 0 : i === 6 ? 2 : 0), ym = recStart(r, m);
+    while (left > 0) {
+      const n = Math.min(3, left), [y, mo] = ym.split('-').map(Number), mode = MODES[i % 3];
+      push({ type: 'in', amount: n * r.amount, cat: 'Activité mensuelle', label: `${r.title} — ${n > 1 ? `${ymLabel(ym)} → ${ymLabel(ymAdd(ym, n - 1))} (${n} mois)` : ymLabel(ym, true)}`, date: d(y, mo, 7), member: m.id, recur: r.id, months: n, mode, account: MODE_ACCOUNT[mode] });
+      ym = ymAdd(ym, n); left -= n;
+    }
+  });
+
+  // Arbre familial : ancêtres, disparus et proches non membres (sans obligation)
+  const P = (o) => { const p = Object.assign({ id: uid(), member: false, spouses: [], father: '', mother: '', foyer: '', phone: '', note: '' }, o); members.push(p); return p; };
+  const [jean, marie, paul, hery, lalao, fanja, solo, tiana] = members;
+  const andre = P({ name: 'Rakotomavo André', nick: 'Dadabe André', gender: 'M', birth: '1928', death: '1999', deceased: true, note: 'Ancêtre (exemple)' });
+  const jeanne = P({ name: 'Ravaoarisoa Jeanne', nick: 'Bebe', gender: 'F', birth: '1932', death: '2012-07-14', deceased: true });
+  const voahangy = P({ name: 'Rasoanirina Voahangy', nick: 'Neny Voahangy', gender: 'F', birth: '1950', death: '2020-03', deceased: true, father: andre.id, mother: jeanne.id, foyer: 'Foyer Rabe' });
+  const pierre = P({ name: 'Rabe Pierre', nick: 'Dadan\'i Hery', gender: 'M', birth: '1948', foyer: 'Foyer Rabe', note: 'Ne cotise pas en raison de son âge' });
+  const gabriel = P({ name: 'Rakotobe Gabriel', nick: 'Gaby', gender: 'M', birth: '1985', father: jean.id, mother: marie.id, foyer: 'Foyer Rakoto', note: 'Vit à l\'étranger' });
+  push({ type: 'out', amount: 100000, cat: 'Participation de l\'association', label: 'Participation au mariage de Gaby', member: gabriel.id, date: d(Y, 10, 18), account: 'banque', mode: 'Virement bancaire' });
+  const kanto = P({ name: 'Rabe Kanto', gender: 'F', birth: '2019-05-02', father: hery.id, foyer: 'Foyer Rabe' });
+  const link = (a, b) => { a.spouses = [...(a.spouses || []), b.id]; b.spouses = [...(b.spouses || []), a.id]; };
+  link(andre, jeanne); link(jean, marie); link(paul, lalao); link(voahangy, pierre);
+  Object.assign(jean, { gender: 'M', birth: '1955', father: andre.id, mother: jeanne.id });
+  Object.assign(marie, { gender: 'F', birth: '1958' });
+  Object.assign(paul, { gender: 'M', birth: '1960', father: andre.id, mother: jeanne.id });
+  Object.assign(solo, { gender: 'M', birth: '1965', father: andre.id, mother: jeanne.id });
+  Object.assign(lalao, { gender: 'F', birth: '1963' });
+  Object.assign(hery, { gender: 'M', birth: '1978', father: pierre.id, mother: voahangy.id });
+  Object.assign(fanja, { gender: 'F', birth: '1995', father: paul.id, mother: lalao.id });
+  Object.assign(tiana, { gender: 'M', birth: '2004', father: jean.id, mother: marie.id });
+
+  // Numérotation des pièces dans l'ordre chronologique
+  tx.sort((a, b) => a.date.localeCompare(b.date));
+  tx.forEach(t => { t.ref = nextRef(t.type, t.date); });
+  members.forEach(m => { delete m._late; delete m._mode; });
+
+  S.events.push(
+    { id: uid(), title: 'Assemblée générale annuelle', date: `${Y + 1}-01-10`, place: 'Chez Rakoto Jean', note: 'Bilan financier et élection du bureau' },
+    { id: uid(), title: `Fête de fin d'année`, date: `${Y}-12-20`, place: 'Ambohimanarina', note: '' }
+  );
+  return S;
+}
