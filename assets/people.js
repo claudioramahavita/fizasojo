@@ -40,7 +40,7 @@ function openPerson(id, ctx = {}) {
       <label class="check"><input type="checkbox" id="p_exc" ${p.exemptCollectes ? 'checked' : ''}> Exonéré des contributions aux activités (ponctuelles et mensuelles)</label>
       <div class="field" style="margin-top:10px"><label for="p_left">Date de sortie de l'association</label><input class="input" type="date" id="p_left" value="${p.left || ''}"></div></div>
     <div class="field" style="margin-top:12px"><label for="p_note">Note</label><input class="input" id="p_note" value="${esc($x(p.note || ''))}" placeholder="Ex : vit à La Réunion, lieu de naissance…"></div>
-    <label class="check"><input type="checkbox" id="p_prive" ${p.prive ? 'checked' : ''}> Cacher son nom aux visiteurs (page publique)</label>`,
+    <label class="check"><input type="checkbox" id="p_prive" ${p.prive ? 'checked' : ''}> Cacher son nom dans l'arbre partagé (visiteurs et membres)</label>`,
     $t`${id ? $t`<button class="btn danger" style="margin-right:auto" onclick="delPerson('${id}')">${ic('trash')} Retirer</button>` : ''}<button class="btn sec" onclick="closeModal()">Annuler</button><button class="btn pri" onclick="savePerson()">Enregistrer</button>`, true);
   drawSpouses();
 }

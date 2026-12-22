@@ -92,7 +92,7 @@ const audDesc = (k, x) => k === 'tx' ? `${docTitle(x)} ${x.ref || ''} — ${x.la
   : k === 'members' ? `${x.member === false ? 'Personne de la famille' : 'Membre'} : ${offName(x)}`
   : k === 'collectes' ? `Collecte « ${x.title} » (${ar(x.amount)} par membre)`
   : k === 'recurring' ? `Activité mensuelle « ${x.title} » (${ar(x.amount)} par mois)` : `Événement « ${x.title} »${x.date ? ' du ' + fdate(x.date) : ''}`;
-const settingsKey = () => { const s = Object.assign({}, S.settings); ['lastBackup', 'gdrive', 'demoVersion', 'publicPages', 'storage', 'pubOnline', 'pubLive', 'pubFile'].forEach(k => delete s[k]); return JSON.stringify(s); };
+const settingsKey = () => { const s = Object.assign({}, S.settings); ['lastBackup', 'gdrive', 'demoVersion', 'publicPages', 'storage', 'pubOnline', 'pubLive', 'pubFile', 'fam', 'famKids'].forEach(k => delete s[k]); return JSON.stringify(s); };
 let SNAP = null, AUDIT_ON = true;
 const rawSave = save, persistLog = () => { rawSave(); if (typeof syncSoon === 'function') syncSoon(); };
 function snapOf() { const o = { settings: settingsKey() }; for (const k in AUD) o[k] = new Map((S[k] || []).map(x => [x.id, JSON.stringify(x)])); return o; }
@@ -409,7 +409,7 @@ const GUARDS = {
   money: ['openNew', 'openCotis', 'saveCotis', 'openContrib', 'saveContrib', 'openAide', 'saveAide', 'openTx', 'saveTx', 'delTx', 'openRecurPay', 'saveRecurPay', 'remind', 'exportBackup', 'shareBackup', 'gdSave', 'exportAllExcel'],
   people: ['openPerson', 'savePerson', 'delPerson'],
   activities: ['openRecurring', 'saveRecurring', 'delRecurring', 'openCollecte', 'saveCollecte', 'openEvent', 'saveEvent', 'delEvent'],
-  admin: ['savePub', 'pubCloseAll', 'setPubNames', 'pubAsk', 'pubGo', 'pubCut', 'saveSettings', 'addAideRow', 'openSetup', 'doSetup', 'importBackup', 'askRestore', 'doRestore', 'undoRestore', 'gdRestore', 'gdPick', 'saveGdId', 'setStorage', 'gdSwitchAccount']
+  admin: ['savePub', 'famNew', 'setFamKids', 'famShare', 'pubCloseAll', 'setPubNames', 'pubAsk', 'pubGo', 'pubCut', 'saveSettings', 'addAideRow', 'openSetup', 'doSetup', 'importBackup', 'askRestore', 'doRestore', 'undoRestore', 'gdRestore', 'gdPick', 'saveGdId', 'setStorage', 'gdSwitchAccount']
 };
 for (const [p, fns] of Object.entries(GUARDS)) for (const n of fns) {
   const f = window[n]; if (typeof f !== 'function') continue;

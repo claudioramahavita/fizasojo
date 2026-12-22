@@ -10,12 +10,21 @@ Aucune donnée de l'association n'est enregistrée ici. Elles restent sur les ap
 
 ## Page publique
 
-Toute personne qui ouvre l'adresse voit la page d'accueil : la présentation de l'association, et rien d'autre tant que l'administrateur n'a rien ouvert. Dans l'application, « Pejy ho an'ny daholobe » (Page publique) ouvre ou ferme chaque rubrique : chiffres, rendez-vous, activités, finances en bref, arbre familial, rapport complet.
+Toute personne qui ouvre l'adresse voit la page d'accueil : la présentation de l'association, et rien d'autre tant que l'administrateur n'a rien ouvert. Dans l'application, « Pejy ho an'ny daholobe » (Page publique) ouvre ou ferme chaque rubrique : chiffres, rendez-vous, activités, finances en bref, arbre familial (celui des membres, celui de tout le monde), rapport complet.
 
 - **Sur l'appareil de l'association**, un visiteur voit les rubriques ouvertes, sans code.
 - **À distance**, il voit seulement la présentation, tant que l'administrateur n'a pas mis la page en ligne avec Google Drive. L'application tient alors à jour un petit fichier public (lecture seule) dans le Drive de l'association. Son identifiant est à inscrire une fois dans `assets/site.js` (`publicFile`). Couper la page vide ce fichier et retire l'accès.
-- La liste de ce qui peut sortir est fermée : `pubData()` dans `assets/public.js`. Téléphones, notes, dates de naissance des vivants, comptes et noms de ceux qui n'ont pas payé n'y sont jamais. Le nom des enfants est caché au départ.
+- La liste de ce qui peut sortir est fermée : `pubData()` dans `assets/public.js`. Téléphones, notes, dates de naissance des vivants, comptes et noms de ceux qui n'ont pas payé n'y sont jamais. Sans code, l'arbre montre au départ seulement les personnes disparues.
 - `assets/site.js` contient la présentation et le contact communs à tous les visiteurs. Ce fichier est public.
+
+### Code famille
+
+« Tetiarana ho an'ny mpikambana » (Arbre familial des membres) s'ouvre avec un code que l'application crée : l'administrateur le trouve, l'envoie ou le change dans « Pejy ho an'ny daholobe ». Le public voit seulement une carte « Réservé à la famille ».
+
+- **Sur l'appareil de l'association** : l'arbre se referme quand on quitte la page ou après un moment sans activité.
+- **À distance** : l'arbre complet part dans le fichier public, mais chiffré (AES-256, clé tirée du code par PBKDF2). Le téléphone du membre garde la clé, jamais le code ni les noms en clair, et ouvre l'arbre même sans connexion.
+- **Changer le code** ferme l'arbre chez tout le monde à la prochaine connexion. Ce qui a déjà été vu, recopié ou capturé ne peut pas être repris.
+- Le code est dans les données privées de l'association (et donc dans les sauvegardes), jamais dans le journal, ni dans ce dépôt. Il ouvre l'arbre seulement : ni l'argent, ni la gestion.
 
 ## Qui peut modifier ?
 

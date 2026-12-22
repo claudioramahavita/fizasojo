@@ -487,6 +487,8 @@ body.welcome>.mtop,body.welcome>.app,body.welcome>.tabbar,body.welcome>.fab{disp
 .pub-g{align-items:start}.pub-g>div{display:grid;gap:16px;min-width:0}.pub-see{display:none}
 .pub-opt{padding:2px 12px 10px 40px}.pub-opt label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:5px}.pub-opt p{margin-top:6px}
 .pub-qr{display:flex;gap:16px;align-items:center}.pub-qr img{flex:none;border:1px solid var(--line);border-radius:12px}.pub-qr b{overflow-wrap:anywhere}.pub-qr p{margin:5px 0 10px}
+.fam-l{display:block;font-size:12.5px;color:var(--muted)}.fam-c{display:block;font-size:22px;letter-spacing:.12em;margin:2px 0 9px;user-select:all}.pub-opt .check{display:flex;margin:10px 0 0;font-size:13.5px;color:var(--ink)}
+.w-fam{margin:22px 0 18px}.w-sub+.w-fam{margin-top:18px}.tree-wrap+.w-fam{margin:18px 0 0}
 .pub-ask{list-style:none;display:grid;gap:8px}.pub-ask li{display:flex;align-items:center;gap:9px}
 textarea.input{resize:vertical;line-height:1.5}
 @media (max-width:1100px){.pub-g>div{display:contents}.pub-text{order:1}}

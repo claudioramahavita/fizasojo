@@ -176,7 +176,7 @@ async function gdPull(f, d) {
 // Plusieurs appareils ont travaillé chacun de leur côté (même sans connexion) : on réunit leurs changements fiche par fiche.
 // Base = la dernière version que cet appareil et Google Drive avaient en commun.
 const BASE_KEY = 'asso-famille-base', MERGE_KEYS = ['tx', 'members', 'collectes', 'recurring', 'events', 'users', 'handovers'], PINF = ['salt', 'pin', 'len'];
-const QUIET = ['_at', 'lastLogin', 'lastBackup', 'gdrive', 'demoVersion', 'storage', 'publicPages', 'pubOnline', 'pubLive', 'pubFile']; // champs techniques : jamais signalés
+const QUIET = ['_at', 'lastLogin', 'lastBackup', 'gdrive', 'demoVersion', 'storage', 'publicPages', 'pubOnline', 'pubLive', 'pubFile', 'fam', 'famKids']; // champs techniques : jamais signalés
 function baseSet() { try { localStorage.setItem(BASE_KEY, JSON.stringify(Object.assign({}, S, { log: undefined, savedAt: undefined, savedBy: undefined }))); } catch { localStorage.removeItem(BASE_KEY); } }
 function baseGet() { try { return JSON.parse(localStorage.getItem(BASE_KEY)); } catch { return null; } }
 const mjs = x => x === undefined ? '' : JSON.stringify(x, (k, v) => k === 'lastLogin' ? undefined : v);
@@ -313,6 +313,7 @@ async function resolveConflict(which) {
       logMerge(c.d.log || []);
       logAdd('Synchronisation', 'storage', c.f.id, 'Deux versions : celle de cet appareil est gardée', `L'autre version est gardée sur Google Drive : ${k.name}`);
       const t = c.d.settings, s = S.settings; if (t.pubFile) Object.assign(s, { pubFile: t.pubFile, pubLive: !!t.pubLive, pubOnline: !!s.pubOnline && t.pubOnline !== false }); // une page coupée ailleurs reste coupée
+      const fam = famNewest(s.fam, t.fam); if (fam) s.fam = fam;
       await gdPush(c.f); toast('Version de cet appareil gardée et envoyée sur Google Drive');
     } else if (which === 'both') {
       localStorage.setItem(SAFE_KEY, JSON.stringify(Object.assign({}, S, { savedAt: new Date().toISOString(), savedBy: (curUser() || {}).name || '' })));

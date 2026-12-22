@@ -1,7 +1,8 @@
 /* ===== Page d'accueil publique : ce qu'une personne voit sans code, et rien d'autre =====
    pubData() est la liste fermée de ce qui peut sortir ; la page est dessinée avec ces seules données (asPublic).
    L'administrateur ouvre et ferme les rubriques dans « Page publique ». En ligne, elles passent par un fichier public
-   dans le Google Drive de l'association : couper vide ce fichier et retire l'accès. */
+   dans le Google Drive de l'association : couper vide ce fichier et retire l'accès. L'arbre des membres n'y part que chiffré,
+   avec le code famille : pubHere() ne le contient jamais en clair. */
 'use strict';
 Object.assign(IC, {
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>',
@@ -18,10 +19,11 @@ const PUBLIC = [
   ['agenda', 'Prochains rendez-vous', 'cal', 'Titre, date et lieu des événements à venir'],
   ['collectes', 'Activités en cours', 'flag', 'Montant demandé, total reçu et avancement. Jamais qui a payé ou pas'],
   ['comptes', 'Finances en bref', 'coins', 'Totaux seulement : argent disponible, entrées, sorties et aides de l\'année'],
-  ['arbre', 'Arbre familial', 'tree', 'Noms et liens de famille. Jamais de téléphone, ni de date de naissance d\'une personne vivante'],
+  ['famille', 'Arbre familial des membres', 'lock', 'Noms et liens de toute la famille. S\'ouvre seulement avec le code famille'],
+  ['arbre', 'Arbre familial pour tout le monde', 'tree', 'Visible sans code. Jamais de téléphone, ni de date de naissance d\'une personne vivante'],
   [HERE, 'Rapport complet avec les noms', 'file', 'Toutes les entrées et sorties, et qui a payé. Seulement sur cet appareil : jamais en ligne']
 ];
-const pubOn = () => PUBLIC.map(p => p[0]).filter(id => (S.settings.publicPages || []).includes(id));
+const pubOn = () => PUBLIC.map(p => p[0]).filter(id => (S.settings.publicPages || []).includes(id) && (id !== 'famille' || !!famCode())); // sans code valable, l'arbre des membres reste fermé
 const pubOut = () => pubOn().filter(id => id !== HERE);
 const pubLabel = id => (PUBLIC.find(p => p[0] === id) || [])[1] || id;
 const PUB_NAMES = [['adultes', 'Tous, sauf les enfants'], ['tous', 'Tous, enfants compris'], ['anciens', 'Seulement les personnes disparues']];
@@ -35,8 +37,8 @@ function pubGens() {
   return Math.max(0, ...S.members.map(p => up(p, new Set())));
 }
 // Des numéros à la place des identifiants, dans l'ordre des naissances : l'ordre des enfants reste juste sans donner de date
-function pubTree() {
-  const mode = S.settings.pubNames || 'adultes', list = S.members.slice().sort(byBirth), at = new Map(list.map((p, i) => [p.id, i])), ix = id => at.has(id) ? at.get(id) : -1;
+function pubTree(mode = S.settings.pubNames || 'adultes') {
+  const list = S.members.slice().sort(byBirth), at = new Map(list.map((p, i) => [p.id, i])), ix = id => at.has(id) ? at.get(id) : -1;
   return list.map(p => {
     const dead = deceased(p), hide = !!p.prive || (!dead && (mode === 'anciens' || (mode === 'adultes' && (minor(p) || maybeMinor(p))))), year = x => dead && !hide ? (x || '').slice(0, 4) : '';
     return { n: hide ? '' : p.name, k: hide ? '' : p.nick || '', c: hide && minor(p) ? 1 : 0, g: p.gender || '', x: dead ? 1 : 0, b: year(p.birth), e: year(p.death), f: ix(p.father), m: ix(p.mother), s: (p.spouses || []).map(ix).filter(i => i >= 0) };
@@ -57,6 +59,10 @@ function pubData() {
   if (on.has('arbre')) d.tree = pubTree();
   return d;
 }
+function pubTreeClean(t) {
+  const L = Array.isArray(t) ? t.slice(0, 5000).filter(o => o && typeof o === 'object') : [], s = (x, n = 140) => typeof x === 'string' ? x.slice(0, n) : '', ix = x => Number.isInteger(x) && x >= 0 && x < L.length ? x : -1;
+  return L.map(p => ({ n: s(p.n), k: s(p.k), c: p.c ? 1 : 0, g: ['M', 'F'].includes(p.g) ? p.g : '', x: p.x ? 1 : 0, b: s(p.b, 4), e: s(p.e, 4), f: ix(p.f), m: ix(p.m), s: (Array.isArray(p.s) ? p.s : []).map(ix).filter(i => i >= 0) }));
+}
 // Contrôle : seuls les champs connus passent, avec le bon type et une taille raisonnable (page lue en ligne comme données de cet appareil)
 function pubClean(r) {
   if (!r || r.v !== 1) return null;
@@ -67,10 +73,79 @@ function pubClean(r) {
   if (r.agenda) d.agenda = (arr(r.agenda, 12) || []).map(e => ({ t: s(e.t), d: day(e.d), p: s(e.p) })).filter(e => e.t && e.d);
   if (r.acts) d.acts = (arr(r.acts, 40) || []).map(a => ({ k: a.k === 'm' ? 'm' : 'c', t: s(a.t), a: n(a.a), d: day(a.d), n: n(a.n), of: n(a.of), got: n(a.got), goal: n(a.goal) })).filter(a => a.t);
   if (r.money) d.money = { year: s(r.money.year, 4), total: n(r.money.total), in: n(r.money.in), out: n(r.money.out), aid: n(r.money.aid), aids: n(r.money.aids) };
-  if (r.tree) { const L = arr(r.tree, 5000) || [], ix = x => Number.isInteger(x) && x >= 0 && x < L.length ? x : -1; d.tree = L.map(p => ({ n: s(p.n), k: s(p.k), c: p.c ? 1 : 0, g: ['M', 'F'].includes(p.g) ? p.g : '', x: p.x ? 1 : 0, b: s(p.b, 4), e: s(p.e, 4), f: ix(p.f), m: ix(p.m), s: (Array.isArray(p.s) ? p.s : []).map(ix).filter(i => i >= 0) })); }
+  if (r.tree) d.tree = pubTreeClean(r.tree);
+  const L = r.lock; if (L && /^[0-9a-f]{16,64}$/.test(L.s) && Number.isInteger(L.n) && L.n >= 1e5 && L.n <= 2e6 && /^[A-Za-z0-9+/]{16}$/.test(L.iv) && typeof L.d === 'string' && L.d.length < 4e6 && /^[A-Za-z0-9+/]+=*$/.test(L.d)) d.lock = { s: L.s, n: L.n, iv: L.iv, d: L.d };
   return d;
 }
 const pubHere = () => pubClean(JSON.parse(JSON.stringify(inFr(pubData))));
+
+/* ---------- Arbre des membres : il s'ouvre avec le code famille ----------
+   En ligne, l'arbre complet est chiffré (AES-256, clé tirée du code par PBKDF2) : sans le code, le fichier public ne dit rien.
+   L'appareil d'un membre garde la clé, jamais le code ni l'arbre en clair. Le code reste dans les données privées de l'association. */
+const FAM_KEY = 'asso-famille-cle', FAM_WAIT = 'asso-famille-attente-arbre', FAM_N = 310000, FAM_LEN = 10;
+let FAM = null, famNews = false; // arbre ouvert sur cette page ; le code a changé depuis que ce membre l'a entré
+const famCode = () => { const c = (S.settings.fam || {}).code; return typeof c === 'string' && /^[A-HJ-NP-Z2-9]{10}$/.test(c) ? c : ''; };
+const famOn = () => pubOn().includes('famille'), famShow = () => famCode().replace(/^.{5}/, '$&-');
+const famNewest = (a, b) => !a || !b ? a || b : (a.at || '') >= (b.at || '') ? a : b;
+const famPlain = () => inFr(() => pubTree(S.settings.famKids === false ? 'adultes' : 'tous'));
+const utf8 = s => new TextEncoder().encode(s), toHex = b => Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+const to64 = b => { let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); }, of64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+function famMake() {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', rnd = n => crypto.getRandomValues(new Uint8Array(n)); // 32 signes sans I, O, 0 ni 1, faciles à confondre
+  return { code: Array.from(rnd(FAM_LEN), x => A[x % 32]).join(''), salt: toHex(rnd(12)), at: new Date().toISOString() };
+}
+async function codeBits(code, salt, n) {
+  const k = await crypto.subtle.importKey('raw', utf8(code), 'PBKDF2', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: utf8(salt), iterations: n }, k, 256));
+}
+const famAes = raw => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+async function famSeal(plain) {
+  const f = S.settings.fam, iv = crypto.getRandomValues(new Uint8Array(12)), key = await famAes(await codeBits(f.code, f.salt, FAM_N));
+  return { s: f.salt, n: FAM_N, iv: to64(iv), d: to64(new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, utf8(JSON.stringify(plain))))) };
+}
+// Mauvaise clé : le déchiffrement échoue, on ne reçoit rien
+async function famRead(L, k64) { try { return pubTreeClean(JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: of64(L.iv) }, await famAes(of64(k64)), of64(L.d))))); } catch { return null; } }
+// Ouvert avec le code, l'arbre complet remplace l'arbre public dans la page affichée
+function famApply() {
+  const d = PUBS.d, L = d.lock, put = tree => Object.assign(d, { tree, open: true }); if (!L) { FAM = null; return; }
+  if (L.here) { if (FAM && FAM.here) put(pubTreeClean(JSON.parse(JSON.stringify(famPlain())))); return; }
+  if (FAM && FAM.s === L.s) { put(FAM.tree); if (FAM.iv === L.iv) return; }
+  let k = null; try { k = JSON.parse(localStorage.getItem(FAM_KEY)); } catch { /* clé illisible : on redemande le code */ }
+  famNews = !!k && k.s !== L.s; if (famNews) { FAM = null; if (k.k) localStorage.setItem(FAM_KEY, JSON.stringify({ s: k.s })); return; } // l'ancienne clé s'efface ; il reste juste de quoi dire que le code a changé
+  if (!k || !k.k) return;
+  const show = () => { if (modalOpen()) setTimeout(show, 400); else if (page === 'bienvenue') render(); }; d.opening = !d.open;
+  famRead(L, k.k).then(tree => { if (tree) FAM = { s: L.s, iv: L.iv, tree }; else { FAM = null; localStorage.removeItem(FAM_KEY); } show(); });
+}
+// Appareil de l'association : l'arbre se referme dès qu'on quitte la page, ou sans activité
+const famLeave = () => { if (ownData()) FAM = null; };
+const famIdle = () => { if (FAM && ownData() && idleTooLong()) { FAM = null; if (page === 'bienvenue') { closeModal(); render(); } } };
+setInterval(famIdle, 15000);
+// Cinq essais, puis des pauses de plus en plus longues
+const tryGet = k => { try { return JSON.parse(localStorage.getItem(k)) || { n: 0, until: 0 }; } catch { return { n: 0, until: 0 }; } };
+const tryLeft = k => { const w = tryGet(k); return Date.now() < w.until ? $t`Trop d'essais : patientez ${Math.ceil((w.until - Date.now()) / 1000)} secondes` : ''; };
+function tryFail(k) { const n = tryGet(k).n + 1, until = n >= 5 ? Date.now() + Math.min(16, 2 ** (n - 5)) * 30000 : 0; localStorage.setItem(k, JSON.stringify({ n, until })); return until ? tryLeft(k) : $t`Code incorrect : encore ${5 - n} essai(s) avant une pause`; }
+function openFam() {
+  sheet('Arbre de la famille', $t`<form onsubmit="famTry();return false"><p class="muted" style="margin:-4px 0 14px">Réservé à la famille. La personne qui gère l'association vous donne le code.</p>
+    <div class="field"><label for="fm_c">Code famille</label><input class="input gate-in" id="fm_c" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14" placeholder="XXXXX-XXXXX"><div class="hint">${PUBS && PUBS.from === 'ici' ? 'L\'arbre se refermera quand vous quitterez cette page.' : 'Demandé une seule fois : cet appareil s\'en souviendra.'}</div></div>
+    <div class="gate-err" id="fm_e" role="alert"></div><button hidden></button></form>`,
+    $t`<button class="btn sec" onclick="closeModal()">Annuler</button><button class="btn pri" id="fm_b" onclick="famTry()">${ic('tree')} Voir l'arbre</button>`);
+  setTimeout(() => $('#fm_c') && $('#fm_c').focus(), 60);
+}
+async function famTry() {
+  const L = pubSource().d.lock, b = $('#fm_b'), code = normCode(v('fm_c')), say = m => { const e = $('#fm_e'); if (e) e.textContent = $x(m); }; let good = false;
+  if (!b || b.disabled) return; if (!L) { closeModal(); return render(); } // l'arbre a été fermé entre-temps
+  if (tryLeft(FAM_WAIT)) return say(tryLeft(FAM_WAIT));
+  if (code.length !== FAM_LEN) return say('Ce code compte 10 caractères');
+  if (L.here) { good = famOn() && code === famCode(); if (good) { FAM = { here: true }; logAdd('Arbre consulté avec le code famille', 'session', 'famille', pubLabel('famille')); persistLog(); } }
+  else {
+    if (!window.crypto || !crypto.subtle) return say('Ouvrez l\'application à son adresse en ligne (https)');
+    b.disabled = true; say('Vérification…'); const k = to64(await codeBits(code, L.s, L.n)), tree = await famRead(L, k); b.disabled = false; good = !!tree;
+    if (good) { FAM = { s: L.s, iv: L.iv, tree }; if (!ownData()) try { localStorage.setItem(FAM_KEY, JSON.stringify({ s: L.s, k })); } catch { /* mémoire refusée : le code sera redemandé */ } }
+  }
+  if (!good) { say(tryFail(FAM_WAIT)); const i = $('#fm_c'); if (i) { i.value = ''; i.focus(); } return; }
+  localStorage.removeItem(FAM_WAIT); closeModal(); render(); wGo('tree');
+}
+function famClose() { FAM = null; if (PUBS.from !== 'ici') localStorage.removeItem(FAM_KEY); render(); }
 
 /* ---------- D'où viennent les informations affichées ---------- */
 const PUB_KEY = 'asso-famille-public', PUB_DAYS = 30; // un visiteur sans connexion garde la dernière page reçue, 30 jours au plus
@@ -80,7 +155,7 @@ const pubSite = () => { const o = defaultSettings(); return pubClean({ v: 1, nam
 const ownData = () => !S.settings.demo || inExample();
 // Les données de cet appareil ; sinon la page mise en ligne ; sinon la présentation du site. La démonstration n'apparaît que dans l'exemple
 function pubSource() {
-  if (ownData() && PUBV === 'ici') return { from: 'ici', demo: S.settings.demo, d: pubHere() };
+  if (ownData() && PUBV === 'ici') return { from: 'ici', demo: S.settings.demo, d: Object.assign(pubHere(), famOn() ? { lock: { here: true } } : null) };
   const c = pubCached(); return c ? { from: 'ligne', d: c.d } : { from: 'site', d: pubSite() };
 }
 const pubNet = (url, opt) => { const ac = new AbortController(), to = setTimeout(() => ac.abort(), 20000); return fetch(url, Object.assign({ cache: 'no-store', credentials: 'omit', signal: ac.signal }, opt)).finally(() => clearTimeout(to)); };
@@ -129,8 +204,8 @@ const pubWhen = x => { const n = Math.round((toDate(x) - toDate(today())) / 864e
 const pubHost = u => { try { const h = new URL(u).hostname.replace(/^(www|m)\./, ''); return /(^|\.)(facebook|fb)\.(com|me)$/.test(h) ? 'Facebook' : h; } catch { return ''; } };
 const wGo = id => { const e = $('#w-' + id); if (e) e.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
 function pubHtml(d, c) {
-  const text = d[LANG] || d[isMg() ? 'fr' : 'mg'], t = today(), wa = waNumber(d.tel), contact = d.who || d.tel || d.link;
-  const nav = [['agenda', 'Rendez-vous', 'cal', d.agenda], ['acts', 'Activités', 'flag', d.acts], ['money', 'Finances', 'coins', d.money], ['tree', 'Arbre familial', 'tree', d.tree && d.tree.length]].filter(x => x[3]);
+  const text = d[LANG] || d[isMg() ? 'fr' : 'mg'], t = today(), wa = waNumber(d.tel), contact = d.who || d.tel || d.link, tree = !!(d.tree && d.tree.length);
+  const nav = [['agenda', 'Rendez-vous', 'cal', d.agenda], ['acts', 'Activités', 'flag', d.acts], ['money', 'Finances', 'coins', d.money], ['tree', 'Arbre familial', tree ? 'tree' : 'lock', tree || d.lock]].filter(x => x[3]);
   const sec = (id, title, body, sub = '', cls = '') => $t`<section class="w-sec ${cls}" id="w-${id}"><div class="w-in"><h2>${title}</h2>${sub ? $t`<p class="w-sub">${sub}</p>` : ''}${body}</div></section>`;
   const values = [['heart', 'Entraide', 'Deuil, maladie, accident, mariage, baptême, soutenance : la famille est présente et participe.'], ['coins', 'Cotisation', 'Une petite somme par mois ou pour toute l\'année, pour être prêts quand un proche a besoin de nous.'], ['cal', 'Activités', 'Chaque mois, une occasion de se retrouver et de garder les liens vivants.'],
     ['tree', 'Mémoire de la famille', 'L\'arbre familial garde le nom des anciens et les liens entre nous.'], ['shield', 'Transparence', 'Chaque entrée et chaque sortie d\'argent est notée, et les membres reçoivent des rapports clairs.'], ['users', 'Ouvert à toute la famille', 'Chacun a sa place dans l\'arbre familial. Seuls les membres inscrits cotisent.']];
@@ -150,13 +225,20 @@ function pubHtml(d, c) {
   ${d.stats ? $t`<div class="w-in"><div class="w-stats">${[[d.stats.members, 'Membres'], [d.stats.homes, 'Foyers'], [d.stats.gens, 'Générations'], [d.stats.people, 'Personnes dans l\'arbre familial']].filter(x => x[0]).map(([n, l]) => $t`<div><b>${num(n)}</b><span>${l}</span></div>`).join('')}</div></div>` : ''}
   ${agenda || acts ? $t`<section class="w-sec"><div class="w-in ${agenda && acts ? 'w-two' : ''}">${agenda}${acts}</div></section>` : ''}
   ${d.money ? sec('money', 'Les finances en bref', $t`<div class="w-figs">${fig('Argent disponible', ar(d.money.total), 'toutes caisses confondues', true)}${fig($t`Entrées ${d.money.year}`, ar(d.money.in), 'cotisations, activités, dons')}${fig($t`Sorties ${d.money.year}`, ar(d.money.out), 'aides, activités et frais')}${fig($t`Aides versées en ${d.money.year}`, ar(d.money.aid), $t`${d.money.aids} aide${d.money.aids > 1 ? 's' : ''}`)}</div>`, '', 'w-navy') : ''}
-  ${d.tree && d.tree.length ? sec('tree', 'Notre arbre familial', pubTreeHtml(), 'Touchez une personne pour voir ses liens de famille.') : ''}
+  ${tree || d.lock ? sec('tree', 'Notre arbre familial', famHtml(d, c, tree), tree ? 'Touchez une personne pour voir ses liens de famille.' : '') : ''}
   ${c.report ? $t`<div class="w-in"><div class="w-rep">${ic('file')}<div><b>Rapport complet avec les noms</b><span>Entrées, sorties et participation de chaque membre. Visible seulement sur cet appareil.</span></div><button class="btn sec" onclick="pubReport()">Consulter</button></div></div>` : ''}
   ${sec('values', 'Ce que nous faisons ensemble', $t`<ul class="w-vals">${values.map(([i, h, p]) => $t`<li><span class="w-ic">${ic(i)}</span><div><h3>${h}</h3><p>${p}</p></div></li>`).join('')}</ul>`)}
   ${contact ? sec('contact', 'Nous contacter', $t`<div class="w-cont"><div>${d.who ? $t`<b>${esc(d.who)}</b>` : ''}<p>Une question, une nouvelle à partager ? Écrivez-nous.</p></div><div class="w-cta">${d.tel ? $t`<a class="pri" href="tel:${esc(d.tel.replace(/[^\d+]/g, ''))}">${ic('call')} ${esc(d.tel)}</a>` : ''}${wa ? $t`<a href="https://wa.me/${wa}" target="_blank" rel="noopener">${ic('msg')} WhatsApp</a>` : ''}${d.link ? $t`<a href="${esc(d.link)}" target="_blank" rel="noopener nofollow">${ic('globe')} ${esc(pubHost(d.link))}</a>` : ''}</div></div>`, '', 'w-sand') : ''}
   <footer class="w-foot"><div class="w-in"><div class="w-fb"><div class="logo">${esc(orgInitials())}</div><div><b>${esc(d.name)}</b><span>${esc(d.full)}</span></div></div>
     <div class="w-cta"><button onclick="pubShare()">${ic('share')} Partager cette page</button>${c.install ? $t`<button onclick="openInstall()">${ic('phone')} Installer sur ce téléphone</button>` : ''}<button onclick="enterApp()">${ic('lock')} Espace membres</button></div>
     <p>Cette page montre seulement ce que l'association a choisi de partager.${d.day && c.from === 'ligne' ? ` ${navigator.onLine ? $t`Informations du ${fdate(d.day)}.` : $t`Hors connexion : informations du ${fdate(d.day)}.`}` : ''}</p></div></footer>`;
+}
+function famHtml(d, c, tree) {
+  const card = (t, p, b) => $t`<div class="w-rep w-fam">${ic('lock')}<div><b>${t}</b><span>${p}</span></div>${b}</div>`, body = tree ? pubTreeHtml() : '';
+  if (d.open) return card('Arbre complet, réservé à la famille', 'Ne le publiez pas : il montre des personnes vivantes.', $t`<button class="btn sec" onclick="famClose()">${c.from === 'ici' ? 'Refermer' : 'Oublier le code ici'}</button>`) + (body || $t`<p class="muted">Aucune personne dans l'arbre pour le moment.</p>`);
+  if (!d.lock) return body;
+  if (d.opening) return body + card('Réservé à la famille', 'Ouverture de l\'arbre…', '');
+  return body + card(tree ? 'Vous êtes de la famille ?' : 'Réservé à la famille', famNews ? 'Le code famille a changé : demandez le nouveau code.' : tree ? 'Avec le code famille, vous voyez l\'arbre complet.' : 'Avec le code famille, vous voyez tous les noms et les liens. Demandez-le à la personne qui gère l\'association.', $t`<button class="btn pri" onclick="openFam()">${ic('lock')} Entrer le code</button>`);
 }
 function pubTreeHtml() {
   const roots = treeRoots(); if (!mById(window.wroot)) window.wroot = (roots[0] || { p: S.members[0] }).p.id;
@@ -184,16 +266,16 @@ function pubGate() {
 }
 function showPub() {
   const el = $('#welcome'), demo = S.settings.demo, example = inExample(), first = el.hidden;
-  $('#main').innerHTML = ''; el.hidden = false; document.body.classList.add('welcome'); PUBS = pubSource();
+  $('#main').innerHTML = ''; el.hidden = false; document.body.classList.add('welcome'); if (hasUsers() && !curUser()) PUBV = 'ici'; PUBS = pubSource(); famApply();
   const c = { from: PUBS.from, example, me: !!curUser(), preview: example || !!curUser() || (!demo && !hasUsers()), report: !demo && PUBV === 'ici' && pubOn().includes(HERE), install: !installed() && isSecureContext && devName() === 'téléphone' };
   el.innerHTML = asPublic(PUBS, d => pubHtml(d, c)); if ($('#tree-wrap')) treeZoom(!first && window.tz ? 0 : 'auto');
   document.title = [PUBS.d.name, PUBS.d.full].filter(Boolean).join(' — '); pubFetch();
 }
 function hidePub() {
-  const el = $('#welcome'); if (el.hidden) return;
+  famLeave(); const el = $('#welcome'); if (el.hidden) return;
   el.hidden = true; el.innerHTML = ''; document.body.classList.remove('welcome'); window.tz = 0; langPage();
 }
-function pubHome() { setSession({}); LK = lkInit(); go('bienvenue'); }
+function pubHome() { famLeave(); setSession({}); LK = lkInit(); go('bienvenue'); }
 // L'administrateur prête son appareil : la gestion est verrouillée, la page publique reste à l'écran
 function pubLend() { const u = curUser(); PUBV = 'ici'; if (u) { logAdd('Verrouillage', 'session', u.id, u.name); persistLog(); } pubHome(); toast('Gestion verrouillée : vous pouvez prêter cet appareil'); }
 function pubPreview() { PUBV = 'ici'; go('bienvenue'); }
@@ -204,21 +286,20 @@ function enterApp() {
 }
 function openGate() {
   sheet('Espace membres', $t`<form onsubmit="gateTry();return false"><p class="muted" style="margin:-4px 0 14px">Réservé aux personnes qui gèrent l'association. Tout ce qui est partagé avec les visiteurs est déjà sur la page d'accueil.</p>
-    <div class="field"><label for="gt_c">Code de gestion</label><input class="input gate-in" id="gt_c" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="XXXX-XXXX"><div class="hint">Demandé une seule fois sur un nouvel appareil. Ensuite, votre code PIN suffit.</div></div>
+    <div class="field"><label for="gt_c">Code de gestion</label><input class="input gate-in" id="gt_c" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="XXXX-XXXX"><div class="hint">Demandé une seule fois sur un nouvel appareil. Ensuite, votre code PIN suffit.</div></div>${pubSource().d.lock ? $t`<p class="small muted" style="margin-bottom:8px">Vous avez le code famille ? Entrez-le ici aussi : il ouvre seulement l'arbre familial.</p>` : ''}
     <div class="gate-err" id="gt_e" role="alert"></div><button hidden></button></form>`,
     $t`<button class="btn sec" onclick="closeModal()">Annuler</button><button class="btn pri" id="gt_b" onclick="gateTry()">${ic('lock')} Entrer</button>`);
   setTimeout(() => $('#gt_c') && $('#gt_c').focus(), 60);
 }
 async function gateTry() {
-  const w = waitInfo(), code = normCode(v('gt_c')), say = m => { const e = $('#gt_e'); if (e) e.textContent = $x(m); }, G = SITE.gate, bytes = s => new TextEncoder().encode(s);
-  if (Date.now() < w.until) return say($t`Trop d'essais : patientez ${Math.ceil((w.until - Date.now()) / 1000)} secondes`);
+  const code = normCode(v('gt_c')), say = m => { const e = $('#gt_e'); if (e) e.textContent = $x(m); }, G = SITE.gate;
+  if (tryLeft(WKEY)) return say(tryLeft(WKEY));
+  if (code.length === FAM_LEN) { if (!pubSource().d.lock) return say('L\'arbre des membres n\'est pas ouvert pour le moment'); openFam(); $('#fm_c').value = code; return famTry(); }
   if (code.length !== 8) return say('Ce code compte 8 caractères');
   if (!window.crypto || !crypto.subtle) return say('Ouvrez l\'application à son adresse en ligne (https)');
   const b = $('#gt_b'); if (b.disabled) return; b.disabled = true; say('Vérification…');
-  const key = await crypto.subtle.importKey('raw', bytes(code), 'PBKDF2', false, ['deriveBits']), bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes(G.salt), iterations: G.n }, key, 256);
-  if (Array.from(new Uint8Array(bits), x => x.toString(16).padStart(2, '0')).join('') === G.hash) { localStorage.removeItem(WKEY); sessionStorage.setItem(GATE_KEY, G.hash); return memberDoor(); }
-  const n = w.n + 1, until = n >= 5 ? Date.now() + Math.min(16, 2 ** (n - 5)) * 30000 : 0; localStorage.setItem(WKEY, JSON.stringify({ n, until }));
-  b.disabled = false; say(until ? $t`Trop d'essais : patientez ${Math.round((until - Date.now()) / 1000)} secondes` : $t`Code incorrect : encore ${5 - n} essai(s) avant une pause`); if ($('#gt_c')) { $('#gt_c').value = ''; $('#gt_c').focus(); }
+  if (toHex(await codeBits(code, G.salt, G.n)) === G.hash) { localStorage.removeItem(WKEY); sessionStorage.setItem(GATE_KEY, G.hash); return memberDoor(); }
+  b.disabled = false; say(tryFail(WKEY)); if ($('#gt_c')) { $('#gt_c').value = ''; $('#gt_c').focus(); }
 }
 function memberDoor() {
   if (atDoor()) return openGate();
@@ -226,7 +307,7 @@ function memberDoor() {
   sheet('Préparer cet appareil', $t`<p class="muted" style="margin:-4px 0 14px">Cet appareil n'a pas encore les données de l'association. Choisissez comment commencer.</p>
     <div class="stores" style="grid-template-columns:1fr">${b('flag', 'Démarrer avec nos données', 'Première fois : l\'association, la cotisation, puis votre compte avec un code PIN', 'openSetup()')}${b('up', 'Reprendre une sauvegarde', 'Vous avez reçu le fichier d\'un autre téléphone ou ordinateur', "$('#imp').click()")}${b('cloud', 'Relier à Google Drive', 'Les données de l\'association y sont déjà', "setEntry('exemple');go('sauvegarde')")}${b('eye', 'Voir un exemple', 'Découvrir l\'application avec une famille inventée', "setEntry('exemple');go('dashboard')")}</div>`, '');
 }
-const leaveExample = () => { setEntry(''); PUBV = 'ici'; go('bienvenue'); };
+const leaveExample = () => { famLeave(); setEntry(''); PUBV = 'ici'; go('bienvenue'); };
 const pubUrl = () => /^https:/.test(location.protocol) ? location.origin + location.pathname.replace(/index\.html$/, '') : SITE.url;
 async function pubCopy(text, msg) {
   try { await navigator.clipboard.writeText(text); } catch { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
@@ -238,7 +319,7 @@ async function pubShare() {
   pubCopy(url, 'Adresse copiée : collez-la dans WhatsApp ou Messenger');
 }
 window.addEventListener('online', () => { if (page === 'bienvenue') pubFetch(true); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && page === 'bienvenue') pubFetch(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; famIdle(); if (page === 'bienvenue') pubFetch(); });
 
 /* ---------- Page de réglage de l'administrateur ---------- */
 // demo : exemple ; drive : Google Drive pas encore relié ; fige : en ligne, mais cet appareil n'est plus relié ; pret : peut être mise en ligne ; attente / coupe : pas encore fait ; site : l'adresse ne connaît pas encore le fichier ; ligne : tout est en place
@@ -260,14 +341,21 @@ function pubRemote() {
   }[st];
   return $t`<div class="card"><div class="card-h"><h3>À distance</h3><span class="pill ${T[0]}">${T[1]}</span></div><p class="muted">${T[2]}</p>${['ligne', 'site'].includes(st) && ST.pubAt ? $t`<p class="small muted" style="margin-top:6px">Dernière mise à jour depuis cet appareil : ${dt(ST.pubAt)}</p>` : ''}${T[3] ? $t`<div class="actions-row" style="margin-top:12px">${T[3]}</div>` : ''}</div>`;
 }
+function famOpt(adm, dis) {
+  const s = S.settings, live = pubState() === 'ligne';
+  return $t`<div class="pub-opt"><span class="fam-l">Code famille</span><b class="fam-c">${adm ? famShow() : '•••••-•••••'}</b>
+    ${adm ? $t`<div class="actions-row">${live ? $t`<button class="btn pri sm" onclick="famShare()">${ic('share')} Envoyer aux membres</button>` : ''}<button class="btn sec sm" onclick="pubCopy('${famShow()}','Code copié')">${ic('copy')} Copier</button><button class="btn sec sm" onclick="famNew()">${ic('sync')} Changer le code</button></div>` : ''}
+    <p class="small muted">${live ? 'Les membres ouvrent l\'adresse, touchent « Arbre familial » et entrent ce code une seule fois.' : 'Pour l\'instant, ce code ouvre l\'arbre seulement sur cet appareil. Pour les membres à distance, il faut d\'abord mettre la page en ligne.'}</p>
+    <label class="check"><input type="checkbox" ${s.famKids === false ? '' : 'checked'} ${dis} onchange="setFamKids(this.checked)"> Montrer aussi le nom des enfants</label></div>`;
+}
 Pages.publique = () => {
   const s = S.settings, adm = can('admin'), on = pubOn(), url = pubUrl(), dis = adm ? '' : 'disabled', unsure = (s.pubNames || 'adultes') === 'adultes' ? S.members.filter(p => !p.prive && maybeMinor(p)).length : 0;
   return head('Page publique', 'Ce qu\'une personne voit sans code quand elle ouvre l\'adresse de l\'application', $t`<button class="btn pri" onclick="pubPreview()">${ic('eye')} Voir comme un visiteur</button>`) + $t`<button class="btn pri block pub-see" onclick="pubPreview()">${ic('eye')} Voir comme un visiteur</button>
   ${s.demo || hasUsers() ? '' : $t`<div class="banner"><span>${ic('shield')} Sans code PIN, toute personne qui utilise cet appareil peut tout modifier, pas seulement consulter.</span><button class="btn gold sm" onclick="openUser()">Créer mon compte</button></div>`}
   <div class="grid g21 pub-g">
     <div><div class="card"><div class="card-h"><div><h3>Ce que le visiteur peut voir</h3><div class="sub">Au départ, tout est fermé. Ouvrez ou fermez une rubrique à tout moment ; un visiteur ne peut rien modifier.</div></div></div>
-      <div class="pub-list">${PUBLIC.map(([id, l, i, d]) => $t`<label class="pub"><span>${ic(i)}<span><b>${l}</b><small>${d}</small></span></span><input type="checkbox" class="switch" ${on.includes(id) ? 'checked' : ''} ${dis} onchange="setPublic('${id}',this.checked)" aria-label="${l}"></label>${id === 'arbre' && on.includes(id) ? $t`<div class="pub-opt"><label for="pb_names">Noms montrés dans l'arbre</label><select class="select" id="pb_names" ${dis} onchange="setPubNames(this.value)">${PUB_NAMES.map(([k, x]) => opt(k, x, (s.pubNames || 'adultes') === k)).join('')}</select>${(s.pubNames || 'adultes') === 'adultes' ? $t`<p class="small muted">Enfants : moins de 18 ans. Leur place reste visible dans l'arbre, sans leur nom.</p>` : ''}${unsure ? $t`<p class="small muted">Personnes sans date de naissance, peut-être des enfants : ${unsure}. Leur nom reste caché ; ajoutez l'année de naissance pour le montrer.</p>` : ''}</div>` : ''}`).join('')}</div>
-      <p class="small muted" style="margin-top:10px">Pour cacher une seule personne, une activité ou un événement : ouvrez sa fiche et cochez « Cacher aux visiteurs ».</p>${adm && on.length ? $t`<button class="btn sec sm" style="margin-top:12px" onclick="pubCloseAll()">${ic('lock')} Tout fermer</button>` : ''}</div>
+      <div class="pub-list">${PUBLIC.map(([id, l, i, d]) => $t`<label class="pub"><span>${ic(i)}<span><b>${l}</b><small>${d}</small></span></span><input type="checkbox" class="switch" ${on.includes(id) ? 'checked' : ''} ${dis} onchange="setPublic('${id}',this.checked)" aria-label="${l}"></label>${id === 'famille' && famOn() ? famOpt(adm, dis) : ''}${id === 'arbre' && on.includes(id) ? $t`<div class="pub-opt"><label for="pb_names">Noms montrés dans l'arbre</label><select class="select" id="pb_names" ${dis} onchange="setPubNames(this.value)">${PUB_NAMES.map(([k, x]) => opt(k, x, (s.pubNames || 'adultes') === k)).join('')}</select>${s.pubNames === 'anciens' ? '' : $t`<p class="small muted">Conseil : pour tout le monde, montrez seulement les personnes disparues. Pour la famille, utilisez l'arbre des membres.</p>`}${(s.pubNames || 'adultes') === 'adultes' ? $t`<p class="small muted">Enfants : moins de 18 ans. Leur place reste visible dans l'arbre, sans leur nom.</p>` : ''}${unsure ? $t`<p class="small muted">Personnes sans date de naissance, peut-être des enfants : ${unsure}. Leur nom reste caché ; ajoutez l'année de naissance pour le montrer.</p>` : ''}</div>` : ''}`).join('')}</div>
+      <p class="small muted" style="margin-top:10px">Pour cacher une seule personne, une activité ou un événement : ouvrez sa fiche et cochez « Cacher ».</p>${adm && on.length ? $t`<button class="btn sec sm" style="margin-top:12px" onclick="pubCloseAll()">${ic('lock')} Tout fermer</button>` : ''}</div>
     <div class="card pub-text"><div class="card-h"><div><h3>Présentation et contact</h3><div class="sub">Laissez vide ce que vous ne voulez pas montrer.</div></div></div>
       <div class="field"><label for="pb_mg">Présentation en malgache</label><textarea class="input" id="pb_mg" rows="3" maxlength="2000" ${dis} placeholder="Quelques lignes sur la famille et l'association">${esc(s.pubMg || '')}</textarea></div>
       <div class="field"><label for="pb_fr">Présentation en français</label><textarea class="input" id="pb_fr" rows="3" maxlength="2000" ${dis} placeholder="Quelques lignes sur la famille et l'association">${esc(s.pubFr || '')}</textarea></div>
@@ -290,11 +378,22 @@ async function pubNow(msg) {
 function setPublic(id, on) {
   if (!can('admin')) { render(); return denied('admin'); }
   const s = new Set(pubOn()); if (on) s.add(id); else s.delete(id); S.settings.publicPages = [...s]; touchData();
-  logAdd(on ? 'Accès visiteur ouvert' : 'Accès visiteur fermé', 'settings', id, pubLabel(id)); save(); render();
-  pubNow(on ? 'Rubrique ouverte aux visiteurs' : 'Rubrique fermée aux visiteurs');
+  if (on && id === 'famille' && !famCode()) S.settings.fam = famMake();
+  if (on && id === 'arbre' && !S.settings.pubNames) S.settings.pubNames = 'anciens'; // au départ, tout le monde ne voit que les noms des disparus
+  const fam = id === 'famille' && (on ? 'Arbre ouvert aux membres, avec le code famille' : 'Arbre fermé aux membres');
+  logAdd(fam || (on ? 'Accès visiteur ouvert' : 'Accès visiteur fermé'), 'settings', id, pubLabel(id)); save(); render();
+  pubNow(fam || (on ? 'Rubrique ouverte aux visiteurs' : 'Rubrique fermée aux visiteurs'));
 }
 function pubCloseAll() {
   const was = pubOn(); S.settings.publicPages = []; touchData(); logAdd('Accès visiteur fermé', 'settings', '', was.map(pubLabel).join(' ; ')); save(); render(); pubNow('Toutes les rubriques sont fermées');
+}
+function famNew() {
+  if (!confirm($x('Changer le code famille ? L\'ancien code n\'ouvrira plus l\'arbre : il faudra donner le nouveau aux membres.'))) return;
+  S.settings.fam = famMake(); FAM = null; touchData(); logAdd('Code famille changé', 'settings', 'famille', 'L\'ancien code n\'ouvre plus l\'arbre'); save(); render(); pubNow('Nouveau code famille : donnez-le aux membres');
+}
+function setFamKids(on) { S.settings.famKids = !!on; touchData(); logAdd('Modification', 'settings', 'famille', pubLabel('famille'), on ? 'Noms des enfants montrés' : 'Noms des enfants cachés'); save(); render(); pubNow('Enregistré'); }
+function famShare() {
+  shareText($t`*${S.settings.name}* — Arbre de la famille\n1. Ouvrez ${pubUrl()}\n2. Touchez « Tetiarana » (Arbre familial)\n3. Entrez ce code : *${famShow()}*\n\nCe code est pour la famille : ne le publiez pas.`, 'Arbre de la famille', '', true);
 }
 function setPubNames(x) { S.settings.pubNames = x; save(); render(); pubNow('Enregistré'); }
 function savePub() {
@@ -309,20 +408,24 @@ function pubMerge(b, m, t, o) {
   if (P || Q) o.publicPages = [...new Set([...(P || []), ...(Q || [])])].filter(id => !B.includes(id) || ((P || Q).includes(id) && (Q || P).includes(id)));
   if ([m, t].some(x => x.pubOnline === false && b.pubOnline !== false)) o.pubOnline = false;
   const L = ['anciens', 'adultes', 'tous'], at = x => L.indexOf(x.pubNames || 'adultes'); if (at(m) !== at(b) && at(t) !== at(b)) o.pubNames = L[Math.min(at(m), at(t))];
+  const f = famNewest(m.fam, t.fam); if (f) o.fam = f; // deux codes : le plus récent, jamais un ancien code peut-être déjà connu
+  if ([m, t].some(x => x.famKids === false && b.famKids !== false)) o.famKids = false;
 }
 // Reprise d'une sauvegarde : la mise en ligne reste celle d'aujourd'hui, et une rubrique fermée depuis ne se rouvre pas
 function pubKeep(was, s) {
   if (was.demo) return;
   s.publicPages = (s.publicPages || []).filter(id => (was.publicPages || []).includes(id));
   Object.assign(s, { pubOnline: !!was.pubOnline, pubLive: !!was.pubLive, pubFile: was.pubFile || s.pubFile || '' });
+  const f = famNewest(was.fam, s.fam); if (f) s.fam = f; if (was.famKids === false) s.famKids = false;
 }
 
 /* ---------- Mettre en ligne, mettre à jour, couper (Google Drive) ---------- */
 function pubAsk() {
-  const on = pubOut(), names = on.includes('arbre') ? pubTree().filter(p => p.n).length : 0;
+  const on = pubOut().filter(id => id !== 'famille'), count = L => L.filter(p => p.n).length, names = on.includes('arbre') ? count(pubTree()) : 0;
   sheet('Mettre la page en ligne', $t`<p style="margin:-4px 0 10px">Toute personne qui a l'adresse pourra voir, sans code :</p>
     <ul class="pub-ask"><li>${ic('globe')} la présentation et le contact</li>${on.map(id => $t`<li>${ic(PUBLIC.find(p => p[0] === id)[2])} ${pubLabel(id)}${id === 'arbre' ? $t` : ${names} noms visibles` : ''}</li>`).join('')}</ul>
     ${on.length ? '' : $t`<div class="alert wa">Aucune rubrique n'est ouverte : le visiteur verra seulement la présentation.</div>`}
+    ${famOn() ? $t`<p style="margin:14px 0 10px">Avec le code famille seulement :</p><ul class="pub-ask"><li>${ic('lock')} ${pubLabel('famille')}${$t` : ${count(famPlain())} noms visibles`}</li></ul>` : ''}
     <p class="small muted" style="margin-top:10px">Ni les téléphones des membres, ni qui a payé ou pas, ni le journal. Vous pouvez couper à tout moment avec « Couper maintenant ».</p>`,
     $t`<button class="btn sec" onclick="closeModal()">Annuler</button><button class="btn pri" onclick="pubGo()">Mettre en ligne</button>`);
 }
@@ -350,7 +453,8 @@ async function pubPush() {
     for (let i = 0, seen = !!s.pubFile; seen; i++) { const d = await pubRead(s.pubFile).catch(() => null); seen = d && !d.closed; if (seen && i > 1) throw new Error('La page est encore visible en ligne. Choisissez le compte Google qui l\'a mise en ligne, puis réessayez.'); if (seen) await new Promise(r => setTimeout(r, 1500)); }
     s.pubLive = false; ST.pubH = '';
   } else {
-    const json = JSON.stringify(pubHere()), h = sha256(json).slice(0, 20); if (s.pubLive && ST.pubH === h) return;
+    const d = pubHere(), plain = famOn() ? famPlain() : null, h = sha256(JSON.stringify(d) + (plain ? JSON.stringify([s.fam, plain]) : '')).slice(0, 20); if (s.pubLive && ST.pubH === h) return;
+    if (plain) d.lock = await famSeal(plain); const json = JSON.stringify(d); // l'arbre des membres ne quitte cet appareil que chiffré
     let f = s.pubFile ? await gdUpload(s.pubFile, json, all).catch(gone) : null; const fresh = !f;
     if (fresh) f = await gdUpload('', json, Object.assign({ name: `page-publique-${slug(s.name)}.json`, parents: [await gdFolder()], mimeType: 'application/json', description: 'Page publique de l\'association : visible par toute personne qui a l\'adresse. Ne pas modifier à la main.' }, all));
     if (fresh || !s.pubLive) await gdFetch(`${GD_API}/files/${f.id}/permissions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'reader', type: 'anyone' }) });
