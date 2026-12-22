@@ -16,11 +16,12 @@ const compact = n => Math.abs(n) >= 1e6 ? (n / 1e6).toLocaleString('fr-FR', { ma
 const parseAmt = v => parseInt(String(v).replace(/\D/g, ''), 10) || 0;
 const toDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d || 1); };
 const fdate = s => s ? toDate(s).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
-const fdateL = s => s ? toDate(s).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+const fdateL = s => s ? dloc(toDate(s), { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 const ymOf = s => s.slice(0, 7);
 const ymAdd = (ym, k) => { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m - 1 + k, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
 const ymDiff = (a, b) => { const [y1, m1] = a.split('-').map(Number), [y2, m2] = b.split('-').map(Number); return (y2 - y1) * 12 + (m2 - m1); };
-const ymLabel = (ym, long) => toDate(ym + '-01').toLocaleDateString('fr-FR', { month: long ? 'long' : 'short', year: 'numeric' });
+const ymLabel = (ym, long) => dloc(toDate(ym + '-01'), { month: long ? 'long' : 'short', year: 'numeric' });
+const ymFr = (ym, long) => toDate(ym + '-01').toLocaleDateString('fr-FR', { month: long ? 'long' : 'short', year: 'numeric' }); // pour les libellés enregistrés, toujours en français
 const monthEnd = ym => { const [y, m] = ym.split('-').map(Number); return `${ym}-${pad(new Date(y, m, 0).getDate())}`; };
 const initials = n => n.trim().split(/\s+/).map(x => x[0]).join('').slice(0, 2).toUpperCase();
 const orgInitials = () => initials(S.settings.fullName || S.settings.name); // lettres du logo : « FZ » pour Fikambanan'i Zafin'i…
@@ -53,7 +54,7 @@ function enLettres(n) {
   if (r) p.push(lt1000(r, true));
   return p.join(' ');
 }
-const arLettres = n => cap(enLettres(n)) + ' ariary';
+const arLettres = n => cap(isMg() ? enLettresMg(n) : enLettres(n)) + ' ariary';
 
 /* ---------- Référentiels ---------- */
 const MODES = ['Espèces', 'MVola', 'Orange Money', 'Airtel Money', 'Virement bancaire', 'Chèque'];
@@ -85,7 +86,7 @@ function load() {
   S.collectes ||= []; S.events ||= []; S.recurring ||= [];
   save();
 }
-function save() { localStorage.setItem(KEY, JSON.stringify(S)); }
+function save() { langReset(); localStorage.setItem(KEY, JSON.stringify(S)); }
 function defaultSettings() {
   return {
     name: 'FIZASOJO', fullName: 'Fikambanan\'i Zafin\'i Soga sy Joro', siege: 'Antananarivo', bank: 'Caisse d\'Épargne', accountNo: '', fee: 10000, phone: '',
@@ -102,10 +103,10 @@ const accounts = () => [
 const accName = id => (accounts().find(a => a.id === id) || {}).name || '—';
 const mById = id => S.members.find(m => m.id === id);
 // Noms : le surnom (nom d'usage dans la famille) dans les listes, le nom officiel sur les documents
-const callName = m => m ? (m.nick || m.name) : '—';
-const optName = m => m.nick ? `${m.nick} (${m.name})` : m.name;
-const offName = m => m ? (m.nick ? `${m.name} (« ${m.nick} »)` : m.name) : '—';
-const memberText = m => `${m.name} ${m.nick || ''} ${m.phone || ''} ${m.foyer || ''} ${m.role || ''}`.toLowerCase();
+const callName = m => m ? $x(m.nick || m.name) : '—';
+const optName = m => m.nick ? $t`${m.nick} (${m.name})` : $x(m.name);
+const offName = m => m ? (m.nick ? $t`${m.name} (« ${m.nick} »)` : $x(m.name)) : '—';
+const memberText = m => [m.name, m.nick, m.foyer, m.role].filter(Boolean).flatMap(x => [x, $x(x)]).concat(m.phone || '').join(' ').toLowerCase();
 const cById = id => S.collectes.find(c => c.id === id);
 
 function nextRef(type, date) {
@@ -199,11 +200,11 @@ function collecteStatus(c) {
 /* ---------- Obligations : tout ce qu'un membre doit ---------- */
 function obligations(m, date = today()) {
   const cs = cotisStatus(m, date), items = [];
-  if (cs.arrears > 0) items.push({ kind: 'Cotisation', label: `Cotisations en retard (${cs.monthsLate} mois)`, amount: cs.arrears });
+  if (cs.arrears > 0) items.push({ kind: 'Cotisation', label: $t`Cotisations en retard (${cs.monthsLate} mois)`, amount: cs.arrears });
   for (const r of S.recurring || []) {
     if (!recConcerned(r, m)) continue;
     const rs = recStatus(r, m, date);
-    if (rs.arrears > 0) items.push({ kind: 'Mensuelle', id: r.id, label: `${r.title} (${rs.monthsLate} mois)`, amount: rs.arrears });
+    if (rs.arrears > 0) items.push({ kind: 'Mensuelle', id: r.id, label: $t`${r.title} (${rs.monthsLate} mois)`, amount: rs.arrears });
   }
   for (const c of S.collectes) {
     if (c.date > date && !c.open) continue;
@@ -219,10 +220,10 @@ const aidesOf = (mid, year) => S.tx.filter(t => t.type === 'out' && t.cat === 'A
 function eligibility(m, amount, date = today()) {
   const r = S.settings.rules, notes = [], ob = obligations(m, date);
   const seniority = ymDiff(ymOf(m.joined), ymOf(date));
-  if (r.requireUpToDate && ob.total > 0) notes.push(`Pas à jour : ${ar(ob.total)} restant dû`);
-  if (r.minMonths && seniority < r.minMonths) notes.push(`Ancienneté ${Math.max(0, seniority)} mois (minimum ${r.minMonths})`);
+  if (r.requireUpToDate && ob.total > 0) notes.push($t`Pas à jour : ${ar(ob.total)} restant dû`);
+  if (r.minMonths && seniority < r.minMonths) notes.push($t`Ancienneté ${Math.max(0, seniority)} mois (minimum ${r.minMonths})`);
   const already = aidesOf(m.id, date.slice(0, 4)).reduce((s, t) => s + t.amount, 0);
-  if (r.yearCap && already + amount > r.yearCap) notes.push(`Plafond annuel dépassé : déjà ${ar(already)} reçus sur ${ar(r.yearCap)}`);
+  if (r.yearCap && already + amount > r.yearCap) notes.push($t`Plafond annuel dépassé : déjà ${ar(already)} reçus sur ${ar(r.yearCap)}`);
   return { ok: notes.length === 0, notes, already };
 }
 
@@ -245,11 +246,11 @@ function parseLife(s) {
   return null;
 }
 const lifeInput = s => !s ? '' : s.length === 4 ? s : s.length === 7 ? `${s.slice(5)}/${s.slice(0, 4)}` : fdate(s);
-const fmtLife = s => !s ? '' : s.length === 4 ? s : s.length === 7 ? toDate(s + '-01').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : fdateL(s);
+const fmtLife = s => !s ? '' : s.length === 4 ? s : s.length === 7 ? dloc(toDate(s + '-01'), { month: 'long', year: 'numeric' }) : fdateL(s);
 function lifeSpan(p) {
   const f = p.gender === 'F', b = p.birth ? p.birth.slice(0, 4) : '', d = p.death ? p.death.slice(0, 4) : '';
   if (deceased(p)) return b || d ? `${b || '?'} – ${d || '?'}` : (f ? 'décédée' : 'décédé');
-  return b ? `${f ? 'née' : 'né'} en ${b}` : '';
+  return b ? $t`${f ? 'née' : 'né'} en ${b}` : '';
 }
 
 /* ---------- Téléphone & partage ---------- */
@@ -263,7 +264,8 @@ function waNumber(p) {
 }
 async function shareText(text, title, phone, exact) {
   // Démonstration : le message le dit, et il ne s'ouvre jamais directement sur le numéro d'une personne
-  if (S.settings.demo && !exact) { text = 'EXEMPLE — données fictives\n' + text; phone = ''; }
+  if (S.settings.demo && !exact) { text = $t`EXEMPLE — données fictives\n${text}`; phone = ''; }
+  text = text.split('\n').map($x).join('\n'); title = $x(title);
   const n = waNumber(phone);
   if (n) { window.open(`https://wa.me/${n}?text=${encodeURIComponent(text)}`, '_blank'); return; }
   if (navigator.share) { try { await navigator.share({ title, text }); return; } catch (e) { if (e.name === 'AbortError') return; } }

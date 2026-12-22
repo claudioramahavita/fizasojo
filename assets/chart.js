@@ -3,11 +3,11 @@
 const SERIES = [{ name: 'Entrées', color: 'var(--s1)' }, { name: 'Sorties', color: 'var(--s2)' }];
 function niceStep(max, n = 4) { const raw = max / n, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; }
 function chartCard(id, title, sub, rows, series = SERIES) {
-  const legend = `<div class="legend">${series.map(s => `<span><i style="background:${s.color}"></i>${s.name}</span>`).join('')}</div>`;
-  const table = `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Mois</th>${series.map(s => `<th class="n">${s.name}</th>`).join('')}<th class="n">Solde du mois</th></tr></thead><tbody>
-    ${rows.map(r => `<tr><td>${esc(r.full)}</td>${r.v.map(x => `<td class="n">${ar(x)}</td>`).join('')}<td class="n ${r.v[0] - r.v[1] < 0 ? 'bad' : ''}">${arS(r.v[0] - r.v[1])}</td></tr>`).join('')}</tbody></table></div>`;
+  const legend = $t`<div class="legend">${series.map(s => $t`<span><i style="background:${s.color}"></i>${s.name}</span>`).join('')}</div>`;
+  const table = $t`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Mois</th>${series.map(s => $t`<th class="n">${s.name}</th>`).join('')}<th class="n">Solde du mois</th></tr></thead><tbody>
+    ${rows.map(r => $t`<tr><td>${esc(r.full)}</td>${r.v.map(x => $t`<td class="n">${ar(x)}</td>`).join('')}<td class="n ${r.v[0] - r.v[1] < 0 ? 'bad' : ''}">${arS(r.v[0] - r.v[1])}</td></tr>`).join('')}</tbody></table></div>`;
   afterHooks.push(() => drawChart(id, rows, series));
-  return `<div class="card"><div class="card-h"><div><h3>${title}</h3><div class="sub">${sub}</div></div>
+  return $t`<div class="card"><div class="card-h"><div><h3>${title}</h3><div class="sub">${sub}</div></div>
     <div class="tabs" role="tablist"><button class="on" onclick="pickTab(this,'${id}',0)">Graphique</button><button onclick="pickTab(this,'${id}',1)">Tableau</button></div></div>
     <div id="${id}-v0">${legend}<div class="chart" id="${id}" style="margin-top:10px"></div></div><div id="${id}-v1" style="display:none">${table}</div></div>`;
 }
@@ -22,24 +22,24 @@ function drawChart(id, rows, series) {
   const bw = Math.max(4, Math.min(24, (band * 0.7 - gap * (series.length - 1)) / series.length)), grp = bw * series.length + gap * (series.length - 1);
   const every = band < 34 ? 2 : 1;
   let g = '';
-  for (let v = 0; v <= top + 1e-6; v += step) g += `<line class="gl" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${compact(v)}</text>`;
+  for (let v = 0; v <= top + 1e-6; v += step) g += $t`<line class="gl" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${compact(v)}</text>`;
   rows.forEach((r, i) => {
     const x0 = L + band * i + (band - grp) / 2;
-    g += `<rect class="hit" x="${L + band * i}" y="${T}" width="${band}" height="${ph}" data-i="${i}" tabindex="0" aria-label="${esc(r.full)} : ${series.map((s, k) => s.name + ' ' + ar(r.v[k])).join(', ')}"/><g data-g="${i}">`;
+    g += $t`<rect class="hit" x="${L + band * i}" y="${T}" width="${band}" height="${ph}" data-i="${i}" tabindex="0" aria-label="${esc(r.full)} : ${series.map((s, k) => $x(s.name) + ' ' + ar(r.v[k])).join(', ')}"/><g data-g="${i}">`;
     r.v.forEach((val, k) => {
       if (val <= 0) return;
       const x = x0 + k * (bw + gap), yy = y(val), h = T + ph - yy, rr = Math.min(4, h, bw / 2);
-      g += `<path fill="${series[k].color}" d="M${x},${T + ph}V${yy + rr}Q${x},${yy} ${x + rr},${yy}H${x + bw - rr}Q${x + bw},${yy} ${x + bw},${yy + rr}V${T + ph}Z" pointer-events="none"/>`;
+      g += $t`<path fill="${series[k].color}" d="M${x},${T + ph}V${yy + rr}Q${x},${yy} ${x + rr},${yy}H${x + bw - rr}Q${x + bw},${yy} ${x + bw},${yy + rr}V${T + ph}Z" pointer-events="none"/>`;
     });
-    g += `</g>`;
-    if (i % every === 0 || i === rows.length - 1) g += `<text x="${L + band * i + band / 2}" y="${H - 8}" text-anchor="middle">${esc(r.label)}</text>`;
+    g += $t`</g>`;
+    if (i % every === 0 || i === rows.length - 1) g += $t`<text x="${L + band * i + band / 2}" y="${H - 8}" text-anchor="middle">${esc(r.label)}</text>`;
   });
-  g += `<line class="base" x1="${L}" x2="${W - R}" y1="${T + ph}" y2="${T + ph}"/>`;
-  el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Entrées et sorties d'argent par mois">${g}</svg><div class="tip"></div>`;
+  g += $t`<line class="base" x1="${L}" x2="${W - R}" y1="${T + ph}" y2="${T + ph}"/>`;
+  el.innerHTML = $t`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Entrées et sorties d'argent par mois">${g}</svg><div class="tip"></div>`;
   const tip = el.querySelector('.tip');
   const show = (rect, ev) => {
     const r = rows[+rect.dataset.i]; el.querySelectorAll('g.on').forEach(x => x.classList.remove('on')); el.querySelector(`g[data-g="${rect.dataset.i}"]`).classList.add('on');
-    tip.innerHTML = `<div class="t">${esc(r.full)}</div>` + series.map((s, k) => `<div class="r"><span><em style="background:${s.color}"></em> ${s.name}</span><b>${ar(r.v[k])}</b></div>`).join('');
+    tip.innerHTML = $t`<div class="t">${esc(r.full)}</div>` + series.map((s, k) => $t`<div class="r"><span><em style="background:${s.color}"></em> ${s.name}</span><b>${ar(r.v[k])}</b></div>`).join('');
     tip.classList.add('show');
     const bx = +rect.getAttribute('x') + band / 2, left = Math.min(Math.max(0, bx - tip.offsetWidth / 2), W - tip.offsetWidth);
     tip.style.left = left + 'px'; tip.style.top = Math.max(0, y(Math.max(...r.v)) - tip.offsetHeight - 8) + 'px';
@@ -52,7 +52,7 @@ let rzT; window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setT
 function monthlyRows(fromYm, n) {
   return Array.from({ length: n }, (_, i) => {
     const ym = ymAdd(fromYm, i), list = S.tx.filter(t => t.date.startsWith(ym) && !t.opening);
-    return { label: toDate(ym + '-01').toLocaleDateString('fr-FR', { month: 'short' }).replace('.', ''), full: cap(ymLabel(ym, true)),
+    return { label: dloc(toDate(ym + '-01'), { month: 'short' }).replace('.', ''), full: cap(ymLabel(ym, true)),
       v: [list.filter(t => t.type === 'in').reduce((s, t) => s + t.amount, 0), list.filter(t => t.type === 'out').reduce((s, t) => s + t.amount, 0)] };
   });
 }

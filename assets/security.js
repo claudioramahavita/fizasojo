@@ -50,7 +50,7 @@ const isVisitor = () => hasUsers() && !curUser() && !!SESSION.visitor && pubOn()
 const isLocked = () => hasUsers() && !curUser() && !isVisitor();
 const roleOf = u => (UROLES[u && u.role] || UROLES.lecture).l;
 function can(p) { if (!hasUsers()) return true; const u = curUser(); return !!u && (UROLES[u.role] || UROLES.lecture).p.includes(p); }
-function denied(p) { if (isLocked()) return render(); toast(isVisitor() ? 'Consultation seule : connectez-vous pour modifier' : `Votre compte (${roleOf(curUser())}) ne permet pas de ${PERM_L[p]}`); }
+function denied(p) { if (isLocked()) return render(); toast(isVisitor() ? 'Consultation seule : connectez-vous pour modifier' : $t`Votre compte (${roleOf(curUser())}) ne permet pas de ${PERM_L[p]}`); }
 const pinHash = (pin, salt) => { let h = salt + '|' + pin; for (let i = 0; i < 1000; i++) h = sha256(h + salt); return h; };
 function setPin(u, pin) { u.salt = uid() + uid(); u.pin = pinHash(pin, u.salt); u.len = pin.length; }
 const pinError = (p1, p2) => !/^\d{4,6}$/.test(p1 || '') ? 'Le code doit avoir 4 à 6 chiffres' : p1 !== p2 ? 'Les deux codes ne sont pas identiques'
@@ -121,7 +121,7 @@ function auditDiff() {
 // Un changement de données (et non une simple connexion) : utile pour savoir quoi envoyer sur Google Drive
 function touchData() { const m = (S.meta ||= {}); m.rev = (m.rev || 0) + 1; m.changed = new Date().toISOString(); }
 window.save = function () {
-  const changed = SNAP && AUDIT_ON && auditDiff(); if (changed) touchData();
+  const changed = SNAP && AUDIT_ON && inFr(auditDiff); if (changed) touchData();
   rawSave(); SNAP = snapOf(); if (changed && typeof syncSoon === 'function') syncSoon();
 };
 function auditPause(fn) { AUDIT_ON = false; try { fn(); } finally { AUDIT_ON = true; SNAP = snapOf(); } }
@@ -137,16 +137,16 @@ function showLock() {
   const us = activeUsers().slice().sort((a, b) => a.name.localeCompare(b.name));
   if (us.length === 1) LK.uid = us[0].id;
   const u = us.find(x => x.id === LK.uid), pp = PUBLIC.filter(p => pubOn().includes(p[0]));
-  const who = x => `<span class="av">${esc(initials(x.name))}</span><span><b>${esc(x.name)}</b><small>${roleOf(x)}</small></span>`;
-  el.innerHTML = `<div class="lock-box">
-    <div class="lock-brand"><div class="logo">${esc(orgInitials())}</div><b>${esc(S.settings.name)}</b>${S.settings.fullName ? `<span class="lock-full">${esc(S.settings.fullName)}</span>` : ''}<span>Application protégée : identifiez-vous</span></div>
-    ${LK.step === 'reset' ? resetHtml() : !u ? `<div class="lock-l">Qui êtes-vous ?</div><div class="lock-users">${us.map(x => `<button onclick="LK.uid='${x.id}';LK.pin='';LK.err='';showLock()">${who(x)}</button>`).join('')}</div>`
-    : `<button class="lock-who" ${us.length > 1 ? `onclick="LK=lkInit();showLock()"` : ''}>${who(u)}${us.length > 1 ? '<em>changer</em>' : ''}</button>
-      <div class="lock-l">Code PIN</div><div class="dots">${Array.from({ length: u.len || 4 }, (_, i) => `<i class="${i < LK.pin.length ? 'on' : ''}"></i>`).join('')}</div>
+  const who = x => $t`<span class="av">${esc(initials(x.name))}</span><span><b>${esc(x.name)}</b><small>${roleOf(x)}</small></span>`;
+  el.innerHTML = $t`<div class="lock-box">${langChoice()}
+    <div class="lock-brand"><div class="logo">${esc(orgInitials())}</div><b>${esc(S.settings.name)}</b>${S.settings.fullName ? $t`<span class="lock-full">${esc(S.settings.fullName)}</span>` : ''}<span>Application protégée : identifiez-vous</span></div>
+    ${LK.step === 'reset' ? resetHtml() : !u ? $t`<div class="lock-l">Qui êtes-vous ?</div><div class="lock-users">${us.map(x => $t`<button onclick="LK.uid='${x.id}';LK.pin='';LK.err='';showLock()">${who(x)}</button>`).join('')}</div>`
+    : $t`<button class="lock-who" ${us.length > 1 ? `onclick="LK=lkInit();showLock()"` : ''}>${who(u)}${us.length > 1 ? $t`<em>changer</em>` : ''}</button>
+      <div class="lock-l">Code PIN</div><div class="dots">${Array.from({ length: u.len || 4 }, (_, i) => $t`<i class="${i < LK.pin.length ? 'on' : ''}"></i>`).join('')}</div>
       <div class="lock-err" role="alert">${esc(LK.err)}</div>
-      <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button onclick="pinKey('${n}')">${n}</button>`).join('')}<button class="fn" onclick="pinKey('C')" aria-label="Effacer">⌫</button><button onclick="pinKey('0')">0</button><button class="fn ok" onclick="pinKey('OK')">OK</button></div>
+      <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => $t`<button onclick="pinKey('${n}')">${n}</button>`).join('')}<button class="fn" onclick="pinKey('C')" aria-label="Effacer">⌫</button><button onclick="pinKey('0')">0</button><button class="fn ok" onclick="pinKey('OK')">OK</button></div>
       <button class="link lock-forgot" onclick="LK.step='reset';LK.err='';showLock()">Code oublié ?</button>`}
-    ${pp.length && LK.step !== 'reset' ? `<div class="lock-pub"><div class="lock-l">Consulter sans code</div><div class="pubs">${pp.map(([id, l, i]) => `<button onclick="startVisit('${id}')">${ic(i)} ${l}</button>`).join('')}</div></div>` : ''}
+    ${pp.length && LK.step !== 'reset' ? $t`<div class="lock-pub"><div class="lock-l">Consulter sans code</div><div class="pubs">${pp.map(([id, l, i]) => $t`<button onclick="startVisit('${id}')">${ic(i)} ${l}</button>`).join('')}</div></div>` : ''}
   </div>`;
 }
 function pinKey(k) {
@@ -158,7 +158,7 @@ function pinKey(k) {
 }
 function pinTry(u) {
   const w = waitInfo();
-  if (Date.now() < w.until) { LK.pin = ''; LK.err = `Trop d'essais : patientez ${Math.ceil((w.until - Date.now()) / 1000)} secondes`; return showLock(); }
+  if (Date.now() < w.until) { LK.pin = ''; LK.err = $t`Trop d'essais : patientez ${Math.ceil((w.until - Date.now()) / 1000)} secondes`; return showLock(); }
   if (pinHash(LK.pin, u.salt) === u.pin) {
     localStorage.removeItem(WKEY); LK = lkInit(); setSession({ id: u.id, at: Date.now() }); lastAct = Date.now();
     u.lastLogin = new Date().toISOString(); logAdd('Connexion', 'session', u.id, `${u.name} (${roleOf(u)})`); persistLog();
@@ -168,7 +168,7 @@ function pinTry(u) {
   const n = w.n + 1, until = n >= 5 ? Date.now() + Math.min(16, 2 ** (n - 5)) * 30000 : 0;
   localStorage.setItem(WKEY, JSON.stringify({ n, until }));
   logAdd('Échec de connexion', 'session', u.id, `Code PIN erroné pour ${u.name}`); persistLog();
-  LK.pin = ''; LK.err = until ? `Trop d'essais : patientez ${Math.round((until - Date.now()) / 1000)} secondes` : `Code incorrect : encore ${5 - n} essai(s) avant une pause`;
+  LK.pin = ''; LK.err = until ? $t`Trop d'essais : patientez ${Math.round((until - Date.now()) / 1000)} secondes` : $t`Code incorrect : encore ${5 - n} essai(s) avant une pause`;
   showLock();
 }
 document.addEventListener('keydown', e => {
@@ -177,7 +177,7 @@ document.addEventListener('keydown', e => {
   e.preventDefault();
 });
 function resetHtml() {
-  return `<div class="lock-l">Code oublié</div><p class="lock-p">Un administrateur peut donner un nouveau code à n'importe quel compte (page « Comptes & journal »). Si c'est l'administrateur qui a oublié son code, utilisez le <b>code de secours</b> noté sur papier à la création du compte.</p>
+  return $t`<div class="lock-l">Code oublié</div><p class="lock-p">Un administrateur peut donner un nouveau code à n'importe quel compte (page « Comptes & journal »). Si c'est l'administrateur qui a oublié son code, utilisez le <b>code de secours</b> noté sur papier à la création du compte.</p>
   <div class="field"><label for="rk_u">Compte administrateur</label><select class="select" id="rk_u">${activeUsers().filter(u => u.role === 'admin').map(u => opt(u.id, u.name)).join('')}</select></div>
   <div class="field"><label for="rk_c">Code de secours</label><input class="input" id="rk_c" autocomplete="off" placeholder="XXXX-XXXX-XXXX" style="text-transform:uppercase"></div>
   <div class="f2"><div class="field"><label for="rk_p1">Nouveau code PIN</label><input class="input" id="rk_p1" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></div><div class="field"><label for="rk_p2">Confirmer</label><input class="input" id="rk_p2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></div></div>
@@ -192,7 +192,7 @@ function newRecovery() {
 }
 function doRecover() {
   const u = users().find(x => x.id === v('rk_u')), R = S.recovery, w = waitInfo();
-  if (Date.now() < w.until) { LK.err = `Trop d'essais : patientez ${Math.ceil((w.until - Date.now()) / 1000)} secondes`; return showLock(); }
+  if (Date.now() < w.until) { LK.err = $t`Trop d'essais : patientez ${Math.ceil((w.until - Date.now()) / 1000)} secondes`; return showLock(); }
   if (!u || !R || sha256(R.salt + normCode(v('rk_c'))) !== R.hash) {
     const n = w.n + 1; localStorage.setItem(WKEY, JSON.stringify({ n, until: n >= 5 ? Date.now() + 60000 : 0 }));
     logAdd('Échec de connexion', 'session', u ? u.id : '', 'Code de secours erroné'); persistLog(); LK.err = 'Code de secours incorrect'; return showLock();
@@ -204,14 +204,14 @@ function doRecover() {
   const code = newRecovery(); logAdd('Code de secours renouvelé', 'users', '', 'L\'ancien code de secours ne marche plus'); persistLog();
   render(); showRecovery(code, 'Votre code PIN est changé. L\'ancien code de secours vient d\'être utilisé : voici le nouveau.');
 }
-const recoveryDoc = code => `<div class="doc receipt" style="margin:0 auto">${docHead('Code de secours', 'Document confidentiel')}<p>Ce code permet de choisir un nouveau code PIN pour un compte administrateur qui a oublié le sien. À garder sur papier, en lieu sûr, hors du téléphone.</p><div class="codebox">${esc(code)}</div><p class="small">Créé le ${fdateL(today())}. Un code de secours ne sert qu'une fois : après usage, l'application en donne un nouveau.</p></div>`;
+const recoveryDoc = code => $t`<div class="doc receipt" style="margin:0 auto">${docHead('Code de secours', 'Document confidentiel')}<p>Ce code permet de choisir un nouveau code PIN pour un compte administrateur qui a oublié le sien. À garder sur papier, en lieu sûr, hors du téléphone.</p><div class="codebox">${esc(code)}</div><p class="small">Créé le ${fdateL(today())}. Un code de secours ne sert qu'une fois : après usage, l'application en donne un nouveau.</p></div>`;
 function showRecovery(code, intro) {
-  sheet('Code de secours', `${intro ? `<div class="alert ok" style="margin-top:0">${intro}</div>` : ''}<p>Notez ce code <b>sur papier</b> et gardez-le en lieu sûr. Il permet de changer le code PIN d'un administrateur qui l'a oublié. Il ne sera plus affiché.</p><div class="codebox">${esc(code)}</div>`,
-    `<button class="btn sec" onclick="printHtml(recoveryDoc('${code}'))">${ic('print')} Imprimer</button><button class="btn pri" onclick="closeModal()">C'est noté</button>`);
+  sheet('Code de secours', $t`${intro ? $t`<div class="alert ok" style="margin-top:0">${intro}</div>` : ''}<p>Notez ce code <b>sur papier</b> et gardez-le en lieu sûr. Il permet de changer le code PIN d'un administrateur qui l'a oublié. Il ne sera plus affiché.</p><div class="codebox">${esc(code)}</div>`,
+    $t`<button class="btn sec" onclick="printHtml(recoveryDoc('${code}'))">${ic('print')} Imprimer</button><button class="btn pri" onclick="closeModal()">C'est noté</button>`);
 }
 function regenRecovery() {
   if (!can('admin')) return denied('admin');
-  if (!confirm('Créer un nouveau code de secours ? L\'ancien ne marchera plus.')) return;
+  if (!confirm($x('Créer un nouveau code de secours ? L\'ancien ne marchera plus.'))) return;
   const code = newRecovery(); logAdd('Code de secours renouvelé', 'users', '', 'L\'ancien code de secours ne marche plus'); touchData(); persistLog(); render(); showRecovery(code);
 }
 
@@ -219,15 +219,15 @@ function regenRecovery() {
 function openUser(id) {
   const first = !hasUsers();
   if (!first && !can('admin')) return denied('admin');
-  const u = id ? users().find(x => x.id === id) : null, names = `<datalist id="u_pp">${members().map(m => `<option value="${esc(m.name)}">`).join('')}</datalist>`;
-  sheet(u ? 'Modifier le compte' : first ? 'Créer mon compte administrateur' : 'Ajouter un compte', `
-    ${first ? '<div class="alert ok" style="margin-top:0">Ce premier compte a tous les droits. Ensuite, l\'application demandera un code PIN à chaque ouverture, et chaque action sera enregistrée avec le nom de son auteur.</div>' : ''}
+  const u = id ? users().find(x => x.id === id) : null, names = $t`<datalist id="u_pp">${members().map(m => $t`<option value="${esc(m.name)}">`).join('')}</datalist>`;
+  sheet(u ? 'Modifier le compte' : first ? 'Créer mon compte administrateur' : 'Ajouter un compte', $t`
+    ${first ? $t`<div class="alert ok" style="margin-top:0">Ce premier compte a tous les droits. Ensuite, l'application demandera un code PIN à chaque ouverture, et chaque action sera enregistrée avec le nom de son auteur.</div>` : ''}
     <div class="field"><label for="u_n">Nom de la personne *</label><input class="input" id="u_n" list="u_pp" value="${esc(u ? u.name : first ? (S.settings.tresorier || S.settings.president || '') : '')}" autocomplete="off">${names}</div>
-    ${first ? '' : `<div class="field"><label>Ce que la personne peut faire</label><div class="roles" id="u_r">${Object.entries(UROLES).map(([k, r]) => `<button type="button" class="${(u ? u.role : 'tresorier') === k ? 'on' : ''}" data-v="${k}" onclick="pickChip(this)"><b>${r.l}</b><span>${r.d}</span></button>`).join('')}</div></div>`}
-    ${u ? `<label class="check"><input type="checkbox" id="u_a" ${u.active !== false ? 'checked' : ''}> Compte actif (décochez pour bloquer l'accès, l'historique est gardé)</label>`
-    : `<div class="f2"><div class="field"><label for="u_p1">Code PIN (4 à 6 chiffres) *</label><input class="input" id="u_p1" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></div><div class="field"><label for="u_p2">Confirmer le code *</label><input class="input" id="u_p2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></div></div>
-      ${first ? '' : '<label class="check"><input type="checkbox" id="u_mc" checked> La personne choisira son propre code à sa première connexion</label>'}`}`,
-    `<button class="btn sec" onclick="closeModal()">${first ? 'Plus tard' : 'Annuler'}</button><button class="btn pri" onclick="saveUser('${u ? u.id : ''}')">${u ? 'Enregistrer' : 'Créer le compte'}</button>`);
+    ${first ? '' : $t`<div class="field"><label>Ce que la personne peut faire</label><div class="roles" id="u_r">${Object.entries(UROLES).map(([k, r]) => $t`<button type="button" class="${(u ? u.role : 'tresorier') === k ? 'on' : ''}" data-v="${k}" onclick="pickChip(this)"><b>${r.l}</b><span>${r.d}</span></button>`).join('')}</div></div>`}
+    ${u ? $t`<label class="check"><input type="checkbox" id="u_a" ${u.active !== false ? 'checked' : ''}> Compte actif (décochez pour bloquer l'accès, l'historique est gardé)</label>`
+    : $t`<div class="f2"><div class="field"><label for="u_p1">Code PIN (4 à 6 chiffres) *</label><input class="input" id="u_p1" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></div><div class="field"><label for="u_p2">Confirmer le code *</label><input class="input" id="u_p2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></div></div>
+      ${first ? '' : $t`<label class="check"><input type="checkbox" id="u_mc" checked> La personne choisira son propre code à sa première connexion</label>`}`}`,
+    $t`<button class="btn sec" onclick="closeModal()">${first ? 'Plus tard' : 'Annuler'}</button><button class="btn pri" onclick="saveUser('${u ? u.id : ''}')">${u ? 'Enregistrer' : 'Créer le compte'}</button>`);
 }
 function saveUser(id) {
   const name = v('u_n').trim(), first = !hasUsers(); if (!name) return toast('Indiquez le nom de la personne');
@@ -249,11 +249,11 @@ function saveUser(id) {
   }
   persistLog(); closeModal(); render(); toast(id ? 'Compte modifié' : 'Compte créé');
 }
-const pinFields = (a, b) => `<div class="f2"><div class="field"><label for="${a}">Nouveau code (4 à 6 chiffres)</label><input class="input" id="${a}" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></div><div class="field"><label for="${b}">Confirmer</label><input class="input" id="${b}" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></div></div>`;
+const pinFields = (a, b) => $t`<div class="f2"><div class="field"><label for="${a}">Nouveau code (4 à 6 chiffres)</label><input class="input" id="${a}" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></div><div class="field"><label for="${b}">Confirmer</label><input class="input" id="${b}" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></div></div>`;
 function openPinChange(force) {
   if (!curUser()) return;
-  sheet(force ? 'Choisissez votre code PIN' : 'Changer mon code PIN', `${force ? '<div class="alert wa" style="margin-top:0">Pour votre sécurité, choisissez maintenant votre propre code. Ne le donnez à personne.</div>' : '<div class="field"><label for="pc_0">Code actuel</label><input class="input" id="pc_0" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password"></div>'}${pinFields('pc_1', 'pc_2')}`,
-    `${force ? '' : '<button class="btn sec" onclick="closeModal()">Annuler</button>'}<button class="btn pri" onclick="savePinChange(${force ? 1 : 0})">Enregistrer</button>`);
+  sheet(force ? 'Choisissez votre code PIN' : 'Changer mon code PIN', `${force ? $t`<div class="alert wa" style="margin-top:0">Pour votre sécurité, choisissez maintenant votre propre code. Ne le donnez à personne.</div>` : $t`<div class="field"><label for="pc_0">Code actuel</label><input class="input" id="pc_0" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password"></div>`}${pinFields('pc_1', 'pc_2')}`,
+    $t`${force ? '' : $t`<button class="btn sec" onclick="closeModal()">Annuler</button>`}<button class="btn pri" onclick="savePinChange(${force ? 1 : 0})">Enregistrer</button>`);
 }
 function savePinChange(force) {
   const u = curUser(); if (!u) return;
@@ -264,8 +264,8 @@ function savePinChange(force) {
 function openPinReset(id) {
   if (!can('admin')) return denied('admin');
   const u = users().find(x => x.id === id);
-  sheet('Nouveau code pour ' + esc(u.name), `<p class="muted" style="margin:-4px 0 12px">Donnez ce code provisoire à la personne : elle choisira son propre code à sa prochaine connexion.</p>${pinFields('pr_1', 'pr_2')}`,
-    `<button class="btn sec" onclick="closeModal()">Annuler</button><button class="btn pri" onclick="savePinReset('${id}')">Enregistrer</button>`);
+  sheet($t`Nouveau code pour ${esc(u.name)}`, $t`<p class="muted" style="margin:-4px 0 12px">Donnez ce code provisoire à la personne : elle choisira son propre code à sa prochaine connexion.</p>${pinFields('pr_1', 'pr_2')}`,
+    $t`<button class="btn sec" onclick="closeModal()">Annuler</button><button class="btn pri" onclick="savePinReset('${id}')">Enregistrer</button>`);
 }
 function savePinReset(id) {
   if (!can('admin')) return denied('admin');
@@ -274,7 +274,7 @@ function savePinReset(id) {
 }
 function openMe() {
   const u = curUser(); if (!u) return go('comptes');
-  sheet('Mon compte', `<div style="display:flex;align-items:center;gap:12px;margin-bottom:16px"><span class="av">${esc(initials(u.name))}</span><div><b>${esc(u.name)}</b><div class="small muted">${roleOf(u)} · connecté depuis ${dt(new Date(SESSION.at || Date.now()).toISOString())}</div></div></div>
+  sheet('Mon compte', $t`<div style="display:flex;align-items:center;gap:12px;margin-bottom:16px"><span class="av">${esc(initials(u.name))}</span><div><b>${esc(u.name)}</b><div class="small muted">${roleOf(u)} · connecté depuis ${dt(new Date(SESSION.at || Date.now()).toISOString())}</div></div></div>
     <div class="grid" style="gap:8px"><button class="btn sec block" onclick="lockNow()">${ic('lock')} Verrouiller maintenant</button><button class="btn sec block" onclick="openPinChange()">${ic('key')} Changer mon code PIN</button><button class="btn sec block" onclick="window.jf={q:'',u:'${u.id}',a:'',lim:80};go('comptes')">${ic('list')} Voir mes actions</button></div>`, '');
 }
 function lockNow(auto) {
@@ -293,9 +293,9 @@ function startVisit(id) { setSession({ visitor: true, at: Date.now() }); lastAct
 function endVisit() { setSession({}); LK = lkInit(); render(); }
 function publicPersonCard(id) {
   const p = mById(id); if (!p) return;
-  sheet(esc(callName(p)), `<div style="margin:-4px 0 12px">${who(p, [p.nick ? p.name : '', lifeSpan(p), p.foyer].filter(Boolean).join(' · '))}</div>
-    ${deceased(p) ? `<div class="actions-row" style="margin-bottom:6px"><span class="pill ne">${p.gender === 'F' ? 'Décédée' : 'Décédé'}${p.death ? ' · ' + esc(fmtLife(p.death)) : ''}</span></div>` : ''}
-    ${p.birth ? `<p class="small muted">${p.gender === 'F' ? 'Née' : 'Né'} : ${esc(fmtLife(p.birth))}</p>` : ''}${familyLinks(p)}`, '', true);
+  sheet(esc(callName(p)), $t`<div style="margin:-4px 0 12px">${who(p, [p.nick ? p.name : '', lifeSpan(p), $x(p.foyer)].filter(Boolean).join(' · '))}</div>
+    ${deceased(p) ? $t`<div class="actions-row" style="margin-bottom:6px"><span class="pill ne">${p.gender === 'F' ? 'Décédée' : 'Décédé'}${p.death ? ' · ' + esc(fmtLife(p.death)) : ''}</span></div>` : ''}
+    ${p.birth ? $t`<p class="small muted">${p.gender === 'F' ? 'Née' : 'Né'} : ${esc(fmtLife(p.birth))}</p>` : ''}${familyLinks(p)}`, '', true);
 }
 const _openPersonCard = openPersonCard, _openMemberCard = openMemberCard;
 window.openPersonCard = id => isVisitor() ? publicPersonCard(id) : _openPersonCard(id);
@@ -304,7 +304,7 @@ window.openMemberCard = id => isVisitor() ? publicPersonCard(id) : _openMemberCa
 Pages.transparence = () => {
   RP.type = 'transparence'; if (RP.preset === 'perso') RP.preset = 'annee';
   const r = buildReport();
-  return head('Rapport de transparence', 'D\'où vient l\'argent de la famille, où il va, où il se trouve et qui a payé') + `
+  return head('Rapport de transparence', 'D\'où vient l\'argent de la famille, où il va, où il se trouve et qui a payé') + $t`
   <div class="filters"><select class="select" onchange="RP.preset=this.value;render()">${PRESETS.filter(p => p[0] !== 'perso').map(([k, l]) => opt(k, l, RP.preset === k)).join('')}</select><span class="muted small">${r.p.label}</span>
     <div class="actions-row" style="margin-left:auto"><button class="btn sec" onclick="shareReport()">${ic('msg')} WhatsApp</button><button class="btn pri" onclick="printHtml(reportDoc(lastReport))">${ic('print')} Imprimer / PDF</button></div></div>
   <div class="paper">${reportDoc(r)}</div>`;
@@ -314,15 +314,15 @@ Pages.transparence = () => {
 function openHandover() {
   if (!can('admin')) return denied('admin');
   const me = curUser(), others = activeUsers().filter(u => u.id !== me.id);
-  sheet('Passer la main', `<p class="muted" style="margin:-4px 0 12px">La personne qui reprend la gestion a son propre compte et son propre code. Tout ce qui a été fait avant reste au journal, avec le nom de son auteur.</p>
-    <div class="field"><label for="h_to">Qui prend la gestion ?</label><select class="select" id="h_to" onchange="$('#h_new').hidden=this.value!=='new'">${opt('new', '+ Une nouvelle personne (créer son compte)')}${others.map(u => opt(u.id, `${u.name} (${roleOf(u)})`)).join('')}</select></div>
-    <div id="h_new"><div class="field"><label for="h_n">Nom de la personne</label><input class="input" id="h_n" list="h_pp" autocomplete="off"><datalist id="h_pp">${members().map(m => `<option value="${esc(m.name)}">`).join('')}</datalist></div>
+  sheet('Passer la main', $t`<p class="muted" style="margin:-4px 0 12px">La personne qui reprend la gestion a son propre compte et son propre code. Tout ce qui a été fait avant reste au journal, avec le nom de son auteur.</p>
+    <div class="field"><label for="h_to">Qui prend la gestion ?</label><select class="select" id="h_to" onchange="$('#h_new').hidden=this.value!=='new'">${opt('new', '+ Une nouvelle personne (créer son compte)')}${others.map(u => opt(u.id, $t`${u.name} (${roleOf(u)})`)).join('')}</select></div>
+    <div id="h_new"><div class="field"><label for="h_n">Nom de la personne</label><input class="input" id="h_n" list="h_pp" autocomplete="off"><datalist id="h_pp">${members().map(m => $t`<option value="${esc(m.name)}">`).join('')}</datalist></div>
       <div class="f2"><div class="field"><label for="h_p1">Code PIN provisoire</label><input class="input" id="h_p1" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></div><div class="field"><label for="h_p2">Confirmer</label><input class="input" id="h_p2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></div></div>
       <div class="small muted" style="margin:-4px 0 12px">À sa première connexion, la personne choisira son propre code.</div></div>
     <div class="field"><label>Son rôle</label><div class="chips" id="h_r"><button type="button" class="on" data-v="admin" onclick="pickChip(this)">Administrateur</button><button type="button" data-v="tresorier" onclick="pickChip(this)">Trésorier</button></div></div>
     <div class="field"><label>Et vous, ${esc(me.name)} ?</label><div class="chips" id="h_me"><button type="button" class="on" data-v="keep" onclick="pickChip(this)">Je garde mon accès</button><button type="button" data-v="lecture" onclick="pickChip(this)">Je passe en lecture seule</button><button type="button" data-v="off" onclick="pickChip(this)">Je n'ai plus accès</button></div></div>
     <div class="alert wa">Avant de signer, comptez ensemble les espèces et vérifiez les soldes Mobile Money et banque : le procès-verbal indique ce que l'application attend dans chaque caisse.</div>`,
-    `<button class="btn sec" onclick="closeModal()">Annuler</button><button class="btn pri" onclick="doHandover()">Passer la main</button>`, true);
+    $t`<button class="btn sec" onclick="closeModal()">Annuler</button><button class="btn pri" onclick="doHandover()">Passer la main</button>`, true);
 }
 function doHandover() {
   if (!can('admin')) return denied('admin');
@@ -345,8 +345,8 @@ function doHandover() {
 }
 function handoverHtml(h) {
   const s = S.settings, d = new Date(h.at);
-  return `<div class="doc">${docHead('Procès-verbal de passation', `Le ${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })} à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`)}
-  <p>La gestion de l'association <b>${esc(s.name)}</b>${s.fullName ? ` (${esc(s.fullName)})` : ''} est transmise par <b>${esc(h.fromName)}</b> à <b>${esc(h.toName)}</b>, qui devient ${esc(UROLES[h.role].l.toLowerCase())}.</p>
+  return $t`<div class="doc">${docHead('Procès-verbal de passation', $t`Le ${dloc(d, { day: 'numeric', month: 'long', year: 'numeric' })} à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`)}
+  <p>La gestion de l'association <b>${esc(s.name)}</b>${s.fullName ? ` (${esc(s.fullName)})` : ''} est transmise par <b>${esc(h.fromName)}</b> à <b>${esc(h.toName)}</b>, qui devient ${esc($x(UROLES[h.role].l).toLowerCase())}.</p>
   <h4>Argent remis</h4>${htbl(['Caisse', 'Selon l\'application·', 'Compté / vérifié·'], h.bal.map(([n, b]) => [esc(n), ar(b), '']), ['Total', ar(h.total), ''])}
   <h4>Situation à la date de la passation</h4>${htbl(['', 'Valeur·'], [['Membres actifs', h.members], ['Reste à encaisser auprès des membres', ar(h.dues)], ['Opérations enregistrées', h.ops], ['Dernier reçu', h.refs[0]], ['Dernier bon de sortie', h.refs[1]], ['Dernière pièce de mouvement', h.refs[2]]])}
   <p style="margin-top:12px">Sont aussi remis : carnets de reçus, chéquier, relevés bancaires, justificatifs des sorties, téléphone ou compte Mobile Money (code à changer par la personne qui reprend).</p>
@@ -354,49 +354,49 @@ function handoverHtml(h) {
   <div class="sign" style="grid-template-columns:repeat(3,1fr);gap:18px"><div>La personne sortante<br><b>${esc(h.fromName)}</b></div><div>La personne entrante<br><b>${esc(h.toName)}</b></div><div>Le Président<br><b>${esc(s.president)}</b></div></div>
   <div class="foot">${esc(s.name)} · procès-verbal généré le ${fdate(today())}</div></div>`;
 }
-const handoverText = h => `*${S.settings.name} — Passation*\n${dt(h.at)}\n${h.fromName} → ${h.toName} (${UROLES[h.role].l})\n\nArgent remis :\n${h.bal.map(([n, b]) => `• ${n} : ${ar(b)}`).join('\n')}\nTotal : *${ar(h.total)}*\nReste à encaisser auprès des membres : ${ar(h.dues)}`;
+const handoverText = h => $t`*${S.settings.name} — Passation*\n${dt(h.at)}\n${h.fromName} → ${h.toName} (${UROLES[h.role].l})\n\nArgent remis :\n${h.bal.map(([n, b]) => $t`• ${n} : ${ar(b)}`).join('\n')}\nTotal : *${ar(h.total)}*\nReste à encaisser auprès des membres : ${ar(h.dues)}`;
 function showHandover(id, fresh) {
   const h = (S.handovers || []).find(x => x.id === id); if (!h) return;
-  sheet('Procès-verbal de passation', `${fresh ? '<div class="alert ok" style="margin-top:0">La main est passée. Imprimez ce procès-verbal et faites-le signer par les deux personnes.</div>' : ''}<div class="paper" style="padding:22px">${handoverHtml(h)}</div>`,
-    `<button class="btn sec" onclick="shareText(handoverText(S.handovers.find(x=>x.id==='${id}')),'Passation','')">${ic('msg')} WhatsApp</button><button class="btn sec" onclick="printHtml(handoverHtml(S.handovers.find(x=>x.id==='${id}')))">${ic('print')} Imprimer / PDF</button><button class="btn pri" onclick="closeModal();render()">Terminer</button>`, true);
+  sheet('Procès-verbal de passation', $t`${fresh ? $t`<div class="alert ok" style="margin-top:0">La main est passée. Imprimez ce procès-verbal et faites-le signer par les deux personnes.</div>` : ''}<div class="paper" style="padding:22px">${handoverHtml(h)}</div>`,
+    $t`<button class="btn sec" onclick="shareText(handoverText(S.handovers.find(x=>x.id==='${id}')),'Passation','')">${ic('msg')} WhatsApp</button><button class="btn sec" onclick="printHtml(handoverHtml(S.handovers.find(x=>x.id==='${id}')))">${ic('print')} Imprimer / PDF</button><button class="btn pri" onclick="closeModal();render()">Terminer</button>`, true);
 }
 
 /* ---------- Page « Comptes & journal » ---------- */
 const actCls = a => /^Ajout|^Compte créé|ouvert$/.test(a) ? 'ok' : /^Modification|^Code|modifié$/.test(a) ? 'wa' : /^Suppression|^Échec|fermé$/.test(a) ? 'ko' : /^Connexion|^Verrouillage|^Consultation/.test(a) ? 'ne' : 'go';
-function logRows(list) { return [H(['Date et heure', 'Qui', 'Action', 'Quoi', 'Détail', 'Sceau']), ...list.map(e => [dt(e.at), e.un || 'Sans compte', e.a, e.t, e.d, e.h])]; }
-function exportLog() { download(`journal-des-actions-${today()}.xlsx`, XL.blob([{ name: 'Journal des actions', cols: [17, 22, 22, 70, 50, 22], rows: [...xhead('Journal des actions'), ...logRows((S.log || []).slice().sort((a, b) => b.at.localeCompare(a.at)))] }])); logAdd('Export', 'log', '', 'Journal des actions exporté en Excel'); persistLog(); toast('Journal téléchargé'); }
+function logRows(list) { return [H(['Date et heure', 'Qui', 'Action', 'Quoi', 'Détail', 'Sceau']), ...list.map(e => [dt(e.at), e.un || 'Sans compte', e.a, $log(e.t), $log(e.d), e.h])]; }
+function exportLog() { download(`${slug($x('Journal des actions'))}-${today()}.xlsx`, XL.blob([{ name: 'Journal des actions', cols: [17, 22, 22, 70, 50, 22], rows: [...xhead('Journal des actions'), ...logRows((S.log || []).slice().sort((a, b) => b.at.localeCompare(a.at)))] }])); logAdd('Export', 'log', '', 'Journal des actions exporté en Excel'); persistLog(); toast('Journal téléchargé'); }
 Pages.comptes = () => {
   const me = curUser(), adm = can('admin'), us = users().slice().sort((a, b) => (b.active !== false) - (a.active !== false) || a.name.localeCompare(b.name));
   const F = window.jf ||= { q: '', u: '', a: '', lim: 80 };
   let L = (S.log || []).slice().sort((a, b) => b.at.localeCompare(a.at));
   if (F.u) L = L.filter(e => F.u === '-' ? !e.u : e.u === F.u);
   if (F.a) L = L.filter(e => e.a === F.a);
-  if (F.q) { const q = F.q.toLowerCase(); L = L.filter(e => `${e.un} ${e.a} ${e.t} ${e.d}`.toLowerCase().includes(q)); }
+  if (F.q) { const q = F.q.toLowerCase(); L = L.filter(e => `${e.un} ${e.a} ${e.t} ${e.d} ${$x(e.a)} ${$log(e.t)} ${$log(e.d)}`.toLowerCase().includes(q)); }
   const bad = logCheck(), acts = [...new Set((S.log || []).map(e => e.a))].sort(), hv = (S.handovers || []).slice().reverse(), first = (S.log || [])[0];
-  const userRow = u => `<tr><td class="main-cell" data-l=""><div style="display:flex;align-items:center;gap:10px"><span class="av">${esc(initials(u.name))}</span><div><b>${esc(u.name)}</b>${me && u.id === me.id ? ' <span class="pill xs go">vous</span>' : ''}<div class="small muted">${roleOf(u)}</div></div></div></td>
-    <td data-l="Dernière connexion" class="small">${u.lastLogin ? dt(u.lastLogin) : '—'}</td><td data-l="État">${u.active === false ? '<span class="pill ne">Bloqué</span>' : u.mustChange ? '<span class="pill wa">Code à choisir</span>' : '<span class="pill ok">Actif</span>'}</td>
-    <td class="n" data-l=""><div class="row-act">${adm ? `<button class="icon-btn" title="Donner un nouveau code" onclick="openPinReset('${u.id}')">${ic('key')}</button><button class="icon-btn" title="Modifier" onclick="openUser('${u.id}')">${ic('edit')}</button>` : ''}<button class="icon-btn" title="Voir ses actions" onclick="window.jf.u='${u.id}';window.jf.lim=80;render()">${ic('list')}</button></div></td></tr>`;
+  const userRow = u => $t`<tr><td class="main-cell" data-l=""><div style="display:flex;align-items:center;gap:10px"><span class="av">${esc(initials(u.name))}</span><div><b>${esc(u.name)}</b>${me && u.id === me.id ? $t` <span class="pill xs go">vous</span>` : ''}<div class="small muted">${roleOf(u)}</div></div></div></td>
+    <td data-l="Dernière connexion" class="small">${u.lastLogin ? dt(u.lastLogin) : '—'}</td><td data-l="État">${u.active === false ? $t`<span class="pill ne">Bloqué</span>` : u.mustChange ? $t`<span class="pill wa">Code à choisir</span>` : $t`<span class="pill ok">Actif</span>`}</td>
+    <td class="n" data-l=""><div class="row-act">${adm ? $t`<button class="icon-btn" title="Donner un nouveau code" onclick="openPinReset('${u.id}')">${ic('key')}</button><button class="icon-btn" title="Modifier" onclick="openUser('${u.id}')">${ic('edit')}</button>` : ''}<button class="icon-btn" title="Voir ses actions" onclick="window.jf.u='${u.id}';window.jf.lim=80;render()">${ic('list')}</button></div></td></tr>`;
   return head('Comptes & journal', 'Qui peut faire quoi, et qui a fait quoi et quand') +
-  (!hasUsers() ? `<div class="card" style="margin-bottom:16px"><div class="card-h"><h3>${ic('shield')} Sécurisez l'application</h3></div>
+  (!hasUsers() ? $t`<div class="card" style="margin-bottom:16px"><div class="card-h"><h3>${ic('shield')} Sécurisez l'application</h3></div>
       <p class="muted">Aujourd'hui, toute personne qui ouvre l'application sur cet appareil peut tout modifier. Avec des comptes :</p>
       <ul class="small" style="margin:8px 0 14px 18px;line-height:1.7"><li>l'application demande un code PIN à chaque ouverture et se verrouille seule après quelques minutes sans activité ;</li><li>chacun a son rôle : administrateur, trésorier, secrétaire ou lecture seule ;</li><li>chaque ajout, modification ou suppression est noté au journal avec le nom de son auteur ;</li><li>vous pouvez passer la main à une autre personne avec un procès-verbal de passation.</li></ul>
       <button class="btn pri" onclick="openUser()">${ic('shield')} Créer mon compte administrateur</button></div>`
-  : `<div class="card flat-m" style="margin-bottom:16px"><div class="card-h"><h3>Comptes</h3></div>
+  : $t`<div class="card flat-m" style="margin-bottom:16px"><div class="card-h"><h3>Comptes</h3></div>
       <div class="tbl-wrap"><table class="tbl cards"><thead><tr><th>Personne</th><th>Dernière connexion</th><th>État</th><th></th></tr></thead><tbody>${us.map(userRow).join('')}</tbody></table></div>
-      <div class="actions-row" style="margin-top:12px">${adm ? `<button class="btn pri" onclick="openUser()">${ic('plus')} Ajouter un compte</button><button class="btn sec" onclick="openHandover()">${ic('swap')} Passer la main</button>` : ''}${me ? `<button class="btn ghost" onclick="openPinChange()">${ic('key')} Changer mon code</button>` : ''}</div>
-      ${adm ? `<div class="small muted" style="margin-top:12px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center"><span>Code de secours ${S.recovery ? 'créé le ' + dt(S.recovery.at) : 'non créé'} · <button class="link" onclick="regenRecovery()">en créer un nouveau</button></span>
-        <label style="display:flex;align-items:center;gap:6px">Verrouillage automatique après <select class="select" style="width:auto;padding:4px 8px" onchange="S.settings.lockMin=+this.value;save();toast('Enregistré')">${[3, 5, 10, 15, 30].map(n => opt(n, n + ' min', (S.settings.lockMin || 10) === n)).join('')}</select> sans activité</label></div>` : ''}</div>`) +
-  `<div class="grid g4" style="margin-bottom:16px">${Object.values(UROLES).map(r => `<div class="card tile"><div class="l">${r.l}</div><div class="d" style="margin-top:4px">${r.d}</div></div>`).join('')}</div>
+      <div class="actions-row" style="margin-top:12px">${adm ? $t`<button class="btn pri" onclick="openUser()">${ic('plus')} Ajouter un compte</button><button class="btn sec" onclick="openHandover()">${ic('swap')} Passer la main</button>` : ''}${me ? $t`<button class="btn ghost" onclick="openPinChange()">${ic('key')} Changer mon code</button>` : ''}</div>
+      ${adm ? $t`<div class="small muted" style="margin-top:12px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center"><span>Code de secours ${S.recovery ? $t`créé le ${dt(S.recovery.at)}` : 'non créé'} · <button class="link" onclick="regenRecovery()">en créer un nouveau</button></span>
+        <label style="display:flex;align-items:center;gap:6px">Verrouillage automatique après <select class="select" style="width:auto;padding:4px 8px" onchange="S.settings.lockMin=+this.value;save();toast('Enregistré')">${[3, 5, 10, 15, 30].map(n => opt(n, $t`${n} min`, (S.settings.lockMin || 10) === n)).join('')}</select> sans activité</label></div>` : ''}</div>`) +
+  $t`<div class="grid g4" style="margin-bottom:16px">${Object.values(UROLES).map(r => $t`<div class="card tile"><div class="l">${r.l}</div><div class="d" style="margin-top:4px">${r.d}</div></div>`).join('')}</div>
   <div class="card" style="margin-bottom:16px"><div class="card-h"><div><h3>Accès sans code</h3><div class="sub">Pages consultables sur cet appareil depuis l'écran de connexion, sans code PIN. Rien ne peut y être modifié. Ouvrez ou fermez un accès à tout moment.</div></div></div>
-    <div class="pub-list">${PUBLIC.map(([id, l, i, d]) => `<label class="pub"><span>${ic(i)}<span><b>${l}</b><small>${d}</small></span></span><input type="checkbox" class="switch" ${pubOn().includes(id) ? 'checked' : ''} ${adm ? '' : 'disabled'} onchange="setPublic('${id}',this.checked)" aria-label="${l} sans code"></label>`).join('')}</div>
-    <div class="small muted" style="margin-top:10px">${hasUsers() ? '' : 'Ces accès servent dès que l\'application est protégée par des comptes. '}Un accès fermé est coupé immédiatement sur cet appareil. Pour partager un lien à distance que l'on peut couper, l'application doit d'abord être mise en ligne.</div></div>
-  ${hv.length ? `<div class="card" style="margin-bottom:16px"><div class="card-h"><h3>Passations</h3></div>${hv.map(h => `<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line-2)"><div style="min-width:0"><b>${esc(h.fromName)} → ${esc(h.toName)}</b><div class="small muted">${dt(h.at)} · ${UROLES[h.role].l} · ${ar(h.total)} remis</div></div><button class="btn ghost sm" style="margin-left:auto" onclick="showHandover('${h.id}')">${ic('file')} Procès-verbal</button></div>`).join('')}</div>` : ''}
-  <div class="card flat-m"><div class="card-h"><div><h3>Journal des actions</h3><div class="sub">${(S.log || []).length} action(s)${first ? ' depuis le ' + dt(first.at) : ''} · ${bad ? '<span class="bad">⚠ Une partie du journal a été modifiée en dehors de l\'application</span>' : '<span class="good">journal intact</span>'}</div></div><button class="btn ghost sm" onclick="exportLog()">${ic('xls')} Excel</button></div>
+    <div class="pub-list">${PUBLIC.map(([id, l, i, d]) => $t`<label class="pub"><span>${ic(i)}<span><b>${l}</b><small>${d}</small></span></span><input type="checkbox" class="switch" ${pubOn().includes(id) ? 'checked' : ''} ${adm ? '' : 'disabled'} onchange="setPublic('${id}',this.checked)" aria-label="${l} sans code"></label>`).join('')}</div>
+    <div class="small muted" style="margin-top:10px">${hasUsers() ? '' : 'Ces accès servent dès que l\'application est protégée par des comptes. '}Un accès fermé est coupé immédiatement sur cet appareil. À distance, envoyez plutôt un rapport (WhatsApp ou PDF) : l'adresse de l'application ne montre jamais vos données.</div></div>
+  ${hv.length ? $t`<div class="card" style="margin-bottom:16px"><div class="card-h"><h3>Passations</h3></div>${hv.map(h => $t`<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line-2)"><div style="min-width:0"><b>${esc(h.fromName)} → ${esc(h.toName)}</b><div class="small muted">${dt(h.at)} · ${UROLES[h.role].l} · ${ar(h.total)} remis</div></div><button class="btn ghost sm" style="margin-left:auto" onclick="showHandover('${h.id}')">${ic('file')} Procès-verbal</button></div>`).join('')}</div>` : ''}
+  <div class="card flat-m"><div class="card-h"><div><h3>Journal des actions</h3><div class="sub">${(S.log || []).length} action(s)${first ? $t` depuis le ${dt(first.at)}` : ''} · ${bad ? $t`<span class="bad">⚠ Une partie du journal a été modifiée en dehors de l'application</span>` : $t`<span class="good">journal intact</span>`}</div></div><button class="btn ghost sm" onclick="exportLog()">${ic('xls')} Excel</button></div>
     <div class="filters"><input class="input grow" id="jq" type="search" placeholder="Rechercher : nom, n° de pièce, montant…" value="${esc(F.q)}" oninput="window.jf.q=this.value;window.jf.lim=80;render();const i=document.querySelector('#jq');i.focus();i.setSelectionRange(i.value.length,i.value.length)">
       <select class="select" onchange="window.jf.u=this.value;window.jf.lim=80;render()">${opt('', 'Toutes les personnes')}${opt('-', 'Sans compte / visiteur', F.u === '-')}${users().map(u => opt(u.id, u.name, F.u === u.id)).join('')}</select>
       <select class="select" onchange="window.jf.a=this.value;window.jf.lim=80;render()">${opt('', 'Toutes les actions')}${acts.map(a => opt(a, a, F.a === a)).join('')}</select></div>
-    ${L.length ? `<div class="tbl-wrap"><table class="tbl cards"><thead><tr><th>Quoi</th><th>Quand</th><th>Qui</th><th>Action</th></tr></thead><tbody>${L.slice(0, F.lim).map(e => `<tr><td class="main-cell" data-l=""><div>${esc(e.t)}${e.d ? `<div class="small muted">${esc(e.d)}</div>` : ''}</div></td><td data-l="Quand" class="nowrap small">${dt(e.at)}</td><td data-l="Qui">${e.un ? esc(e.un) : '<span class="muted">Sans compte</span>'}</td><td data-l="Action"><span class="pill xs ${actCls(e.a)}">${esc(e.a)}</span></td></tr>`).join('')}</tbody></table></div>
-      ${L.length > F.lim ? `<button class="btn sec block" style="margin-top:12px" onclick="window.jf.lim+=200;render()">Afficher plus (${L.length - F.lim} restantes)</button>` : ''}` : '<div class="empty">Aucune action pour ces critères</div>'}
+    ${L.length ? $t`<div class="tbl-wrap"><table class="tbl cards"><thead><tr><th>Quoi</th><th>Quand</th><th>Qui</th><th>Action</th></tr></thead><tbody>${L.slice(0, F.lim).map(e => $t`<tr><td class="main-cell" data-l=""><div>${esc($log(e.t))}${e.d ? $t`<div class="small muted">${esc($log(e.d))}</div>` : ''}</div></td><td data-l="Quand" class="nowrap small">${dt(e.at)}</td><td data-l="Qui">${e.un ? esc(e.un) : $t`<span class="muted">Sans compte</span>`}</td><td data-l="Action"><span class="pill xs ${actCls(e.a)}">${esc(e.a)}</span></td></tr>`).join('')}</tbody></table></div>
+      ${L.length > F.lim ? $t`<button class="btn sec block" style="margin-top:12px" onclick="window.jf.lim+=200;render()">Afficher plus (${L.length - F.lim} restantes)</button>` : ''}` : $t`<div class="empty">Aucune action pour ces critères</div>`}
   </div>`;
 };
 PAGES.splice(PAGES.findIndex(p => p[0] === 'rapports') + 1, 0, ['comptes', 'Comptes & journal', 'shield']);
@@ -409,12 +409,12 @@ window.doSetup = function () {
   if (S === before) { SNAP = snapOf(); return; }
   S.users = []; S.log = []; S.meta = { rev: 1, changed: new Date().toISOString(), uid: uid() }; setSession({});
   logAdd('Création', 'settings', '', `Démarrage de « ${S.settings.name} » avec ses propres données`); rawSave(); SNAP = snapOf();
-  setTimeout(() => openUser(), 500);
+  setTimeout(() => $('#modal').classList.contains('open') || openUser(), 500);
 };
 // Exports de rapports : on note qui a partagé quoi
 for (const [n, how] of [['excelReport', 'exporté en Excel'], ['shareReport', 'partagé (WhatsApp)']]) {
   const f = window[n];
-  window[n] = function (...a) { const r = f.apply(this, a); if (lastReport) { logAdd('Export', 'report', RP.type, `Rapport « ${lastReport.title} » ${how}`, String(lastReport.sub || '').replace(/<[^>]+>/g, '')); persistLog(); } return r; };
+  window[n] = function (...a) { const r = f.apply(this, a); if (lastReport) { logAdd('Export', 'report', RP.type, `Rapport « ${lastReport.title} » ${how}`, String(inFr(() => Rep[RP.type](period()).sub) || '').replace(/<[^>]+>/g, '')); persistLog(); } return r; };
 }
 
 /* ---------- Droits : chaque action vérifie le rôle de la personne connectée ---------- */
@@ -463,13 +463,13 @@ window.renderNav = function () {
   const u = curUser(), vis = isVisitor(), box = $('#user-box'), mt = $('#mtop-user');
   if (vis) {
     const pp = PUBLIC.filter(p => pubOn().includes(p[0]));
-    $('#sidenav').innerHTML = `<div class="nav-sec">Consultation sans code</div>${pp.map(([id, l, i]) => `<button class="nav ${page === id ? 'on' : ''}" onclick="go('${id}')">${ic(i)}<span>${l}</span></button>`).join('')}`;
-    $('#tabnav').innerHTML = pp.map(([id, , i, , s]) => `<button class="nav ${page === id ? 'on' : ''}" onclick="go('${id}')">${ic(i)}<span>${s}</span></button>`).join('') + `<button class="nav" onclick="endVisit()">${ic('lock')}<span>Connexion</span></button>`;
+    $('#sidenav').innerHTML = $t`<div class="nav-sec">Consultation sans code</div>${pp.map(([id, l, i]) => $t`<button class="nav ${page === id ? 'on' : ''}" onclick="go('${id}')">${ic(i)}<span>${l}</span></button>`).join('')}`;
+    $('#tabnav').innerHTML = pp.map(([id, , i, , s]) => $t`<button class="nav ${page === id ? 'on' : ''}" onclick="go('${id}')">${ic(i)}<span>${s}</span></button>`).join('') + $t`<button class="nav" onclick="endVisit()">${ic('lock')}<span>Connexion</span></button>`;
   }
-  if (box) box.innerHTML = u ? `<button class="ubox" onclick="openMe()" title="Mon compte"><span class="av">${esc(initials(u.name))}</span><span><b>${esc(u.name)}</b><small>${roleOf(u)}</small></span>${ic('lock')}</button>`
-    : vis ? `<button class="ubox" onclick="endVisit()"><span class="av">${ic('user')}</span><span><b>Consultation sans code</b><small>Se connecter</small></span>${ic('lock')}</button>`
-    : hasUsers() ? '' : `<button class="ubox warn" onclick="go('comptes')">${ic('shield')}<span><b>Application non protégée</b><small>Créer un compte avec code PIN</small></span></button>`;
-  if (mt) mt.innerHTML = `<button class="icon-btn" onclick="${u ? 'openMe()' : vis ? 'endVisit()' : "go('comptes')"}" aria-label="${u ? 'Mon compte' : 'Connexion'}">${ic(u ? 'user' : vis ? 'lock' : 'shield')}</button>`;
+  if (box) box.innerHTML = u ? $t`<button class="ubox" onclick="openMe()" title="Mon compte"><span class="av">${esc(initials(u.name))}</span><span><b>${esc(u.name)}</b><small>${roleOf(u)}</small></span>${ic('lock')}</button>`
+    : vis ? $t`<button class="ubox" onclick="endVisit()"><span class="av">${ic('user')}</span><span><b>Consultation sans code</b><small>Se connecter</small></span>${ic('lock')}</button>`
+    : hasUsers() ? '' : $t`<button class="ubox warn" onclick="go('comptes')">${ic('shield')}<span><b>Application non protégée</b><small>Créer un compte avec code PIN</small></span></button>`;
+  if (mt) mt.innerHTML = $t`<button class="icon-btn" onclick="${u ? 'openMe()' : vis ? 'endVisit()' : "go('comptes')"}" aria-label="${u ? 'Mon compte' : 'Connexion'}">${ic(u ? 'user' : vis ? 'lock' : 'shield')}</button>`;
   document.body.classList.toggle('no-money', !can('money'));
 };
 let lastAct = Date.now();

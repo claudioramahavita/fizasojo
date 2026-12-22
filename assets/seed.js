@@ -38,7 +38,7 @@ function seedDemo() {
         ym = ymAdd(ym, n); left -= n;
       } else {
         const [y, mo] = ym.split('-').map(Number);
-        push({ type: 'in', amount: fee, cat: 'Cotisation', label: `Cotisation ${ymLabel(ym, true)}`, date: d(y, mo, 5), member: m.id, mode, account, months: 1 });
+        push({ type: 'in', amount: fee, cat: 'Cotisation', label: `Cotisation ${ymFr(ym, true)}`, date: d(y, mo, 5), member: m.id, mode, account, months: 1 });
         ym = ymAdd(ym, 1); left--;
       }
     }
@@ -86,7 +86,7 @@ function seedDemo() {
     let left = recMonthsDue(r, m, now) - (r === r1 ? recLateBy[i] || 0 : i === 6 ? 2 : 0), ym = recStart(r, m);
     while (left > 0) {
       const n = Math.min(3, left), [y, mo] = ym.split('-').map(Number), mode = MODES[i % 3];
-      push({ type: 'in', amount: n * r.amount, cat: 'Activité mensuelle', label: `${r.title} — ${n > 1 ? `${ymLabel(ym)} → ${ymLabel(ymAdd(ym, n - 1))} (${n} mois)` : ymLabel(ym, true)}`, date: d(y, mo, 7), member: m.id, recur: r.id, months: n, mode, account: MODE_ACCOUNT[mode] });
+      push({ type: 'in', amount: n * r.amount, cat: 'Activité mensuelle', label: `${r.title} — ${n > 1 ? `${ymFr(ym)} → ${ymFr(ymAdd(ym, n - 1))} (${n} mois)` : ymFr(ym, true)}`, date: d(y, mo, 7), member: m.id, recur: r.id, months: n, mode, account: MODE_ACCOUNT[mode] });
       ym = ymAdd(ym, n); left -= n;
     }
   });

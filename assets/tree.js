@@ -29,20 +29,20 @@ function treeLayout(rootId) {
 }
 function tCard(q, x, y) {
   const mem = isMember(q) && q.joined && !memberEnd(q);
-  return `<button class="tcard ${q.gender === 'F' ? 'f' : q.gender === 'M' ? 'm' : ''} ${deceased(q) ? 'dead' : ''} ${mem ? 'mem' : ''}" style="left:${x}px;top:${y}px;width:${TW}px;height:${TH}px" onclick="openPersonCard('${q.id}')" title="${esc(optName(q))}">
-    <span class="tav">${esc(initials(callName(q)))}</span><span class="tt"><b>${esc(callName(q))}${deceased(q) ? ' †' : ''}</b>${q.nick ? `<small>${esc(q.name)}</small>` : ''}<small>${esc(lifeSpan(q))}</small></span>${mem ? '<i class="tbadge">Membre</i>' : ''}</button>`;
+  return $t`<button class="tcard ${q.gender === 'F' ? 'f' : q.gender === 'M' ? 'm' : ''} ${deceased(q) ? 'dead' : ''} ${mem ? 'mem' : ''}" style="left:${x}px;top:${y}px;width:${TW}px;height:${TH}px" onclick="openPersonCard('${q.id}')" title="${esc(optName(q))}">
+    <span class="tav">${esc(initials(callName(q)))}</span><span class="tt"><b>${esc(callName(q))}${deceased(q) ? ' †' : ''}</b>${q.nick ? $t`<small>${esc(q.name)}</small>` : ''}<small>${esc(lifeSpan(q))}</small></span>${mem ? $t`<i class="tbadge">Membre</i>` : ''}</button>`;
 }
 function treeHtml(L) {
   let lines = '', cards = '';
   for (const n of L.nodes) {
     [n.p, ...n.sp].forEach((q, i) => { cards += tCard(q, n.x + i * (TW + SG), n.y); });
-    n.sp.forEach((_, i) => { const x1 = n.x + TW * (i + 1) + SG * i; lines += `<path class="ln sp" d="M${x1},${n.y + TH / 2}h${SG}"/>`; });
+    n.sp.forEach((_, i) => { const x1 = n.x + TW * (i + 1) + SG * i; lines += $t`<path class="ln sp" d="M${x1},${n.y + TH / 2}h${SG}"/>`; });
     if (n.ch.length) {
       const ox = n.sp.length ? n.x + TW + SG / 2 : n.x + TW / 2, oy = n.sp.length ? n.y + TH / 2 : n.y + TH, my = n.y + TH + VG / 2, xs = n.ch.map(c => c.x + TW / 2);
-      lines += `<path class="ln" d="M${ox},${oy}V${my}M${Math.min(ox, ...xs)},${my}H${Math.max(ox, ...xs)}${xs.map((x, i) => `M${x},${my}V${n.ch[i].y}`).join('')}"/>`;
+      lines += $t`<path class="ln" d="M${ox},${oy}V${my}M${Math.min(ox, ...xs)},${my}H${Math.max(ox, ...xs)}${xs.map((x, i) => `M${x},${my}V${n.ch[i].y}`).join('')}"/>`;
     }
   }
-  return `<svg class="tree-lines" width="${L.W}" height="${L.H}" aria-hidden="true">${lines}</svg>${cards}`;
+  return $t`<svg class="tree-lines" width="${L.W}" height="${L.H}" aria-hidden="true">${lines}</svg>${cards}`;
 }
 function treeZoom(k) {
   const wrap = $('#tree-wrap'); if (!wrap) return;
@@ -56,11 +56,11 @@ function treeZoom(k) {
 }
 Pages.arbre = () => {
   const view = window.tview || 'arbre', roots = treeRoots(), all = S.members;
-  if (!all.length) return head('Arbre familial', 'Les ancêtres, les vivants et les liens entre eux') + `<div class="card"><div class="empty">L'arbre est vide. Commencez par l'ancêtre le plus ancien que vous connaissez.<br><br><button class="btn pri" onclick="openPerson()">${ic('plus')} Ajouter une personne</button></div></div>`;
+  if (!all.length) return head('Arbre familial', 'Les ancêtres, les vivants et les liens entre eux') + $t`<div class="card"><div class="empty">L'arbre est vide. Commencez par l'ancêtre le plus ancien que vous connaissez.<br><br><button class="btn pri" onclick="openPerson()">${ic('plus')} Ajouter une personne</button></div></div>`;
   if (!mById(window.troot)) window.troot = (roots[0] || { p: all[0] }).p.id;
   const L = window.tL = treeLayout(window.troot);
   const nMem = all.filter(p => isMember(p) && p.joined && !memberEnd(p)).length, nDead = all.filter(deceased).length;
-  const top = head('Arbre familial', 'Les ancêtres, les vivants et les liens entre eux', `<button class="btn pri" onclick="openPerson()">${ic('plus')} Ajouter une personne</button>`) + `
+  const top = head('Arbre familial', 'Les ancêtres, les vivants et les liens entre eux', $t`<button class="btn pri" onclick="openPerson()">${ic('plus')} Ajouter une personne</button>`) + $t`
   <div class="grid g4" style="margin-bottom:16px">
     <div class="card tile"><div class="l">${ic('tree')} Personnes dans l'arbre</div><div class="v">${all.length}</div></div>
     <div class="card tile"><div class="l">${ic('users')} Membres de l'association</div><div class="v">${nMem}</div><div class="d">${all.length - nMem} sans obligation</div></div>
@@ -69,7 +69,7 @@ Pages.arbre = () => {
   <div class="filters"><div class="tabs"><button class="${view === 'arbre' ? 'on' : ''}" onclick="window.tview='arbre';render()">Arbre</button><button class="${view === 'liste' ? 'on' : ''}" onclick="window.tview='liste';render()">Liste</button></div>`;
   if (view === 'liste') return top + treeListFilters() + '</div>' + treeList();
   afterHooks.push(() => treeZoom(window.tz ? 0 : 'auto'));
-  return top + `<select class="select" onchange="window.troot=this.value;window.tz=0;render()" aria-label="Ancêtre de départ">${roots.map(r => opt(r.p.id, `Descendance de ${optName(r.p)}${r.n ? ` (${r.n})` : ''}`, r.p.id === window.troot)).join('')}${roots.some(r => r.p.id === window.troot) ? '' : opt(window.troot, 'Descendance de ' + optName(mById(window.troot)), true)}</select>
+  return top + $t`<select class="select" onchange="window.troot=this.value;window.tz=0;render()" aria-label="Ancêtre de départ">${roots.map(r => opt(r.p.id, $t`Descendance de ${optName(r.p)}${r.n ? ` (${r.n})` : ''}`, r.p.id === window.troot)).join('')}${roots.some(r => r.p.id === window.troot) ? '' : opt(window.troot, $t`Descendance de ${optName(mById(window.troot))}`, true)}</select>
     <div class="actions-row" style="margin-left:auto"><button class="icon-btn" onclick="treeZoom(-0.15)" title="Réduire">${ic('zout')}</button><span class="small muted" id="tree-z" style="align-self:center;min-width:44px;text-align:center"></span><button class="icon-btn" onclick="treeZoom(0.15)" title="Agrandir">${ic('zin')}</button><button class="btn sec sm" onclick="treeZoom('fit')">Ajuster</button><button class="btn sec sm" onclick="printTree()">${ic('print')} Imprimer</button></div></div>
   <div class="legend" style="margin-bottom:10px"><span><i style="background:var(--gold)"></i>Membre de l'association</span><span><i style="background:#cfd4dc"></i>Non membre</span><span>† Décédé(e)</span><span class="muted">${L.count} personnes affichées sur ${all.length}${L.count < all.length ? ' : choisissez un autre ancêtre pour voir les autres branches' : ''}</span></div>
   <div class="tree-wrap" id="tree-wrap"><div id="tree-size"><div id="tree-canvas" style="width:${L.W}px;height:${L.H}px">${treeHtml(L)}</div></div></div>
@@ -77,22 +77,22 @@ Pages.arbre = () => {
 };
 function treeListFilters() {
   const f = window.tf || 'tous';
-  return `<input class="input grow" type="search" placeholder="Rechercher un nom, un surnom, un foyer…" value="${esc(window.tq || '')}" oninput="window.tq=this.value;render();const i=document.querySelectorAll('.filters input')[0];i.focus();i.setSelectionRange(i.value.length,i.value.length)">
-  <div class="tabs">${[['tous', 'Tous'], ['membres', 'Membres'], ['non', 'Non membres'], ['dcd', 'Décédés']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" onclick="window.tf='${k}';render()">${l}</button>`).join('')}</div>`;
+  return $t`<input class="input grow" type="search" placeholder="Rechercher un nom, un surnom, un foyer…" value="${esc(window.tq || '')}" oninput="window.tq=this.value;render();const i=document.querySelectorAll('.filters input')[0];i.focus();i.setSelectionRange(i.value.length,i.value.length)">
+  <div class="tabs">${[['tous', 'Tous'], ['membres', 'Membres'], ['non', 'Non membres'], ['dcd', 'Décédés']].map(([k, l]) => $t`<button class="${f === k ? 'on' : ''}" onclick="window.tf='${k}';render()">${l}</button>`).join('')}</div>`;
 }
 function treeList() {
   const f = window.tf || 'tous', q = (window.tq || '').toLowerCase();
   let list = S.members.slice().sort(byBirth);
   if (f === 'membres') list = list.filter(p => isMember(p) && p.joined); else if (f === 'non') list = list.filter(p => !(isMember(p) && p.joined)); else if (f === 'dcd') list = list.filter(deceased);
   if (q) list = list.filter(p => memberText(p).includes(q));
-  return `<div class="card flat-m"><div class="tbl-wrap"><table class="tbl cards"><thead><tr><th>Personne</th><th>Vie</th><th>Parents</th><th>Conjoint(s)</th><th>Association</th><th></th></tr></thead><tbody>
-  ${list.map(p => `<tr><td class="main-cell" data-l="" style="cursor:pointer" onclick="openPersonCard('${p.id}')">${who(p, p.nick ? p.name : (p.foyer || ''))}</td><td data-l="Vie">${esc(lifeSpan(p)) || '—'}</td>
+  return $t`<div class="card flat-m"><div class="tbl-wrap"><table class="tbl cards"><thead><tr><th>Personne</th><th>Vie</th><th>Parents</th><th>Conjoint(s)</th><th>Association</th><th></th></tr></thead><tbody>
+  ${list.map(p => $t`<tr><td class="main-cell" data-l="" style="cursor:pointer" onclick="openPersonCard('${p.id}')">${who(p, p.nick ? p.name : (p.foyer || ''))}</td><td data-l="Vie">${esc(lifeSpan(p)) || '—'}</td>
     <td data-l="Parents">${esc(parentsOf(p).map(callName).join(' & ')) || '—'}</td><td data-l="Conjoint(s)">${esc(spousesOf(p).map(callName).join(', ')) || '—'}</td>
-    <td data-l="Association">${isMember(p) && p.joined ? (memberEnd(p) ? '<span class="pill ne">Ancien membre</span>' : '<span class="pill go">Membre</span>') : '<span class="pill ne">Non membre</span>'}</td>
-    <td class="n" data-l=""><div class="row-act"><button class="icon-btn" title="Voir dans l'arbre" onclick="window.troot=rootOf('${p.id}');window.tview='arbre';window.tz=0;render()">${ic('tree')}</button><button class="icon-btn" title="Modifier" onclick="openPerson('${p.id}')">${ic('edit')}</button></div></td></tr>`).join('') || '<tr><td colspan="6"><div class="empty">Personne ne correspond</div></td></tr>'}
+    <td data-l="Association">${isMember(p) && p.joined ? (memberEnd(p) ? $t`<span class="pill ne">Ancien membre</span>` : $t`<span class="pill go">Membre</span>`) : $t`<span class="pill ne">Non membre</span>`}</td>
+    <td class="n" data-l=""><div class="row-act"><button class="icon-btn" title="Voir dans l'arbre" onclick="window.troot=rootOf('${p.id}');window.tview='arbre';window.tz=0;render()">${ic('tree')}</button><button class="icon-btn" title="Modifier" onclick="openPerson('${p.id}')">${ic('edit')}</button></div></td></tr>`).join('') || $t`<tr><td colspan="6"><div class="empty">Personne ne correspond</div></td></tr>`}
   </tbody></table></div></div>`;
 }
 function printTree() {
   const L = window.tL, scale = Math.min(1, 700 / L.W);
-  printHtml(`<div class="doc">${docHead('Arbre familial', 'Descendance de ' + esc(offName(mById(window.troot))))}<div style="width:${L.W * scale}px;height:${L.H * scale}px"><div class="tree-print" style="position:relative;width:${L.W}px;height:${L.H}px;transform:scale(${scale});transform-origin:0 0">${treeHtml(L)}</div></div></div>`);
+  printHtml($t`<div class="doc">${docHead('Arbre familial', $t`Descendance de ${esc(offName(mById(window.troot)))}`)}<div style="width:${L.W * scale}px;height:${L.H * scale}px"><div class="tree-print" style="position:relative;width:${L.W}px;height:${L.H}px;transform:scale(${scale});transform-origin:0 0">${treeHtml(L)}</div></div></div>`);
 }

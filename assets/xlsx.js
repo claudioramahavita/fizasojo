@@ -48,13 +48,13 @@ const XL = (() => {
       const o = typeof c === 'object' ? c : { v: c }, ref = col(ci) + (ri + 1);
       if (o.d) return `<c r="${ref}" s="5"><v>${serial(o.d)}</v></c>`;
       if (typeof o.v === 'number') return `<c r="${ref}" s="${o.s ?? 0}"><v>${o.v}</v></c>`;
-      return `<c r="${ref}" t="inlineStr" s="${o.s ?? 0}"><is><t xml:space="preserve">${x(o.v)}</t></is></c>`;
+      return `<c r="${ref}" t="inlineStr" s="${o.s ?? 0}"><is><t xml:space="preserve">${x($x(o.v))}</t></is></c>`;
     }).join('')}</row>`).join('');
     const cols = sh.cols ? `<cols>${sh.cols.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>` : '';
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews>${cols}<sheetData>${rows}</sheetData><pageSetup orientation="landscape" paperSize="9" fitToWidth="1"/></worksheet>`;
   }
   function blob(sheets) {
-    const names = sheets.map((s, i) => (s.name || 'Feuille' + (i + 1)).replace(/[\[\]:*?\/\\]/g, ' ').slice(0, 31));
+    const names = sheets.map((s, i) => ($x(s.name) || 'Feuille' + (i + 1)).replace(/[\[\]:*?\/\\]/g, ' ').slice(0, 31));
     const files = [
       ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
       ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],

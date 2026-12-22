@@ -1,12 +1,14 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="mg" translate="no">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1f3a">
-<meta name="description" content="FIZASOJO, Fikambanan'i Zafin'i Soga sy Joro : membres, cotisations, activités, aides de solidarité et rapports.">
-<title>FIZASOJO — Gestion de l'association familiale</title>
+<meta name="description" content="FIZASOJO, Fikambanan'i Zafin'i Soga sy Joro">
+<title>FIZASOJO</title>
 <meta name="robots" content="noindex">
+<!-- l'application a son propre choix de langue : le navigateur ne doit pas retraduire les noms et les montants -->
+<meta name="google" content="notranslate">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -15,48 +17,51 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <!-- « media=print » puis « all » : la police ne bloque jamais l'ouverture quand le réseau ne passe pas -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="assets/app.css?v=9">
+<link rel="stylesheet" href="assets/app.css?v=10">
 </head>
 <body>
 <header class="mtop">
   <div class="brand"><div class="logo">FZ</div><b class="org-name">FIZASOJO</b></div>
-  <div style="display:flex;gap:2px;align-items:center"><span id="mtop-sync"></span><button class="icon-btn" onclick="go('rapports')" aria-label="Rapports"><svg class="i" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></button><button class="icon-btn" onclick="go('parametres')" aria-label="Paramètres"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button><span id="mtop-user"></span></div>
+  <div style="display:flex;gap:2px;align-items:center"><button class="lang-other" onclick="setLang()">FR</button><span id="mtop-sync"></span><button class="icon-btn" onclick="go('rapports')" data-al="Rapports"><svg class="i" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></button><button class="icon-btn" onclick="go('parametres')" data-al="Paramètres"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button><span id="mtop-user"></span></div>
 </header>
 <div class="app">
   <aside class="side">
     <div class="brand"><div class="logo">FZ</div><div><b class="org-name">FIZASOJO</b><small class="org-full">Fikambanan'i Zafin'i Soga sy Joro</small></div></div>
-    <nav id="sidenav" aria-label="Navigation principale"></nav>
+    <div class="side-lang"></div>
+    <nav id="sidenav" data-al="Navigation principale"></nav>
     <div class="side-foot"><div id="user-box"></div><div id="backup-info"></div><div id="side-btns" style="display:flex;gap:6px;margin-top:10px"></div></div>
   </aside>
   <main class="main" id="main"></main>
 </div>
-<nav class="tabbar" id="tabnav" aria-label="Navigation"></nav>
-<button class="fab" onclick="openNew()" aria-label="Nouvelle opération"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+<nav class="tabbar" id="tabnav" data-al="Navigation"></nav>
+<button class="fab" onclick="openNew()" data-al="Nouvelle opération"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
 <div class="modal" id="modal" onclick="if(event.target===this)closeModal()" role="dialog" aria-modal="true"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="print"></div>
 <div class="lock" id="lock" hidden></div>
 <input type="file" id="imp" accept=".json,.txt,application/json,text/plain" hidden onchange="importBackup(this)">
 
-<script src="assets/core.js?v=9"></script>
-<script src="assets/seed.js?v=9"></script>
-<script src="assets/ui.js?v=9"></script>
-<script src="assets/forms.js?v=9"></script>
-<script src="assets/chart.js?v=9"></script>
-<script src="assets/pages1.js?v=9"></script>
-<script src="assets/pages2.js?v=9"></script>
-<script src="assets/people.js?v=9"></script>
-<script src="assets/tree.js?v=9"></script>
-<script src="assets/recurring.js?v=9"></script>
-<script src="assets/reports.js?v=9"></script>
-<script src="assets/reports2.js?v=9"></script>
-<script src="assets/reports3.js?v=9"></script>
-<script src="assets/xlsx.js?v=9"></script>
-<script src="assets/install.js?v=9"></script>
-<script src="assets/sync.js?v=9"></script>
-<script src="assets/security.js?v=9"></script>
+<script src="assets/mg.js?v=10"></script>
+<script src="assets/lang.js?v=10"></script>
+<script src="assets/core.js?v=10"></script>
+<script src="assets/seed.js?v=10"></script>
+<script src="assets/ui.js?v=10"></script>
+<script src="assets/forms.js?v=10"></script>
+<script src="assets/chart.js?v=10"></script>
+<script src="assets/pages1.js?v=10"></script>
+<script src="assets/pages2.js?v=10"></script>
+<script src="assets/people.js?v=10"></script>
+<script src="assets/tree.js?v=10"></script>
+<script src="assets/recurring.js?v=10"></script>
+<script src="assets/reports.js?v=10"></script>
+<script src="assets/reports2.js?v=10"></script>
+<script src="assets/reports3.js?v=10"></script>
+<script src="assets/xlsx.js?v=10"></script>
+<script src="assets/install.js?v=10"></script>
+<script src="assets/sync.js?v=10"></script>
+<script src="assets/security.js?v=10"></script>
 <script>
-  load();
+  load(); langPage();
   if (!Pages[page]) page = 'dashboard';
   render();
   window.addEventListener('hashchange', () => { const p = location.hash.slice(1); if (p && p !== page && Pages[p]) { page = p; render(); } });

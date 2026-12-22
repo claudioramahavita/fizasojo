@@ -154,12 +154,17 @@ table.tbl{width:100%;border-collapse:collapse}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:14px}
 .seg button{padding:10px 6px;border-radius:10px;border:1px solid var(--line);background:#fff;cursor:pointer;font-weight:600;font-size:13px}
 .seg button.on{border-color:var(--navy);background:var(--navy);color:#fff}
+/* choix de la langue */
+.lang-seg{grid-template-columns:1fr 1fr;max-width:340px;margin:0}
+.lang-other{border:1px solid var(--line);background:#fff;color:var(--navy);border-radius:999px;font-weight:700;font-size:12px;line-height:1;padding:8px 10px;margin-right:2px;cursor:pointer}
+.side-lang{margin:14px 10px 0}.side-lang .lang-seg button,.lock .lang-seg button{background:none;border-color:rgba(255,255,255,.14);color:#a9b6cc;padding:7px 6px;font-size:12.5px}
+.side-lang .lang-seg button.on,.lock .lang-seg button.on{background:rgba(255,255,255,.16);color:#fff}.lock .lang-seg{max-width:230px;margin:0 auto 20px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chips button{padding:7px 12px;border-radius:99px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:13px;font-weight:600}
 .chips button.on{background:var(--gold-soft);border-color:var(--gold);color:#6b4f12}
 .check{display:flex;align-items:center;gap:9px;font-size:13.5px;cursor:pointer;padding:4px 0}
 .check input{width:17px;height:17px;accent-color:var(--navy)}
-.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:var(--navy);color:#fff;padding:11px 18px;border-radius:11px;opacity:0;transition:.25s;z-index:80;font-size:13.5px;pointer-events:none;max-width:90vw}
+.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:var(--navy);color:#fff;padding:11px 18px;border-radius:11px;opacity:0;transition:.25s;z-index:80;font-size:13.5px;pointer-events:none;width:max-content;max-width:90vw}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
 /* ---------- Document imprimable (rapports, reçus) ---------- */
@@ -375,3 +380,5 @@ details.steps summary{cursor:pointer}
 #t_feeadd button{font-size:12.5px;padding:6px 10px}
 @media (max-width:600px){.stores{grid-template-columns:1fr}}
 #side-btns{flex-wrap:wrap}#side-btns .btn{flex:1 1 auto;justify-content:center}
+/* documents sur téléphone : les titres de colonnes passent à la ligne, un tableau trop large défile dans la feuille */
+@media screen and (max-width:860px){.paper{overflow-x:auto}.doc th.n{white-space:normal}}

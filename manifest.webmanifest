@@ -1,8 +1,8 @@
 {
   "name": "FIZASOJO — Fikambanan'i Zafin'i Soga sy Joro",
   "short_name": "FIZASOJO",
-  "description": "Membres, cotisations, activités, aides de solidarité et rapports de l'association familiale.",
-  "lang": "fr",
+  "description": "Fitantanana ny fikambanam-pianakaviana : mpikambana, latsakemboka, hetsika, fanampiana ary tatitra.",
+  "lang": "mg",
   "start_url": "./#dashboard",
   "scope": "./",
   "display": "standalone",

@@ -8,6 +8,12 @@ Adresse : https://claudioramahavita.github.io/fizasojo/
 
 Aucune donnée de l'association n'est enregistrée ici. Elles restent sur les appareils de l'association, et sur son Google Drive si la synchronisation est activée. L'application s'ouvre la première fois sur un exemple avec des personnes et des montants fictifs.
 
+## Langues
+
+L'application s'ouvre en malgache. Sur chaque appareil, on peut passer au français et revenir au malgache : bouton FR / MG, page Fandrindrana (Paramètres) ou écran de connexion. Les données enregistrées ne dépendent pas de la langue : deux personnes peuvent travailler ensemble, chacune dans la sienne.
+
+Le français est écrit dans le code. Le malgache est dans `assets/mg.js`, un texte par ligne : à gauche le français, à droite le malgache. Pour corriger un mot, changer seulement la partie de droite et garder les repères `{0}`, `{1}`… Un texte sans traduction s'affiche en français.
+
 ## Mettre à jour l'application
 
 1. Modifier les fichiers.

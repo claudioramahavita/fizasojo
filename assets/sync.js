@@ -21,12 +21,12 @@ const gd = () => (S.settings.gdrive ||= { clientId: '', folderId: '' });
 const dt = iso => iso ? new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
 const stamp = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}h${pad(d.getMinutes())}`; };
 const slug = s => (s || 'famille').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\W+/g, '-').replace(/^-+|-+$/g, '').toLowerCase();
-const backupName = (ext = 'json') => `sauvegarde-${slug(S.settings.name)}-${stamp()}.${ext}`;
+const backupName = (ext = 'json') => `${isMg() ? 'kopia' : 'sauvegarde'}-${slug(S.settings.name)}-${stamp()}.${ext}`;
 const devName = () => /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 'téléphone' : 'ordinateur';
 const backupJson = () => JSON.stringify(Object.assign({}, S, { savedAt: new Date().toISOString(), savedBy: (curUser() || {}).name || '' }));
 function backupInfo(d) {
   const last = (d.tx || []).reduce((m, t) => t.date > m ? t.date : m, '');
-  return `${(d.members || []).length} personnes · ${(d.tx || []).length} opérations${last ? ' · dernière opération datée du ' + fdate(last) : ''}${d.savedAt ? ` · enregistré le ${dt(d.savedAt)}` : ''}${d.savedBy ? ' par ' + esc(d.savedBy) : ''}`;
+  return $t`${(d.members || []).length} personnes · ${(d.tx || []).length} opérations${last ? $t` · dernière opération datée du ${fdate(last)}` : ''}${d.savedAt ? $t` · enregistré le ${dt(d.savedAt)}` : ''}${d.savedBy ? $t` par ${esc(d.savedBy)}` : ''}`;
 }
 function markBackup(how, ref) { S.settings.lastBackup = today(); logAdd('Sauvegarde', 'backup', ref || '', how); save(); renderNav(); }
 
@@ -37,7 +37,7 @@ async function shareBackup() {
   const json = backupJson(), files = [new File([json], backupName(), { type: 'application/json' }), new File([json], backupName('txt'), { type: 'text/plain' })];
   const f = navigator.canShare ? files.find(x => { try { return navigator.canShare({ files: [x] }); } catch { return false; } }) : null;
   if (!f) { toast('Envoi direct impossible sur cet appareil : le fichier est téléchargé à la place'); return exportBackup(); }
-  try { await navigator.share({ files: [f], title: 'Sauvegarde ' + S.settings.name, text: `Sauvegarde de ${S.settings.name} : à ouvrir dans l'application avec « Restaurer »` }); markBackup('Fichier de sauvegarde envoyé depuis cet appareil'); toast('Fichier envoyé'); }
+  try { await navigator.share({ files: [f], title: $t`Sauvegarde ${S.settings.name}`, text: $t`Sauvegarde de ${S.settings.name} : à ouvrir dans l'application avec « Restaurer »` }); markBackup('Fichier de sauvegarde envoyé depuis cet appareil'); toast('Fichier envoyé'); }
   catch (e) { if (e.name !== 'AbortError') toast('Envoi impossible : utilisez « Télécharger »'); }
 }
 function importBackup(inp) {
@@ -46,17 +46,17 @@ function importBackup(inp) {
 }
 function askRestore(d, from) {
   window._restore = { d, from };
-  sheet('Restaurer une sauvegarde', `<div class="alert wa" style="margin-top:0">Les données de cet appareil vont être <b>remplacées</b> par celles de la sauvegarde${ST.mode === 'drive' ? ', puis envoyées sur Google Drive comme nouvelle copie centrale' : ''}. Une copie des données actuelles est gardée sur cet appareil : vous pourrez revenir en arrière.</div>
-    <div class="card" style="padding:12px;margin-bottom:10px"><div class="small muted">Sauvegarde (${esc(from)})</div><b>${esc(d.settings.name)}</b><div class="small">${backupInfo(d)}</div>${(d.users || []).some(u => u.active !== false) ? '<div class="small" style="margin-top:4px">Protégée par des comptes : il faudra entrer un code PIN de cette sauvegarde.</div>' : ''}</div>
+  sheet('Restaurer une sauvegarde', $t`<div class="alert wa" style="margin-top:0">Les données de cet appareil vont être <b>remplacées</b> par celles de la sauvegarde${ST.mode === 'drive' ? ', puis envoyées sur Google Drive comme nouvelle copie centrale' : ''}. Une copie des données actuelles est gardée sur cet appareil : vous pourrez revenir en arrière.</div>
+    <div class="card" style="padding:12px;margin-bottom:10px"><div class="small muted">Sauvegarde (${esc(from)})</div><b>${esc(d.settings.name)}</b><div class="small">${backupInfo(d)}</div>${(d.users || []).some(u => u.active !== false) ? $t`<div class="small" style="margin-top:4px">Protégée par des comptes : il faudra entrer un code PIN de cette sauvegarde.</div>` : ''}</div>
     <div class="card" style="padding:12px"><div class="small muted">Données actuelles de cet appareil</div><b>${esc(S.settings.name)}</b><div class="small">${backupInfo(S)}</div></div>`,
-    `<button class="btn sec" onclick="closeModal()">Annuler</button><button class="btn pri" onclick="doRestore()">Remplacer par la sauvegarde</button>`);
+    $t`<button class="btn sec" onclick="closeModal()">Annuler</button><button class="btn pri" onclick="doRestore()">Remplacer par la sauvegarde</button>`);
 }
 function doRestore() {
   const { d, from } = window._restore || {}; if (!d) return;
   const who = (curUser() || {}).name || '';
   localStorage.setItem(SAFE_KEY, JSON.stringify(Object.assign({}, S, { savedAt: new Date().toISOString(), savedBy: who })));
   auditPause(() => { S = d; delete S.savedAt; delete S.savedBy; save(); load(); });
-  logAdd('Restauration', 'backup', '', `Données remplacées par la sauvegarde (${from})`, (who ? 'Restauré par ' + who + ' · ' : '') + backupInfo(d).replace(/<[^>]+>/g, ''));
+  logAdd('Restauration', 'backup', '', `Données remplacées par la sauvegarde (${from})`, (who ? 'Restauré par ' + who + ' · ' : '') + inFr(() => backupInfo(d)).replace(/<[^>]+>/g, ''));
   if (ST.mode === 'drive') { ST.baseRev = -1; stSave(); }
   persistLog(); window._restore = null; closeModal(); render(); toast('Données restaurées');
 }
@@ -85,7 +85,7 @@ function gdLoad() {
 function gdToken(prompt) {
   if (!prompt && tokenOk()) return Promise.resolve(GD.token);
   const cid = gd().clientId; if (!cid) return Promise.reject(new Error('Collez d\'abord l\'identifiant Google (page Stockage & sauvegarde)'));
-  if (!gdOriginOk()) return Promise.reject(new Error('Google Drive demande une adresse en https : mettez l\'application en ligne'));
+  if (!gdOriginOk()) return Promise.reject(new Error('Google Drive demande une adresse en https : ouvrez l\'application à son adresse en ligne'));
   return gdLoad().then(() => new Promise((ok, ko) => {
     if (!GD.client || GD.cid !== cid) {
       GD.client = google.accounts.oauth2.initTokenClient({ client_id: cid, scope: 'https://www.googleapis.com/auth/drive.file', callback: r => GD.cb(r), error_callback: e => GD.ecb(e) });
@@ -93,7 +93,7 @@ function gdToken(prompt) {
     }
     const to = setTimeout(() => ko(new Error('Connexion à Google trop longue : réessayez')), 120000);
     GD.cb = r => {
-      clearTimeout(to); if (r.error) return ko(new Error('Google : ' + (r.error_description || r.error)));
+      clearTimeout(to); if (r.error) return ko(new Error($t`Google : ${r.error_description || r.error}`));
       GD.token = r.access_token; GD.exp = Date.now() + (r.expires_in || 3600) * 1000; sessionStorage.setItem(GK, JSON.stringify({ token: GD.token, exp: GD.exp })); ok(GD.token);
     };
     GD.ecb = e => { clearTimeout(to); ko(new Error(e && e.type === 'popup_closed' ? 'Connexion à Google annulée' : 'Connexion à Google impossible (fenêtre bloquée ?)')); };
@@ -226,7 +226,7 @@ function fixRefs(mineNew) {
   return out;
 }
 async function gdMerge(f, d, base, union) {
-  const mineRev = dataRev(), mineLog = S.log || [], r = mergeData(base, S, d, union), a = f.appProperties || {}, { mine, theirs, both } = r.stats;
+  const mineRev = dataRev(), mineLog = S.log || [], r = inFr(() => mergeData(base, S, d, union)), a = f.appProperties || {}, { mine, theirs, both } = r.stats;
   let renum = [];
   auditPause(() => {
     S = r.data; logMerge(mineLog); renum = fixRefs(r.mineNew);
@@ -241,7 +241,7 @@ async function gdMerge(f, d, base, union) {
   rawSave(); await gdPush(f);
   if (!theirs && !both && !union) return '';
   const n = renum.length + r.notes.length;
-  return (real ? `Changements réunis avec Google Drive : ${mine + both} d'ici, ${theirs + both} d'un autre appareil` : `Données mises à jour depuis Google Drive${a.par ? ` (changées par ${a.par})` : ''}`) + (n ? ` · ${n} point(s) à vérifier dans le journal` : '');
+  return (real ? $t`Changements réunis avec Google Drive : ${mine + both} d'ici, ${theirs + both} d'un autre appareil` : $t`Données mises à jour depuis Google Drive${a.par ? $t` (changées par ${a.par})` : ''}`) + (n ? $t` · ${n} point(s) à vérifier dans le journal` : '');
 }
 async function syncNow(manual) {
   if (ST.mode !== 'drive' || SYNC.busy) return;
@@ -255,7 +255,7 @@ async function syncNow(manual) {
     if (!ST.email) await gdWho();
     const f = await gdDataFile(), ds = f && (f.appProperties || {}).ds;
     if (!f) {
-      if (S.settings.demo && !confirm('Les données de cet appareil sont celles de la démonstration. Les mettre quand même sur Google Drive comme copie centrale ?')) { msg = 'Rien n\'a été envoyé : démarrez d\'abord avec vos vraies données'; }
+      if (S.settings.demo && !confirm($x('Les données de cet appareil sont celles de la démonstration. Les mettre quand même sur Google Drive comme copie centrale ?'))) { msg = 'Rien n\'a été envoyé : démarrez d\'abord avec vos vraies données'; }
       else {
         await gdPush(null);
         logAdd('Stockage', 'storage', ST.fileId, 'Copie centrale créée sur Google Drive', `${ST.fileName}${ST.email ? ' · ' + ST.email : ''}`); rawSave(); await gdPush({ id: ST.fileId });
@@ -273,7 +273,7 @@ async function syncNow(manual) {
       else if (!mine) {
         if (!manual && modalOpen()) return; // une fenêtre est ouverte : on attend la prochaine fois
         await gdPull(f); pulled = true; const a = f.appProperties || {};
-        msg = `Données mises à jour depuis Google Drive${a.par ? ` (changées par ${a.par}${a.appareil ? ' sur un ' + a.appareil : ''})` : ''}`;
+        msg = $t`Données mises à jour depuis Google Drive${a.par ? $t` (changées par ${a.par}${a.appareil ? $t` sur un ${a.appareil}` : ''})` : ''}`;
       } else {
         // Les deux côtés ont changé : on réunit les changements (sans base commune, on demande quelle version garder)
         if (!manual && modalOpen()) return;
@@ -295,11 +295,11 @@ function conflictFound(f, d, first, manual) {
 function askConflict() {
   const c = window._conf; if (!c) return syncNow(true);
   const a = c.f.appProperties || {}, same = !!(c.d.meta || {}).uid && (c.d.meta || {}).uid === dsId();
-  sheet('Deux versions différentes', `<div class="alert wa" style="margin-top:0">${c.first ? 'Google Drive contient déjà des données, et cet appareil aussi.' : 'Des changements ont été faits sur cet appareil, et la copie centrale sur Google Drive a aussi changé entre-temps (sur un autre appareil).'} ${same ? 'Elles viennent des mêmes données de départ : vous pouvez les réunir.' : 'Choisissez la version à garder.'} Rien n'est perdu : la version écartée est gardée en copie.</div>
-    <div class="card" style="padding:12px;margin-bottom:10px"><div class="small muted">Copie centrale sur Google Drive · modifiée le ${dt(c.f.modifiedTime)}${a.par ? ' par ' + esc(a.par) : ''}${a.appareil ? ' (' + esc(a.appareil) + ')' : ''}</div><b>${esc(c.d.settings.name)}</b><div class="small">${backupInfo(c.d)}</div></div>
-    <div class="card" style="padding:12px"><div class="small muted">Cet appareil (${devName()})${ST.last ? ' · dernière synchronisation le ' + dt(ST.last) : ''}</div><b>${esc(S.settings.name)}</b><div class="small">${backupInfo(S)}</div></div>
-    ${same ? `<button type="button" class="store on" style="margin-top:12px;width:100%" onclick="resolveConflict('both')"><span class="store-i">${ic('sync')}</span><span class="store-t"><b>Réunir les deux versions <span class="pill ok xs">Conseillé</span></b><small>Tout ce qui a été saisi des deux côtés est gardé. Si une même fiche a été modifiée des deux côtés, la modification la plus récente est gardée. Une fiche supprimée d'un seul côté peut revenir : vérifiez ensuite.</small></span></button>` : ''}`,
-    `<button class="btn sec" onclick="closeModal()">Décider plus tard</button><button class="btn sec" onclick="resolveConflict('drive')">Prendre la version du Drive</button><button class="btn ${same ? 'sec' : 'pri'}" onclick="resolveConflict('mine')">Garder celle de cet appareil</button>`);
+  sheet('Deux versions différentes', $t`<div class="alert wa" style="margin-top:0">${c.first ? 'Google Drive contient déjà des données, et cet appareil aussi.' : 'Des changements ont été faits sur cet appareil, et la copie centrale sur Google Drive a aussi changé entre-temps (sur un autre appareil).'} ${same ? 'Elles viennent des mêmes données de départ : vous pouvez les réunir.' : 'Choisissez la version à garder.'} Rien n'est perdu : la version écartée est gardée en copie.</div>
+    <div class="card" style="padding:12px;margin-bottom:10px"><div class="small muted">Copie centrale sur Google Drive · modifiée le ${dt(c.f.modifiedTime)}${a.par ? $t` par ${esc(a.par)}` : ''}${a.appareil ? ' (' + esc(a.appareil) + ')' : ''}</div><b>${esc(c.d.settings.name)}</b><div class="small">${backupInfo(c.d)}</div></div>
+    <div class="card" style="padding:12px"><div class="small muted">Cet appareil (${devName()})${ST.last ? $t` · dernière synchronisation le ${dt(ST.last)}` : ''}</div><b>${esc(S.settings.name)}</b><div class="small">${backupInfo(S)}</div></div>
+    ${same ? $t`<button type="button" class="store on" style="margin-top:12px;width:100%" onclick="resolveConflict('both')"><span class="store-i">${ic('sync')}</span><span class="store-t"><b>Réunir les deux versions <span class="pill ok xs">Conseillé</span></b><small>Tout ce qui a été saisi des deux côtés est gardé. Si une même fiche a été modifiée des deux côtés, la modification la plus récente est gardée. Une fiche supprimée d'un seul côté peut revenir : vérifiez ensuite.</small></span></button>` : ''}`,
+    $t`<button class="btn sec" onclick="closeModal()">Décider plus tard</button><button class="btn sec" onclick="resolveConflict('drive')">Prendre la version du Drive</button><button class="btn ${same ? 'sec' : 'pri'}" onclick="resolveConflict('mine')">Garder celle de cet appareil</button>`);
 }
 async function resolveConflict(which) {
   const c = window._conf; if (!c || (hasUsers() && !curUser())) return;
@@ -343,14 +343,14 @@ function syncClick() {
 function setStorage(mode) {
   if (mode === ST.mode) return mode === 'drive' ? syncNow(true) : undefined;
   if (mode === 'drive') {
-    if (!gdOriginOk()) return toast('Google Drive demande une adresse en https : mettez d\'abord l\'application en ligne');
+    if (!gdOriginOk()) return toast('Google Drive demande une adresse en https : ouvrez l\'application à son adresse en ligne');
     if (!gd().clientId) { toast('Collez d\'abord l\'identifiant Google (plus bas sur cette page)'); const el = $('#gd_setup'); if (el) { el.open = true; el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } return; }
     if (!navigator.onLine) return toast('Il faut une connexion internet pour relier Google Drive');
     Object.assign(ST, { mode: 'drive', conflict: false, err: '' }); stSave(); // on garde le lien avec la copie centrale : les changements faits entre-temps seront réunis
     logAdd('Stockage', 'storage', '', `Ce ${devName()} utilise Google Drive comme copie centrale`); persistLog();
     render(); syncNow(true);
   } else {
-    if (!confirm('Garder les données sur cet appareil seulement ? Elles restent ici, et la dernière copie reste sur votre Google Drive. Cet appareil ne se synchronisera plus.')) return;
+    if (!confirm($x('Garder les données sur cet appareil seulement ? Elles restent ici, et la dernière copie reste sur votre Google Drive. Cet appareil ne se synchronisera plus.'))) return;
     Object.assign(ST, { mode: 'local', conflict: false, err: '' }); stSave(); window._conf = null;
     logAdd('Stockage', 'storage', '', `Ce ${devName()} garde les données sur l'appareil seulement (Google Drive arrêté)`); persistLog();
     render(); toast('Stockage : cet appareil seulement');
@@ -358,7 +358,7 @@ function setStorage(mode) {
 }
 async function gdSwitchAccount() {
   if (!navigator.onLine) return toast('Pas de connexion internet');
-  if (!confirm('Utiliser un autre compte Google ? Cet appareil cherchera la copie centrale dans ce compte, ou l\'y créera.')) return;
+  if (!confirm($x('Utiliser un autre compte Google ? Cet appareil cherchera la copie centrale dans ce compte, ou l\'y créera.'))) return;
   gdForget();
   try { await gdToken('select_account'); } catch (e) { return toast(e.message); }
   Object.assign(ST, { email: '', fileId: '', fileName: '', sum: '', conflict: false, err: '' }); stSave(); gd().folderId = '';
@@ -373,7 +373,7 @@ function saveGdId() {
   logAdd('Stockage', 'settings', '', id ? 'Identifiant Google enregistré' : 'Identifiant Google retiré'); save(); render(); toast('Enregistré');
 }
 function copyGdId() { navigator.clipboard.writeText(gd().clientId).then(() => toast('Identifiant copié'), () => toast('Copie impossible : sélectionnez l\'identifiant à la main')); }
-function shareGdId() { shareText(`Identifiant Google de l'application ${S.settings.name}, à coller dans « Stockage & sauvegarde » :\n${gd().clientId}`, 'Identifiant Google', '', true); }
+function shareGdId() { shareText($t`Identifiant Google de l'application ${S.settings.name}, à coller dans « Stockage & sauvegarde » :\n${gd().clientId}`, 'Identifiant Google', '', true); }
 
 /* ---------- Copies datées sur Google Drive ---------- */
 async function gdSave() {
@@ -381,7 +381,7 @@ async function gdSave() {
   toast('Envoi d\'une copie datée vers Google Drive…');
   try {
     const f = await gdUpload('', backupJson(), { name: backupName(), parents: [await gdFolder()], mimeType: 'application/json', appProperties: { famille: 'copie' } });
-    markBackup('Copie datée envoyée sur Google Drive : ' + f.name, f.id); render(); toast('Copie datée enregistrée sur Google Drive');
+    markBackup(`Copie datée envoyée sur Google Drive : ${f.name}`, f.id); render(); toast('Copie datée enregistrée sur Google Drive');
   } catch (e) { toast(e.message || 'Échec de l\'envoi'); }
 }
 async function gdRestore() {
@@ -390,11 +390,11 @@ async function gdRestore() {
     toast('Recherche des copies…');
     const q = new URLSearchParams({ q: `'${await gdFolder()}' in parents and trashed=false and mimeType='application/json'`, orderBy: 'createdTime desc', pageSize: '40', fields: 'files(id,name,createdTime,appProperties)' });
     const files = ((await (await gdFetch(`${GD_API}/files?${q}`)).json()).files || []).filter(f => (f.appProperties || {}).famille !== 'donnees');
-    sheet('Récupérer une copie datée', files.length ? `<p class="muted" style="margin:-4px 0 12px">Choisissez la copie à récupérer (la plus récente en haut).</p><div class="grid" style="gap:6px">${files.map(f => `<button class="btn sec block" style="justify-content:space-between;text-align:left" data-n="${esc(f.name)}" onclick="gdPick('${f.id}',this.dataset.n)"><span style="overflow:hidden;text-overflow:ellipsis">${esc(f.name)}</span><span class="small muted nowrap">${dt(f.createdTime)}</span></button>`).join('')}</div>` : '<div class="empty">Aucune copie datée dans le dossier de l\'application.</div>', '');
+    sheet('Récupérer une copie datée', files.length ? $t`<p class="muted" style="margin:-4px 0 12px">Choisissez la copie à récupérer (la plus récente en haut).</p><div class="grid" style="gap:6px">${files.map(f => $t`<button class="btn sec block" style="justify-content:space-between;text-align:left" data-n="${esc(f.name)}" onclick="gdPick('${f.id}',this.dataset.n)"><span style="overflow:hidden;text-overflow:ellipsis">${esc(f.name)}</span><span class="small muted nowrap">${dt(f.createdTime)}</span></button>`).join('')}</div>` : $t`<div class="empty">Aucune copie datée dans le dossier de l'application.</div>`, '');
   } catch (e) { toast(e.message); }
 }
 async function gdPick(id, name) {
-  try { const d = await (await gdFetch(`${GD_API}/files/${id}?alt=media`)).json(); if (!d.members || !d.tx || !d.settings) throw new Error('Ce fichier n\'est pas une sauvegarde valide'); askRestore(d, 'Google Drive : ' + name); }
+  try { const d = await (await gdFetch(`${GD_API}/files/${id}?alt=media`)).json(); if (!d.members || !d.tx || !d.settings) throw new Error('Ce fichier n\'est pas une sauvegarde valide'); askRestore(d, `Google Drive : ${name}`); }
   catch (e) { toast(e.message); }
 }
 
@@ -414,10 +414,10 @@ function syncState() {
 function chipRefresh() {
   const s = syncState(), [c, l] = SST[s], bi = $('#backup-info'), mt = $('#mtop-sync'), sb = $('#side-btns'), da = $('#dash-alerts');
   if (da) { const h = dashAlerts(); if (da.innerHTML !== h) { da.innerHTML = h; if (typeof pruneActions === 'function') pruneActions(da); } }
-  if (bi) bi.innerHTML = ST.mode === 'drive' ? `<button class="sync-chip ${c}" onclick="syncClick()"><i></i><span><b>${l}</b><small>${ST.last ? 'Dernière synchro : ' + dt(ST.last) : 'Jamais synchronisé'}</small></span></button>`
-    : S.settings.lastBackup ? `Données sur cet appareil · dernière sauvegarde : <b>${fdate(S.settings.lastBackup)}</b>` : 'Données sur cet appareil · <b style="color:#f3b8b8">aucune sauvegarde</b>';
-  if (mt) mt.innerHTML = ST.mode === 'drive' ? `<button class="icon-btn sync-ic ${c} ${s === 'busy' ? 'spin' : ''}" onclick="syncClick()" aria-label="${l}" title="${l}">${ic(s === 'busy' ? 'sync' : 'cloud')}<i></i></button>` : '';
-  if (sb) sb.innerHTML = (ST.mode === 'drive' ? `<button class="btn glass sm" onclick="syncClick()">Synchroniser</button>` : `<button class="btn glass sm" onclick="exportBackup()">Sauvegarder</button>`) + `<button class="btn glass sm" onclick="go('sauvegarde')">Stockage</button>`;
+  if (bi) bi.innerHTML = ST.mode === 'drive' ? $t`<button class="sync-chip ${c}" onclick="syncClick()"><i></i><span><b>${l}</b><small>${ST.last ? $t`Dernière synchro : ${dt(ST.last)}` : 'Jamais synchronisé'}</small></span></button>`
+    : S.settings.lastBackup ? $t`Données sur cet appareil · dernière sauvegarde : <b>${fdate(S.settings.lastBackup)}</b>` : $t`Données sur cet appareil · <b style="color:#f3b8b8">aucune sauvegarde</b>`;
+  if (mt) mt.innerHTML = ST.mode === 'drive' ? $t`<button class="icon-btn sync-ic ${c} ${s === 'busy' ? 'spin' : ''}" onclick="syncClick()" aria-label="${l}" title="${l}">${ic(s === 'busy' ? 'sync' : 'cloud')}<i></i></button>` : '';
+  if (sb) sb.innerHTML = (ST.mode === 'drive' ? $t`<button class="btn glass sm" onclick="syncClick()">Synchroniser</button>` : $t`<button class="btn glass sm" onclick="exportBackup()">Sauvegarder</button>`) + $t`<button class="btn glass sm" onclick="go('sauvegarde')">Stockage</button>`;
   if (typeof pruneActions === 'function') pruneActions(sb);
 }
 const _navS = renderNav;
@@ -426,25 +426,25 @@ window.renderNav = function () { _navS(); chipRefresh(); };
 /* ---------- Page « Stockage & sauvegarde » ---------- */
 function driveStatus() {
   const [c, l] = SST[syncState()], on = navigator.onLine;
-  return `<div class="drive-st">
+  return $t`<div class="drive-st">
     <div class="ds"><span>Compte Google</span><b>${esc(ST.email || 'pas encore connecté')}</b></div>
     <div class="ds"><span>Copie centrale</span><b>${esc(ST.fileName || '—')}</b></div>
     <div class="ds"><span>Dernière synchronisation</span><b>${ST.last ? dt(ST.last) : 'jamais'}</b></div>
     <div class="ds"><span>État</span><span class="pill ${c}">${l}</span></div>
-    ${ST.err ? `<div class="alert ko">${esc(ST.err)}</div>` : ''}
+    ${ST.err ? $t`<div class="alert ko">${esc(ST.err)}</div>` : ''}
     <div class="actions-row" style="margin-top:12px"><button class="btn pri" onclick="syncClick()" ${on ? '' : 'disabled'}>${ic('sync')} Synchroniser maintenant</button><button class="btn sec" onclick="gdSave()" ${on ? '' : 'disabled'}>${ic('save')} Copie datée</button><button class="btn sec" onclick="gdRestore()" ${on ? '' : 'disabled'}>Récupérer une copie</button><button class="btn ghost" onclick="gdSwitchAccount()" ${on ? '' : 'disabled'}>Changer de compte Google</button></div>
-    <p class="small muted" style="margin-top:10px">${on ? '' : '<b>Hors connexion :</b> continuez à travailler, les changements partiront au retour de la connexion. '}Plusieurs appareils peuvent travailler en même temps, même sans connexion : à la synchronisation, leurs changements sont réunis. Si la même fiche a été changée sur deux appareils, la modification la plus récente est gardée et le journal le signale. Après le code PIN, un appareil connecté se reconnecte seul à Google ; sinon, touchez « Synchroniser ».</p></div>`;
+    <p class="small muted" style="margin-top:10px">${on ? '' : $t`<b>Hors connexion :</b> continuez à travailler, les changements partiront au retour de la connexion. `}Plusieurs appareils peuvent travailler en même temps, même sans connexion : à la synchronisation, leurs changements sont réunis. Si la même fiche a été changée sur deux appareils, la modification la plus récente est gardée et le journal le signale. Après le code PIN, un appareil connecté se reconnecte seul à Google ; sinon, touchez « Synchroniser ».</p></div>`;
 }
 Pages.sauvegarde = () => {
   const g = gd(), on = navigator.onLine, safe = !!localStorage.getItem(SAFE_KEY), share = !!navigator.canShare, drive = ST.mode === 'drive';
   if (on && g.clientId) afterHooks.push(() => gdLoad().catch(() => {}));
-  const choice = (m, i, t, d, w = '') => `<button type="button" class="store ${ST.mode === m ? 'on' : ''}" onclick="setStorage('${m}')" aria-pressed="${ST.mode === m}"><span class="store-i">${ic(i)}</span><span class="store-t"><b>${t}${ST.mode === m ? ' <span class="pill ok xs">Utilisé</span>' : ''}</b><small>${d}</small>${w}</span></button>`;
-  return head('Stockage & sauvegarde', 'Où vivent vos données, comment les centraliser et les emporter ailleurs') + `
+  const choice = (m, i, t, d, w = '') => $t`<button type="button" class="store ${ST.mode === m ? 'on' : ''}" onclick="setStorage('${m}')" aria-pressed="${ST.mode === m}"><span class="store-i">${ic(i)}</span><span class="store-t"><b>${t}${ST.mode === m ? $t` <span class="pill ok xs">Utilisé</span>` : ''}</b><small>${d}</small>${w}</span></button>`;
+  return head('Stockage & sauvegarde', 'Où vivent vos données, comment les centraliser et les emporter ailleurs') + $t`
   <div class="card" style="margin-bottom:16px"><div class="card-h" style="margin-bottom:4px"><h3>Où sont vos données ?</h3><span class="pill ${on ? 'ok' : 'ne'}">${on ? 'Connexion disponible' : 'Hors connexion'}</span></div>
     <p class="small muted" style="margin-bottom:12px">Ce choix vaut pour cet appareil (${devName()}). Vous pouvez en changer à tout moment : vos données suivent.</p>
     <div class="stores">
       ${choice('local', 'save', 'Sur cet appareil (hors ligne)', 'Tout marche sans internet. Les données restent dans ce téléphone ou cet ordinateur ; pour les passer ailleurs, utilisez le fichier de sauvegarde.')}
-      ${choice('drive', 'cloud', 'Google Drive (en ligne, centralisé)', 'La copie centrale est dans votre Google Drive. Chaque téléphone ou ordinateur garde sa copie pour travailler sans internet ; dès que la connexion revient, les changements de tous les appareils sont réunis.', gdOriginOk() ? '' : '<em class="store-w">Possible quand l\'application est en ligne, à une adresse en https</em>')}
+      ${choice('drive', 'cloud', 'Google Drive (en ligne, centralisé)', 'La copie centrale est dans votre Google Drive. Chaque téléphone ou ordinateur garde sa copie pour travailler sans internet ; dès que la connexion revient, les changements de tous les appareils sont réunis.', gdOriginOk() ? '' : $t`<em class="store-w">Possible quand l'application est en ligne, à une adresse en https</em>`)}
     </div>
     ${drive ? driveStatus() : ''}
   </div>
@@ -452,17 +452,17 @@ Pages.sauvegarde = () => {
   <div class="grid g2">
     <div class="card"><div class="card-h"><h3>Fichier : transfert et copie de sécurité</h3><span class="small muted">Dernière : ${S.settings.lastBackup ? fdate(S.settings.lastBackup) : 'jamais'}</span></div>
       <p class="muted">Le fichier contient tout : membres, arbre familial, opérations, comptes utilisateurs et journal. Il sert à passer les données d'un appareil à l'autre, à changer d'ordinateur ou de serveur, ou simplement à les garder en lieu sûr.</p>
-      <div class="actions-row" style="margin:12px 0 16px"><button class="btn pri" onclick="exportBackup()">${ic('save')} Télécharger</button>${share ? `<button class="btn sec" onclick="shareBackup()">${ic('msg')} Envoyer (Drive, WhatsApp, Bluetooth…)</button>` : ''}</div>
+      <div class="actions-row" style="margin:12px 0 16px"><button class="btn pri" onclick="exportBackup()">${ic('save')} Télécharger</button>${share ? $t`<button class="btn sec" onclick="shareBackup()">${ic('msg')} Envoyer (Drive, WhatsApp, Bluetooth…)</button>` : ''}</div>
       <div class="steps"><b>Passer les données d'un appareil à l'autre (de l'ordinateur au téléphone, ou l'inverse)</b>
         <ol><li>Sur l'appareil qui a les données : « Télécharger », puis envoyez le fichier vers l'autre appareil (WhatsApp, Bluetooth, e-mail ou câble USB). Sur un téléphone, « Envoyer » fait les deux.</li>
         <li>Sur l'autre appareil : « Restaurer depuis un fichier » et choisissez le fichier reçu.</li>
         <li>Les deux appareils ont alors les mêmes données. Saisissez ensuite sur un seul appareil à la fois, et refaites le transfert après chaque séance de saisie.</li></ol></div>
-      <div class="actions-row" style="margin-top:14px"><button class="btn sec" onclick="$('#imp').click()">${ic('up')} Restaurer depuis un fichier</button>${safe ? `<button class="btn ghost" onclick="undoRestore()">Annuler le dernier remplacement</button>` : ''}</div>
+      <div class="actions-row" style="margin-top:14px"><button class="btn sec" onclick="$('#imp').click()">${ic('up')} Restaurer depuis un fichier</button>${safe ? $t`<button class="btn ghost" onclick="undoRestore()">Annuler le dernier remplacement</button>` : ''}</div>
     </div>
-    <div class="card"><div class="card-h"><h3>Identifiant Google</h3>${g.clientId ? '<span class="pill ok">Enregistré</span>' : '<span class="pill ne">À créer une fois</span>'}</div>
+    <div class="card"><div class="card-h"><h3>Identifiant Google</h3>${g.clientId ? $t`<span class="pill ok">Enregistré</span>` : $t`<span class="pill ne">À créer une fois</span>`}</div>
       <p class="muted">Google demande un « identifiant client » (gratuit) pour que l'application puisse écrire dans votre Drive. Il se crée une seule fois ; ensuite, il suffit de le coller sur chaque appareil.</p>
-      ${g.clientId ? `<div class="actions-row" style="margin:12px 0"><button class="btn sec" onclick="copyGdId()">${ic('copy')} Copier</button><button class="btn sec" onclick="shareGdId()">${ic('msg')} L'envoyer à un autre appareil</button></div>` : ''}
-      ${gdOriginOk() ? '' : '<div class="alert wa">Google n\'accepte que les applications ouvertes depuis une adresse en <b>https</b>. Il faut donc d\'abord mettre l\'application en ligne (hébergement) ; en attendant, utilisez le fichier.</div>'}
+      ${g.clientId ? $t`<div class="actions-row" style="margin:12px 0"><button class="btn sec" onclick="copyGdId()">${ic('copy')} Copier</button><button class="btn sec" onclick="shareGdId()">${ic('msg')} L'envoyer à un autre appareil</button></div>` : ''}
+      ${gdOriginOk() ? '' : $t`<div class="alert wa">Google n'accepte que les applications ouvertes depuis une adresse en <b>https</b> : ouvrez l'application à son adresse en ligne. En attendant, utilisez le fichier.</div>`}
       <details class="steps" id="gd_setup" ${g.clientId ? '' : 'open'}><summary><b>Créer l'identifiant Google</b> (une seule fois ; plus simple sur un ordinateur)</summary>
         <ol><li>Ouvrez <b>console.cloud.google.com</b> avec votre compte Google et créez un projet (par exemple « ${esc(S.settings.name)} »).</li>
         <li>« API et services » → « Bibliothèque » : activez <b>Google Drive API</b>.</li>
@@ -479,17 +479,17 @@ Pages.sauvegarde = () => {
 function dashAlerts() {
   if (S.settings.demo) return installBanner();
   const inst = installBanner(), out = [], s = syncState(), days = S.settings.lastBackup ? Math.round((toDate(today()) - toDate(S.settings.lastBackup)) / 864e5) : -1;
-  if (!inst && !hasUsers()) out.push(`<div class="banner"><span>${ic('shield')} <b>Application non protégée.</b> Créez votre compte avec un code PIN : chaque action sera signée de son auteur.</span><button class="btn gold sm" onclick="openUser()">Créer mon compte</button></div>`);
+  if (!inst && !hasUsers()) out.push($t`<div class="banner"><span>${ic('shield')} <b>Application non protégée.</b> Créez votre compte avec un code PIN : chaque action sera signée de son auteur.</span><button class="btn gold sm" onclick="openUser()">Créer mon compte</button></div>`);
   if (ST.mode === 'drive') {
-    if (s === 'conflict') out.push(`<div class="banner"><span>${ic('alert')} <b>Deux versions différentes des données</b> (cet appareil et Google Drive) : choisissez celle à garder.</span><button class="btn gold sm" onclick="syncClick()">Choisir</button></div>`);
-    else if (s === 'pending' || s === 'new') out.push(`<div class="banner"><span>${ic('cloud')} <b>Connexion disponible :</b> ${s === 'new' ? 'reliez cet appareil à Google Drive.' : 'des changements ne sont pas encore sur Google Drive.'}</span><button class="btn gold sm" onclick="syncClick()">Synchroniser</button></div>`);
-    else if (s === 'recheck') out.push(`<div class="banner"><span>${ic('cloud')} <b>Connexion disponible :</b> mettez cet appareil à jour avec Google Drive pour voir les changements faits sur les autres appareils.</span><button class="btn gold sm" onclick="syncClick()">Synchroniser</button></div>`);
-    else if (s === 'error') out.push(`<div class="banner"><span>${ic('alert')} Synchronisation Google Drive impossible : ${esc(ST.err)}</span><button class="btn gold sm" onclick="syncClick()">Réessayer</button></div>`);
-  } else if (!inst && (days < 0 || days > 7)) out.push(`<div class="banner"><span>${ic('save')} ${days < 0 ? 'Aucune sauvegarde pour le moment.' : `Dernière sauvegarde il y a ${days} jours.`} Une sauvegarde protège vos données si le téléphone est perdu ou abîmé.</span><button class="btn gold sm" onclick="go('sauvegarde')">Sauvegarder</button></div>`);
+    if (s === 'conflict') out.push($t`<div class="banner"><span>${ic('alert')} <b>Deux versions différentes des données</b> (cet appareil et Google Drive) : choisissez celle à garder.</span><button class="btn gold sm" onclick="syncClick()">Choisir</button></div>`);
+    else if (s === 'pending' || s === 'new') out.push($t`<div class="banner"><span>${ic('cloud')} <b>Connexion disponible :</b> ${s === 'new' ? 'reliez cet appareil à Google Drive.' : 'des changements ne sont pas encore sur Google Drive.'}</span><button class="btn gold sm" onclick="syncClick()">Synchroniser</button></div>`);
+    else if (s === 'recheck') out.push($t`<div class="banner"><span>${ic('cloud')} <b>Connexion disponible :</b> mettez cet appareil à jour avec Google Drive pour voir les changements faits sur les autres appareils.</span><button class="btn gold sm" onclick="syncClick()">Synchroniser</button></div>`);
+    else if (s === 'error') out.push($t`<div class="banner"><span>${ic('alert')} Synchronisation Google Drive impossible : ${esc(ST.err)}</span><button class="btn gold sm" onclick="syncClick()">Réessayer</button></div>`);
+  } else if (!inst && (days < 0 || days > 7)) out.push($t`<div class="banner"><span>${ic('save')} ${days < 0 ? 'Aucune sauvegarde pour le moment.' : $t`Dernière sauvegarde il y a ${days} jours.`} Une sauvegarde protège vos données si le téléphone est perdu ou abîmé.</span><button class="btn gold sm" onclick="go('sauvegarde')">Sauvegarder</button></div>`);
   return inst + out.join('');
 }
 const _dashboard = Pages.dashboard;
-Pages.dashboard = () => `<div id="dash-alerts">${dashAlerts()}</div>` + _dashboard();
+Pages.dashboard = () => $t`<div id="dash-alerts">${dashAlerts()}</div>` + _dashboard();
 
 /* ---------- Connexion qui revient, vérification régulière, démarrage ---------- */
 window.addEventListener('online', () => {
