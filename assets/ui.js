@@ -52,7 +52,7 @@ function go(p) { page = p; location.hash = p; closeModal(); render(); window.scr
 function render() { renderNav(); $('#main').innerHTML = (S.settings.demo ? demoBanner() : '') + (Pages[page] || Pages.dashboard)(); afterRender(); }
 let afterHooks = [];
 function afterRender() { afterHooks.forEach(f => f()); afterHooks = []; }
-function demoBanner() { return $t`<div class="banner"><span>${ic('alert')} Vous consultez des <b>données de démonstration</b>. Quand vous êtes prêt, démarrez avec les vraies données de votre association.</span><button class="btn gold sm" onclick="openSetup()">Démarrer avec nos données</button></div>`; }
+function demoBanner() { return $t`<div class="banner"><span>${ic('alert')} Vous consultez des <b>données de démonstration</b>. Quand vous êtes prêt, démarrez avec les vraies données de votre association.</span><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn gold sm" onclick="openSetup()">Démarrer avec nos données</button><button class="btn ghost sm" onclick="leaveExample()">Quitter l'exemple</button></span></div>`; }
 function openMore() {
   sheet('Plus', $t`<div class="grid" style="gap:6px">${PAGES.filter(p => !TABS.some(t => t[0] === p[0])).map(([id, l, i]) => $t`<button class="btn sec block" style="justify-content:flex-start;padding:13px" onclick="go('${id}')">${ic(i)} ${l}</button>`).join('')}
   <button class="btn sec block" style="justify-content:flex-start;padding:13px" onclick="exportBackup()">${ic('save')} Sauvegarder les données</button></div>

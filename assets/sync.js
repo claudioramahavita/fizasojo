@@ -17,7 +17,7 @@ const ST = Object.assign({ mode: 'local', fileId: '', fileName: '', sum: '', bas
   (() => { try { return JSON.parse(localStorage.getItem(ST_KEY)) || {}; } catch { return {}; } })());
 if (!ST.device) ST.device = uid();
 const stSave = () => localStorage.setItem(ST_KEY, JSON.stringify(ST));
-const gd = () => (S.settings.gdrive ||= { clientId: '', folderId: '' });
+const gd = () => { const g = (S.settings.gdrive ||= { clientId: '', folderId: '' }); g.clientId ||= SITE.googleClientId; return g; };
 const dt = iso => iso ? new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
 const stamp = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}h${pad(d.getMinutes())}`; };
 const slug = s => (s || 'famille').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\W+/g, '-').replace(/^-+|-+$/g, '').toLowerCase();
@@ -55,9 +55,10 @@ function doRestore() {
   const { d, from } = window._restore || {}; if (!d) return;
   const who = (curUser() || {}).name || '';
   localStorage.setItem(SAFE_KEY, JSON.stringify(Object.assign({}, S, { savedAt: new Date().toISOString(), savedBy: who })));
-  auditPause(() => { S = d; delete S.savedAt; delete S.savedBy; save(); load(); });
+  auditPause(() => { pubKeep(S.settings, d.settings); S = d; delete S.savedAt; delete S.savedBy; save(); load(); });
   logAdd('Restauration', 'backup', '', `Données remplacées par la sauvegarde (${from})`, (who ? 'Restauré par ' + who + ' · ' : '') + inFr(() => backupInfo(d)).replace(/<[^>]+>/g, ''));
   if (ST.mode === 'drive') { ST.baseRev = -1; stSave(); }
+  if (page === 'bienvenue') { setEntry('membres'); page = 'dashboard'; location.hash = page; } // reprise faite depuis la page d'accueil : on entre dans l'application
   persistLog(); window._restore = null; closeModal(); render(); toast('Données restaurées');
 }
 function undoRestore() {
@@ -175,7 +176,7 @@ async function gdPull(f, d) {
 // Plusieurs appareils ont travaillé chacun de leur côté (même sans connexion) : on réunit leurs changements fiche par fiche.
 // Base = la dernière version que cet appareil et Google Drive avaient en commun.
 const BASE_KEY = 'asso-famille-base', MERGE_KEYS = ['tx', 'members', 'collectes', 'recurring', 'events', 'users', 'handovers'], PINF = ['salt', 'pin', 'len'];
-const QUIET = ['_at', 'lastLogin', 'lastBackup', 'gdrive', 'demoVersion', 'storage']; // champs techniques : jamais signalés
+const QUIET = ['_at', 'lastLogin', 'lastBackup', 'gdrive', 'demoVersion', 'storage', 'publicPages', 'pubOnline', 'pubLive', 'pubFile']; // champs techniques : jamais signalés
 function baseSet() { try { localStorage.setItem(BASE_KEY, JSON.stringify(Object.assign({}, S, { log: undefined, savedAt: undefined, savedBy: undefined }))); } catch { localStorage.removeItem(BASE_KEY); } }
 function baseGet() { try { return JSON.parse(localStorage.getItem(BASE_KEY)); } catch { return null; } }
 const mjs = x => x === undefined ? '' : JSON.stringify(x, (k, v) => k === 'lastLogin' ? undefined : v);
@@ -212,7 +213,7 @@ function mergeData(base, mine, theirs, union) {
     }
     data[k] = res;
   }
-  const st = mergeRec(base.settings || {}, mine.settings || {}, theirs.settings || {}); data.settings = st.o;
+  const st = mergeRec(base.settings || {}, mine.settings || {}, theirs.settings || {}); data.settings = st.o; pubMerge(base.settings || {}, mine.settings || {}, theirs.settings || {}, data.settings);
   if (mjs(mine.settings) !== mjs(base.settings) && mjs(mine.settings) !== mjs(theirs.settings)) stats.mine++;
   if (st.clash.length && !union) notes.push({ k: 'settings', id: '', desc: 'Paramètres de l\'association', why: `Modifiés sur deux appareils : la version de Google Drive est gardée. ${st.clash.join(' · ')}` });
   if (mjs(mine.recovery) !== mjs(theirs.recovery) && mjs(theirs.recovery) === mjs(base.recovery)) data.recovery = mine.recovery;
@@ -282,9 +283,10 @@ async function syncNow(manual) {
         msg = (await gdMerge(f, d, base)) || (manual ? 'Changements envoyés sur Google Drive' : ''); pulled = true;
       }
     }
+    if (!ST.conflict) await pubSync(); // la page publique suit les données et la décision de l'administrateur
   } catch (e) { ST.err = e.message || 'Échec de la synchronisation'; stSave(); if (manual) toast(ST.err); }
   finally { SYNC.busy = false; chipRefresh(); }
-  if (pulled || page === 'sauvegarde') render();
+  if (pulled || ['sauvegarde', 'publique'].includes(page)) render();
   if (msg) toast(msg);
 }
 function conflictFound(f, d, first, manual) {
@@ -310,6 +312,7 @@ async function resolveConflict(which) {
       const k = await gdUpload('', JSON.stringify(c.d), { name: `copie-avant-remplacement-${stamp()}.json`, parents: [await gdFolder()], mimeType: 'application/json', appProperties: { famille: 'copie' } });
       logMerge(c.d.log || []);
       logAdd('Synchronisation', 'storage', c.f.id, 'Deux versions : celle de cet appareil est gardée', `L'autre version est gardée sur Google Drive : ${k.name}`);
+      const t = c.d.settings, s = S.settings; if (t.pubFile) Object.assign(s, { pubFile: t.pubFile, pubLive: !!t.pubLive, pubOnline: !!s.pubOnline && t.pubOnline !== false }); // une page coupée ailleurs reste coupée
       await gdPush(c.f); toast('Version de cet appareil gardée et envoyée sur Google Drive');
     } else if (which === 'both') {
       localStorage.setItem(SAFE_KEY, JSON.stringify(Object.assign({}, S, { savedAt: new Date().toISOString(), savedBy: (curUser() || {}).name || '' })));
@@ -350,7 +353,7 @@ function setStorage(mode) {
     logAdd('Stockage', 'storage', '', `Ce ${devName()} utilise Google Drive comme copie centrale`); persistLog();
     render(); syncNow(true);
   } else {
-    if (!confirm($x('Garder les données sur cet appareil seulement ? Elles restent ici, et la dernière copie reste sur votre Google Drive. Cet appareil ne se synchronisera plus.'))) return;
+    if (!confirm($x('Garder les données sur cet appareil seulement ? Elles restent ici, et la dernière copie reste sur votre Google Drive. Cet appareil ne se synchronisera plus.') + (S.settings.pubLive ? '\n\n' + $x('La page publique restera en ligne : coupez-la d\'abord si vous ne voulez plus la montrer.') : ''))) return;
     Object.assign(ST, { mode: 'local', conflict: false, err: '' }); stSave(); window._conf = null;
     logAdd('Stockage', 'storage', '', `Ce ${devName()} garde les données sur l'appareil seulement (Google Drive arrêté)`); persistLog();
     render(); toast('Stockage : cet appareil seulement');
@@ -358,7 +361,8 @@ function setStorage(mode) {
 }
 async function gdSwitchAccount() {
   if (!navigator.onLine) return toast('Pas de connexion internet');
-  if (!confirm($x('Utiliser un autre compte Google ? Cet appareil cherchera la copie centrale dans ce compte, ou l\'y créera.'))) return;
+  if (!confirm($x('Utiliser un autre compte Google ? Cet appareil cherchera la copie centrale dans ce compte, ou l\'y créera.') + (S.settings.pubLive ? '\n\n' + $x('La page publique du compte actuel sera d\'abord coupée.') : ''))) return;
+  if (S.settings.pubLive) { S.settings.pubOnline = false; try { await gdToken(); await pubSync(); } catch (e) { render(); return toast(e.message); } S.settings.pubFile = ''; }
   gdForget();
   try { await gdToken('select_account'); } catch (e) { return toast(e.message); }
   Object.assign(ST, { email: '', fileId: '', fileName: '', sum: '', conflict: false, err: '' }); stSave(); gd().folderId = '';
@@ -389,7 +393,7 @@ async function gdRestore() {
   try {
     toast('Recherche des copies…');
     const q = new URLSearchParams({ q: `'${await gdFolder()}' in parents and trashed=false and mimeType='application/json'`, orderBy: 'createdTime desc', pageSize: '40', fields: 'files(id,name,createdTime,appProperties)' });
-    const files = ((await (await gdFetch(`${GD_API}/files?${q}`)).json()).files || []).filter(f => (f.appProperties || {}).famille !== 'donnees');
+    const files = ((await (await gdFetch(`${GD_API}/files?${q}`)).json()).files || []).filter(f => !['donnees', 'public'].includes((f.appProperties || {}).famille));
     sheet('Récupérer une copie datée', files.length ? $t`<p class="muted" style="margin:-4px 0 12px">Choisissez la copie à récupérer (la plus récente en haut).</p><div class="grid" style="gap:6px">${files.map(f => $t`<button class="btn sec block" style="justify-content:space-between;text-align:left" data-n="${esc(f.name)}" onclick="gdPick('${f.id}',this.dataset.n)"><span style="overflow:hidden;text-overflow:ellipsis">${esc(f.name)}</span><span class="small muted nowrap">${dt(f.createdTime)}</span></button>`).join('')}</div>` : $t`<div class="empty">Aucune copie datée dans le dossier de l'application.</div>`, '');
   } catch (e) { toast(e.message); }
 }

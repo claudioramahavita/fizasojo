@@ -5,7 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1f3a">
 <meta name="description" content="FIZASOJO, Fikambanan'i Zafin'i Soga sy Joro">
-<title>FIZASOJO</title>
+<title>FIZASOJO — Fikambanan'i Zafin'i Soga sy Joro</title>
+<!-- Aperçu montré par WhatsApp, Facebook ou Messenger quand on partage l'adresse -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="FIZASOJO">
+<meta property="og:title" content="FIZASOJO — Fikambanan'i Zafin'i Soga sy Joro">
+<meta property="og:description" content="Miara-dia foana, na amin'ny fifaliana na amin'ny fahoriana.">
+<meta property="og:url" content="https://claudioramahavita.github.io/fizasojo/">
+<meta property="og:image" content="https://claudioramahavita.github.io/fizasojo/icons/partage.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="noindex">
 <!-- l'application a son propre choix de langue : le navigateur ne doit pas retraduire les noms et les montants -->
 <meta name="google" content="notranslate">
@@ -17,9 +27,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <!-- « media=print » puis « all » : la police ne bloque jamais l'ouverture quand le réseau ne passe pas -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="assets/app.css?v=10">
+<link rel="stylesheet" href="assets/app.css?v=11">
 </head>
 <body>
+<!-- Affiché pendant le chargement ; l'aide n'apparaît que si le réseau est trop lent -->
+<div id="splash"><div class="logo">FZ</div><b>FIZASOJO</b><span>Fikambanan'i Zafin'i Soga sy Joro</span><p>Ela loatra ? Jereo ny internet dia sokafy indray ny pejy.<br><i lang="fr">Trop long ? Vérifiez internet, puis rouvrez la page.</i></p></div>
+<div id="welcome" hidden></div>
 <header class="mtop">
   <div class="brand"><div class="logo">FZ</div><b class="org-name">FIZASOJO</b></div>
   <div style="display:flex;gap:2px;align-items:center"><button class="lang-other" onclick="setLang()">FR</button><span id="mtop-sync"></span><button class="icon-btn" onclick="go('rapports')" data-al="Rapports"><svg class="i" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></button><button class="icon-btn" onclick="go('parametres')" data-al="Paramètres"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button><span id="mtop-user"></span></div>
@@ -41,35 +54,38 @@
 <div class="lock" id="lock" hidden></div>
 <input type="file" id="imp" accept=".json,.txt,application/json,text/plain" hidden onchange="importBackup(this)">
 
-<script src="assets/mg.js?v=10"></script>
-<script src="assets/lang.js?v=10"></script>
-<script src="assets/core.js?v=10"></script>
-<script src="assets/seed.js?v=10"></script>
-<script src="assets/ui.js?v=10"></script>
-<script src="assets/forms.js?v=10"></script>
-<script src="assets/chart.js?v=10"></script>
-<script src="assets/pages1.js?v=10"></script>
-<script src="assets/pages2.js?v=10"></script>
-<script src="assets/people.js?v=10"></script>
-<script src="assets/tree.js?v=10"></script>
-<script src="assets/recurring.js?v=10"></script>
-<script src="assets/reports.js?v=10"></script>
-<script src="assets/reports2.js?v=10"></script>
-<script src="assets/reports3.js?v=10"></script>
-<script src="assets/xlsx.js?v=10"></script>
-<script src="assets/install.js?v=10"></script>
-<script src="assets/sync.js?v=10"></script>
-<script src="assets/security.js?v=10"></script>
+<script src="assets/site.js?v=11"></script>
+<script src="assets/mg.js?v=11"></script>
+<script src="assets/lang.js?v=11"></script>
+<script src="assets/core.js?v=11"></script>
+<script src="assets/seed.js?v=11"></script>
+<script src="assets/ui.js?v=11"></script>
+<script src="assets/forms.js?v=11"></script>
+<script src="assets/chart.js?v=11"></script>
+<script src="assets/pages1.js?v=11"></script>
+<script src="assets/pages2.js?v=11"></script>
+<script src="assets/people.js?v=11"></script>
+<script src="assets/tree.js?v=11"></script>
+<script src="assets/recurring.js?v=11"></script>
+<script src="assets/reports.js?v=11"></script>
+<script src="assets/reports2.js?v=11"></script>
+<script src="assets/reports3.js?v=11"></script>
+<script src="assets/xlsx.js?v=11"></script>
+<script src="assets/install.js?v=11"></script>
+<script src="assets/sync.js?v=11"></script>
+<script src="assets/public.js?v=11"></script>
+<script src="assets/security.js?v=11"></script>
 <script>
   load(); langPage();
   if (!Pages[page]) page = 'dashboard';
-  render();
+  if (!location.hash) history.replaceState(null, '', '#' + page); // le bouton Retour ramène ici
+  render(); $('#splash').remove();
   window.addEventListener('hashchange', () => { const p = location.hash.slice(1); if (p && p !== page && Pages[p]) { page = p; render(); } });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
   keepData();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     const again = !!navigator.serviceWorker.controller; // l'application était déjà enregistrée sur cet appareil
-    navigator.serviceWorker.addEventListener('controllerchange', () => { toast(again ? 'Nouvelle version téléchargée : elle sera utilisée à la prochaine ouverture' : 'C\'est prêt : l\'application s\'ouvre maintenant même sans connexion'); phoneCheck(); });
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (page !== 'bienvenue') toast(again ? 'Nouvelle version téléchargée : elle sera utilisée à la prochaine ouverture' : 'C\'est prêt : l\'application s\'ouvre maintenant même sans connexion'); phoneCheck(); });
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 </script>

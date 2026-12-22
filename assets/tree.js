@@ -32,10 +32,10 @@ function tCard(q, x, y) {
   return $t`<button class="tcard ${q.gender === 'F' ? 'f' : q.gender === 'M' ? 'm' : ''} ${deceased(q) ? 'dead' : ''} ${mem ? 'mem' : ''}" style="left:${x}px;top:${y}px;width:${TW}px;height:${TH}px" onclick="openPersonCard('${q.id}')" title="${esc(optName(q))}">
     <span class="tav">${esc(initials(callName(q)))}</span><span class="tt"><b>${esc(callName(q))}${deceased(q) ? ' †' : ''}</b>${q.nick ? $t`<small>${esc(q.name)}</small>` : ''}<small>${esc(lifeSpan(q))}</small></span>${mem ? $t`<i class="tbadge">Membre</i>` : ''}</button>`;
 }
-function treeHtml(L) {
+function treeHtml(L, card = tCard) {
   let lines = '', cards = '';
   for (const n of L.nodes) {
-    [n.p, ...n.sp].forEach((q, i) => { cards += tCard(q, n.x + i * (TW + SG), n.y); });
+    [n.p, ...n.sp].forEach((q, i) => { cards += card(q, n.x + i * (TW + SG), n.y); });
     n.sp.forEach((_, i) => { const x1 = n.x + TW * (i + 1) + SG * i; lines += $t`<path class="ln sp" d="M${x1},${n.y + TH / 2}h${SG}"/>`; });
     if (n.ch.length) {
       const ox = n.sp.length ? n.x + TW + SG / 2 : n.x + TW / 2, oy = n.sp.length ? n.y + TH / 2 : n.y + TH, my = n.y + TH + VG / 2, xs = n.ch.map(c => c.x + TW / 2);

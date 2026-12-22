@@ -25,19 +25,12 @@ const sha256 = (() => {
 
 /* ---------- Comptes et droits ---------- */
 const UROLES = {
-  admin: { l: 'Administrateur', d: 'Tout faire : argent, membres, activités, paramètres, comptes, accès sans code et passation', p: ['money', 'people', 'activities', 'admin'] },
+  admin: { l: 'Administrateur', d: 'Tout faire : argent, membres, activités, paramètres, comptes, page publique et passation', p: ['money', 'people', 'activities', 'admin'] },
   tresorier: { l: 'Trésorier', d: 'Encaisser, payer, déplacer l\'argent entre caisses, gérer les membres et les activités', p: ['money', 'people', 'activities'] },
   secretaire: { l: 'Secrétaire', d: 'Gérer les membres, l\'arbre familial, les activités et l\'agenda, sans toucher à l\'argent', p: ['people', 'activities'] },
   lecture: { l: 'Lecture seule', d: 'Tout consulter, imprimer et partager les rapports, sans rien modifier', p: [] }
 };
 const PERM_L = { money: 'gérer l\'argent ou les sauvegardes', people: 'modifier les membres et l\'arbre', activities: 'modifier les activités et l\'agenda', admin: 'changer les paramètres, les comptes ou le stockage' };
-// Pages que l'administrateur peut ouvrir sans code (et refermer à tout moment)
-const PUBLIC = [
-  ['arbre', 'Arbre familial', 'tree', 'Les personnes de la famille et leurs liens, sans téléphone ni argent', 'Arbre'],
-  ['transparence', 'Rapport de transparence', 'file', 'Entrées, sorties, soldes des caisses et qui a payé', 'Rapport'],
-  ['collectes', 'Activités', 'flag', 'Activités mensuelles et collectes : qui a payé, qui n\'a pas encore payé', 'Activités'],
-  ['agenda', 'Agenda familial', 'cal', 'Réunions, fêtes et rendez-vous', 'Agenda']
-];
 const SKEY = 'asso-famille-session', WKEY = 'asso-famille-attente';
 let SESSION = (() => { try { return JSON.parse(sessionStorage.getItem(SKEY)) || {}; } catch { return {}; } })();
 function setSession(o) { SESSION = o; if (o.id || o.visitor) sessionStorage.setItem(SKEY, JSON.stringify(o)); else sessionStorage.removeItem(SKEY); }
@@ -45,12 +38,12 @@ const users = () => (S.users ||= []);
 const activeUsers = () => users().filter(u => u.active !== false);
 const hasUsers = () => activeUsers().length > 0;
 const curUser = () => activeUsers().find(u => u.id === SESSION.id) || null;
-const pubOn = () => (S.settings.publicPages || []).filter(id => PUBLIC.some(p => p[0] === id));
-const isVisitor = () => hasUsers() && !curUser() && !!SESSION.visitor && pubOn().length > 0;
+// Visiteur : consulte le rapport complet sur cet appareil, sans code, si l'administrateur l'a ouvert (page publique : public.js)
+const isVisitor = () => hasUsers() && !curUser() && !!SESSION.visitor && pubOn().includes(HERE);
 const isLocked = () => hasUsers() && !curUser() && !isVisitor();
 const roleOf = u => (UROLES[u && u.role] || UROLES.lecture).l;
-function can(p) { if (!hasUsers()) return true; const u = curUser(); return !!u && (UROLES[u.role] || UROLES.lecture).p.includes(p); }
-function denied(p) { if (isLocked()) return render(); toast(isVisitor() ? 'Consultation seule : connectez-vous pour modifier' : $t`Votre compte (${roleOf(curUser())}) ne permet pas de ${PERM_L[p]}`); }
+function can(p) { if (!hasUsers()) return !atDoor(); const u = curUser(); return !!u && (UROLES[u.role] || UROLES.lecture).p.includes(p); }
+function denied(p) { if (isLocked() || atDoor()) return render(); toast(isVisitor() ? 'Consultation seule : connectez-vous pour modifier' : $t`Votre compte (${roleOf(curUser())}) ne permet pas de ${PERM_L[p]}`); }
 const pinHash = (pin, salt) => { let h = salt + '|' + pin; for (let i = 0; i < 1000; i++) h = sha256(h + salt); return h; };
 function setPin(u, pin) { u.salt = uid() + uid(); u.pin = pinHash(pin, u.salt); u.len = pin.length; }
 const pinError = (p1, p2) => !/^\d{4,6}$/.test(p1 || '') ? 'Le code doit avoir 4 à 6 chiffres' : p1 !== p2 ? 'Les deux codes ne sont pas identiques'
@@ -80,7 +73,8 @@ const FL = {
   amount: ['Montant', ar], date: ['Date', fdate], label: ['Libellé'], account: ['Caisse', accName], to: ['Vers', accName], cat: ['Nature'], payee: ['Payé à'], mode: ['Mode'], note: ['Note'], ref: ['N° de pièce'],
   name: ['Nom'], nick: ['Surnom'], phone: ['Téléphone'], role: ['Rôle'], joined: ['Inscription', fdate], left: ['Sortie', fdate], birth: ['Naissance'], death: ['Décès'], plan: ['Formule'], foyer: ['Foyer'], gender: ['Sexe'],
   exempt: ['Exonéré de cotisation', yn], exemptCollectes: ['Exonéré des activités', yn], deceased: ['Décédé', yn], title: ['Titre'], start: ['Début'], end: ['Fin'], place: ['Lieu'], closed: ['Clôturée', yn], scope: ['Personnes concernées'],
-  fullName: ['Nom complet'], siege: ['Siège'], bank: ['Banque'], accountNo: ['N° de compte'], fee: ['Cotisation mensuelle', ar], president: ['Président'], tresorier: ['Trésorier'], rules: ['Règles des aides', () => '…'], aides: ['Barème des aides', () => '…'], lockMin: ['Verrouillage automatique (minutes)'], demo: ['Démonstration', yn]
+  fullName: ['Nom complet'], siege: ['Siège'], bank: ['Banque'], accountNo: ['N° de compte'], fee: ['Cotisation mensuelle', ar], president: ['Président'], tresorier: ['Trésorier'], rules: ['Règles des aides', () => '…'], aides: ['Barème des aides', () => '…'], lockMin: ['Verrouillage automatique (minutes)'], demo: ['Démonstration', yn], prive: ['Caché aux visiteurs', yn],
+  pubMg: ['Présentation en malgache', () => '…'], pubFr: ['Présentation en français', () => '…'], pubWho: ['Personne à contacter'], pubTel: ['Téléphone montré aux visiteurs'], pubLink: ['Lien montré aux visiteurs'], pubNames: ['Noms montrés dans l\'arbre', x => (PUB_NAMES.find(p => p[0] === x) || PUB_NAMES[0])[1]]
 };
 function audChanges(k, a, b) {
   const out = new Set();
@@ -98,7 +92,7 @@ const audDesc = (k, x) => k === 'tx' ? `${docTitle(x)} ${x.ref || ''} — ${x.la
   : k === 'members' ? `${x.member === false ? 'Personne de la famille' : 'Membre'} : ${offName(x)}`
   : k === 'collectes' ? `Collecte « ${x.title} » (${ar(x.amount)} par membre)`
   : k === 'recurring' ? `Activité mensuelle « ${x.title} » (${ar(x.amount)} par mois)` : `Événement « ${x.title} »${x.date ? ' du ' + fdate(x.date) : ''}`;
-const settingsKey = () => { const s = Object.assign({}, S.settings); ['lastBackup', 'gdrive', 'demoVersion', 'publicPages', 'storage'].forEach(k => delete s[k]); return JSON.stringify(s); };
+const settingsKey = () => { const s = Object.assign({}, S.settings); ['lastBackup', 'gdrive', 'demoVersion', 'publicPages', 'storage', 'pubOnline', 'pubLive', 'pubFile'].forEach(k => delete s[k]); return JSON.stringify(s); };
 let SNAP = null, AUDIT_ON = true;
 const rawSave = save, persistLog = () => { rawSave(); if (typeof syncSoon === 'function') syncSoon(); };
 function snapOf() { const o = { settings: settingsKey() }; for (const k in AUD) o[k] = new Map((S[k] || []).map(x => [x.id, JSON.stringify(x)])); return o; }
@@ -136,7 +130,7 @@ function showLock() {
   el.hidden = false; document.body.classList.add('locked');
   const us = activeUsers().slice().sort((a, b) => a.name.localeCompare(b.name));
   if (us.length === 1) LK.uid = us[0].id;
-  const u = us.find(x => x.id === LK.uid), pp = PUBLIC.filter(p => pubOn().includes(p[0]));
+  const u = us.find(x => x.id === LK.uid);
   const who = x => $t`<span class="av">${esc(initials(x.name))}</span><span><b>${esc(x.name)}</b><small>${roleOf(x)}</small></span>`;
   el.innerHTML = $t`<div class="lock-box">${langChoice()}
     <div class="lock-brand"><div class="logo">${esc(orgInitials())}</div><b>${esc(S.settings.name)}</b>${S.settings.fullName ? $t`<span class="lock-full">${esc(S.settings.fullName)}</span>` : ''}<span>Application protégée : identifiez-vous</span></div>
@@ -146,7 +140,7 @@ function showLock() {
       <div class="lock-err" role="alert">${esc(LK.err)}</div>
       <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => $t`<button onclick="pinKey('${n}')">${n}</button>`).join('')}<button class="fn" onclick="pinKey('C')" aria-label="Effacer">⌫</button><button onclick="pinKey('0')">0</button><button class="fn ok" onclick="pinKey('OK')">OK</button></div>
       <button class="link lock-forgot" onclick="LK.step='reset';LK.err='';showLock()">Code oublié ?</button>`}
-    ${pp.length && LK.step !== 'reset' ? $t`<div class="lock-pub"><div class="lock-l">Consulter sans code</div><div class="pubs">${pp.map(([id, l, i]) => $t`<button onclick="startVisit('${id}')">${ic(i)} ${l}</button>`).join('')}</div></div>` : ''}
+    ${LK.step !== 'reset' ? $t`<div class="lock-pub"><div class="pubs"><button onclick="pubHome()">${ic('globe')} Voir la page publique</button></div></div>` : ''}
   </div>`;
 }
 function pinKey(k) {
@@ -160,7 +154,7 @@ function pinTry(u) {
   const w = waitInfo();
   if (Date.now() < w.until) { LK.pin = ''; LK.err = $t`Trop d'essais : patientez ${Math.ceil((w.until - Date.now()) / 1000)} secondes`; return showLock(); }
   if (pinHash(LK.pin, u.salt) === u.pin) {
-    localStorage.removeItem(WKEY); LK = lkInit(); setSession({ id: u.id, at: Date.now() }); lastAct = Date.now();
+    localStorage.removeItem(WKEY); LK = lkInit(); setSession({ id: u.id, at: Date.now() }); setEntry('membres'); lastAct = Date.now();
     u.lastLogin = new Date().toISOString(); logAdd('Connexion', 'session', u.id, `${u.name} (${roleOf(u)})`); persistLog();
     render(); if (typeof syncLogin === 'function') syncLogin();
     return;
@@ -218,7 +212,7 @@ function regenRecovery() {
 /* ---------- Gestion des comptes ---------- */
 function openUser(id) {
   const first = !hasUsers();
-  if (!first && !can('admin')) return denied('admin');
+  if (!can('admin')) return denied('admin');
   const u = id ? users().find(x => x.id === id) : null, names = $t`<datalist id="u_pp">${members().map(m => $t`<option value="${esc(m.name)}">`).join('')}</datalist>`;
   sheet(u ? 'Modifier le compte' : first ? 'Créer mon compte administrateur' : 'Ajouter un compte', $t`
     ${first ? $t`<div class="alert ok" style="margin-top:0">Ce premier compte a tous les droits. Ensuite, l'application demandera un code PIN à chaque ouverture, et chaque action sera enregistrée avec le nom de son auteur.</div>` : ''}
@@ -230,8 +224,8 @@ function openUser(id) {
     $t`<button class="btn sec" onclick="closeModal()">${first ? 'Plus tard' : 'Annuler'}</button><button class="btn pri" onclick="saveUser('${u ? u.id : ''}')">${u ? 'Enregistrer' : 'Créer le compte'}</button>`);
 }
 function saveUser(id) {
-  const name = v('u_n').trim(), first = !hasUsers(); if (!name) return toast('Indiquez le nom de la personne');
-  if (!first && !can('admin')) return denied('admin');
+  const name = v('u_n').trim(), first = !hasUsers(); if (!can('admin')) return denied('admin');
+  if (!name) return toast('Indiquez le nom de la personne');
   if (id) {
     const u = users().find(x => x.id === id), role = dv('u_r') || u.role, active = $('#u_a').checked;
     const lastAdmin = u.role === 'admin' && u.active !== false && activeUsers().filter(x => x.role === 'admin').length === 1;
@@ -283,14 +277,9 @@ function lockNow(auto) {
   setSession({}); LK = lkInit(); closeModal(); render();
 }
 
-/* ---------- Accès sans code ---------- */
-function setPublic(id, on) {
-  if (!can('admin')) { render(); return denied('admin'); }
-  const s = new Set(pubOn()); if (on) s.add(id); else s.delete(id); S.settings.publicPages = [...s]; touchData();
-  logAdd(on ? 'Accès sans code ouvert' : 'Accès sans code fermé', 'settings', id, PUBLIC.find(p => p[0] === id)[1]); save(); render(); toast(on ? 'Accès sans code ouvert' : 'Accès sans code fermé');
-}
-function startVisit(id) { setSession({ visitor: true, at: Date.now() }); lastAct = Date.now(); LK = lkInit(); logAdd('Consultation sans code', 'session', id, (PUBLIC.find(p => p[0] === id) || [])[1] || id); persistLog(); go(id); }
-function endVisit() { setSession({}); LK = lkInit(); render(); }
+/* ---------- Rapport complet consulté sans code, sur cet appareil ---------- */
+function startVisit(id) { setSession({ visitor: true, at: Date.now() }); lastAct = Date.now(); LK = lkInit(); logAdd('Consultation sans code', 'session', id, pubLabel(id)); persistLog(); go(id); }
+function endVisit() { setSession({}); setEntry('membres'); LK = lkInit(); go('dashboard'); }
 function publicPersonCard(id) {
   const p = mById(id); if (!p) return;
   sheet(esc(callName(p)), $t`<div style="margin:-4px 0 12px">${who(p, [p.nick ? p.name : '', lifeSpan(p), $x(p.foyer)].filter(Boolean).join(' · '))}</div>
@@ -362,7 +351,7 @@ function showHandover(id, fresh) {
 }
 
 /* ---------- Page « Comptes & journal » ---------- */
-const actCls = a => /^Ajout|^Compte créé|ouvert$/.test(a) ? 'ok' : /^Modification|^Code|modifié$/.test(a) ? 'wa' : /^Suppression|^Échec|fermé$/.test(a) ? 'ko' : /^Connexion|^Verrouillage|^Consultation/.test(a) ? 'ne' : 'go';
+const actCls = a => /^Ajout|^Compte créé|ouvert$|mise en ligne$/.test(a) ? 'ok' : /^Modification|^Code|modifié$/.test(a) ? 'wa' : /^Suppression|^Échec|fermé$|coupée$/.test(a) ? 'ko' : /^Connexion|^Verrouillage|^Consultation/.test(a) ? 'ne' : 'go';
 function logRows(list) { return [H(['Date et heure', 'Qui', 'Action', 'Quoi', 'Détail', 'Sceau']), ...list.map(e => [dt(e.at), e.un || 'Sans compte', e.a, $log(e.t), $log(e.d), e.h])]; }
 function exportLog() { download(`${slug($x('Journal des actions'))}-${today()}.xlsx`, XL.blob([{ name: 'Journal des actions', cols: [17, 22, 22, 70, 50, 22], rows: [...xhead('Journal des actions'), ...logRows((S.log || []).slice().sort((a, b) => b.at.localeCompare(a.at)))] }])); logAdd('Export', 'log', '', 'Journal des actions exporté en Excel'); persistLog(); toast('Journal téléchargé'); }
 Pages.comptes = () => {
@@ -387,9 +376,7 @@ Pages.comptes = () => {
       ${adm ? $t`<div class="small muted" style="margin-top:12px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center"><span>Code de secours ${S.recovery ? $t`créé le ${dt(S.recovery.at)}` : 'non créé'} · <button class="link" onclick="regenRecovery()">en créer un nouveau</button></span>
         <label style="display:flex;align-items:center;gap:6px">Verrouillage automatique après <select class="select" style="width:auto;padding:4px 8px" onchange="S.settings.lockMin=+this.value;save();toast('Enregistré')">${[3, 5, 10, 15, 30].map(n => opt(n, $t`${n} min`, (S.settings.lockMin || 10) === n)).join('')}</select> sans activité</label></div>` : ''}</div>`) +
   $t`<div class="grid g4" style="margin-bottom:16px">${Object.values(UROLES).map(r => $t`<div class="card tile"><div class="l">${r.l}</div><div class="d" style="margin-top:4px">${r.d}</div></div>`).join('')}</div>
-  <div class="card" style="margin-bottom:16px"><div class="card-h"><div><h3>Accès sans code</h3><div class="sub">Pages consultables sur cet appareil depuis l'écran de connexion, sans code PIN. Rien ne peut y être modifié. Ouvrez ou fermez un accès à tout moment.</div></div></div>
-    <div class="pub-list">${PUBLIC.map(([id, l, i, d]) => $t`<label class="pub"><span>${ic(i)}<span><b>${l}</b><small>${d}</small></span></span><input type="checkbox" class="switch" ${pubOn().includes(id) ? 'checked' : ''} ${adm ? '' : 'disabled'} onchange="setPublic('${id}',this.checked)" aria-label="${l} sans code"></label>`).join('')}</div>
-    <div class="small muted" style="margin-top:10px">${hasUsers() ? '' : 'Ces accès servent dès que l\'application est protégée par des comptes. '}Un accès fermé est coupé immédiatement sur cet appareil. À distance, envoyez plutôt un rapport (WhatsApp ou PDF) : l'adresse de l'application ne montre jamais vos données.</div></div>
+  <div class="card" style="margin-bottom:16px"><div class="card-h" style="margin:0"><div><h3>${ic('globe')} Page publique</h3><div class="sub">Ce qu'un visiteur peut voir sans code se règle sur une seule page. ${pubOn().length ? $t`Ouvert en ce moment : ${pubOn().map(id => $x(pubLabel(id))).join(', ')}.` : 'En ce moment, rien n\'est ouvert.'}</div></div><button class="btn sec sm" onclick="go('publique')">Régler</button></div></div>
   ${hv.length ? $t`<div class="card" style="margin-bottom:16px"><div class="card-h"><h3>Passations</h3></div>${hv.map(h => $t`<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line-2)"><div style="min-width:0"><b>${esc(h.fromName)} → ${esc(h.toName)}</b><div class="small muted">${dt(h.at)} · ${UROLES[h.role].l} · ${ar(h.total)} remis</div></div><button class="btn ghost sm" style="margin-left:auto" onclick="showHandover('${h.id}')">${ic('file')} Procès-verbal</button></div>`).join('')}</div>` : ''}
   <div class="card flat-m"><div class="card-h"><div><h3>Journal des actions</h3><div class="sub">${(S.log || []).length} action(s)${first ? $t` depuis le ${dt(first.at)}` : ''} · ${bad ? $t`<span class="bad">⚠ Une partie du journal a été modifiée en dehors de l'application</span>` : $t`<span class="good">journal intact</span>`}</div></div><button class="btn ghost sm" onclick="exportLog()">${ic('xls')} Excel</button></div>
     <div class="filters"><input class="input grow" id="jq" type="search" placeholder="Rechercher : nom, n° de pièce, montant…" value="${esc(F.q)}" oninput="window.jf.q=this.value;window.jf.lim=80;render();const i=document.querySelector('#jq');i.focus();i.setSelectionRange(i.value.length,i.value.length)">
@@ -422,7 +409,7 @@ const GUARDS = {
   money: ['openNew', 'openCotis', 'saveCotis', 'openContrib', 'saveContrib', 'openAide', 'saveAide', 'openTx', 'saveTx', 'delTx', 'openRecurPay', 'saveRecurPay', 'remind', 'exportBackup', 'shareBackup', 'gdSave', 'exportAllExcel'],
   people: ['openPerson', 'savePerson', 'delPerson'],
   activities: ['openRecurring', 'saveRecurring', 'delRecurring', 'openCollecte', 'saveCollecte', 'openEvent', 'saveEvent', 'delEvent'],
-  admin: ['saveSettings', 'addAideRow', 'openSetup', 'doSetup', 'importBackup', 'doRestore', 'undoRestore', 'gdRestore', 'gdPick', 'saveGdId', 'setStorage', 'gdSwitchAccount']
+  admin: ['savePub', 'pubCloseAll', 'setPubNames', 'pubAsk', 'pubGo', 'pubCut', 'saveSettings', 'addAideRow', 'openSetup', 'doSetup', 'importBackup', 'askRestore', 'doRestore', 'undoRestore', 'gdRestore', 'gdPick', 'saveGdId', 'setStorage', 'gdSwitchAccount']
 };
 for (const [p, fns] of Object.entries(GUARDS)) for (const n of fns) {
   const f = window[n]; if (typeof f !== 'function') continue;
@@ -449,10 +436,12 @@ function pruneActions(root) {
 /* ---------- Affichage : écran de connexion, menus selon le compte, verrouillage automatique ---------- */
 const _render = render, _renderNav = renderNav;
 window.render = function () {
+  if (isVisitor() && page !== HERE) setSession({}); // il quitte le rapport : la consultation est finie
   document.body.classList.toggle('visitor', isVisitor());
+  if (pubGate()) { hideLock(); return showPub(); }
+  hidePub();
   if (isLocked()) { $('#main').innerHTML = ''; closeModal(); renderNav(); showLock(); return; }
   hideLock();
-  if (isVisitor() && !pubOn().includes(page)) { page = pubOn()[0]; history.replaceState(null, '', '#' + page); }
   _render(); pruneActions(document.body);
   const u = curUser(); if (u && u.mustChange && !$('#modal').classList.contains('open')) openPinChange(true);
 };
@@ -462,9 +451,8 @@ window.renderNav = function () {
   _renderNav();
   const u = curUser(), vis = isVisitor(), box = $('#user-box'), mt = $('#mtop-user');
   if (vis) {
-    const pp = PUBLIC.filter(p => pubOn().includes(p[0]));
-    $('#sidenav').innerHTML = $t`<div class="nav-sec">Consultation sans code</div>${pp.map(([id, l, i]) => $t`<button class="nav ${page === id ? 'on' : ''}" onclick="go('${id}')">${ic(i)}<span>${l}</span></button>`).join('')}`;
-    $('#tabnav').innerHTML = pp.map(([id, , i, , s]) => $t`<button class="nav ${page === id ? 'on' : ''}" onclick="go('${id}')">${ic(i)}<span>${s}</span></button>`).join('') + $t`<button class="nav" onclick="endVisit()">${ic('lock')}<span>Connexion</span></button>`;
+    const nav = $t`<button class="nav" onclick="pubHome()">${ic('home')}<span>Page d'accueil</span></button><button class="nav on">${ic('file')}<span>Rapport</span></button>`;
+    $('#sidenav').innerHTML = $t`<div class="nav-sec">Consultation sans code</div>${nav}`; $('#tabnav').innerHTML = nav + $t`<button class="nav" onclick="endVisit()">${ic('lock')}<span>Connexion</span></button>`;
   }
   if (box) box.innerHTML = u ? $t`<button class="ubox" onclick="openMe()" title="Mon compte"><span class="av">${esc(initials(u.name))}</span><span><b>${esc(u.name)}</b><small>${roleOf(u)}</small></span>${ic('lock')}</button>`
     : vis ? $t`<button class="ubox" onclick="endVisit()"><span class="av">${ic('user')}</span><span><b>Consultation sans code</b><small>Se connecter</small></span>${ic('lock')}</button>`

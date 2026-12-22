@@ -34,11 +34,12 @@ function openRecurring(id) {
     <div id="r_list" style="${r.scope === 'select' ? '' : 'display:none'};max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin-bottom:12px">
       ${members().filter(m => memberActive(m, today())).map(m => $t`<label class="check"><input type="checkbox" value="${m.id}" ${(r.members || []).includes(m.id) ? 'checked' : ''}> ${esc(optName(m))}</label>`).join('')}</div>
     <div class="f2"><div class="field"><label for="r_e">Arrêter après le mois de</label><input class="input" type="month" id="r_e" value="${r.end || ''}" placeholder="AAAA-MM"><div class="hint">Laissez vide si l'activité continue</div></div><div class="field"><label for="r_n">Description</label><input class="input" id="r_n" value="${esc($x(r.note || ''))}"></div></div>
+    <label class="check"><input type="checkbox" id="r_prive" ${r.prive ? 'checked' : ''}> Cacher aux visiteurs (page publique)</label>
     <div class="hint">Un nouveau membre participe à partir de son mois d'inscription. Les membres exonérés des contributions aux activités ne sont pas concernés.</div>`,
     $t`${id ? $t`<button class="btn danger" style="margin-right:auto" onclick="delRecurring('${id}')">${ic('trash')} Supprimer</button>` : ''}<button class="btn sec" onclick="closeModal()">Annuler</button><button class="btn pri" onclick="saveRecurring('${id || ''}')">Enregistrer</button>`);
 }
 function saveRecurring(id) {
-  const was = id ? rById(id) : {}, o = { title: vt('r_t', was.title), amount: parseAmt(v('r_amt')), start: v('r_s').trim(), end: v('r_e').trim(), note: vt('r_n', was.note), scope: chipVal('r_scope') === 'Une sélection' ? 'select' : 'all', members: [...document.querySelectorAll('#r_list input:checked')].map(i => i.value) };
+  const was = id ? rById(id) : {}, o = { title: vt('r_t', was.title), amount: parseAmt(v('r_amt')), start: v('r_s').trim(), end: v('r_e').trim(), note: vt('r_n', was.note), prive: $('#r_prive').checked || undefined, scope: chipVal('r_scope') === 'Une sélection' ? 'select' : 'all', members: [...document.querySelectorAll('#r_list input:checked')].map(i => i.value) };
   if (!o.title || !o.amount || !/^\d{4}-\d{2}$/.test(o.start)) return toast('Intitulé, montant et mois de départ (AAAA-MM) sont obligatoires');
   if (o.end && (!/^\d{4}-\d{2}$/.test(o.end) || o.end < o.start)) return toast('Le mois d\'arrêt doit être au format AAAA-MM et après le départ');
   if (o.scope === 'select' && !o.members.length) return toast('Cochez au moins un membre');

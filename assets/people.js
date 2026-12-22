@@ -39,7 +39,8 @@ function openPerson(id, ctx = {}) {
       <label class="check"><input type="checkbox" id="p_ex" ${p.exempt ? 'checked' : ''}> Exonéré de cotisation (étudiant, personne âgée…)</label>
       <label class="check"><input type="checkbox" id="p_exc" ${p.exemptCollectes ? 'checked' : ''}> Exonéré des contributions aux activités (ponctuelles et mensuelles)</label>
       <div class="field" style="margin-top:10px"><label for="p_left">Date de sortie de l'association</label><input class="input" type="date" id="p_left" value="${p.left || ''}"></div></div>
-    <div class="field" style="margin-top:12px"><label for="p_note">Note</label><input class="input" id="p_note" value="${esc($x(p.note || ''))}" placeholder="Ex : vit à La Réunion, lieu de naissance…"></div>`,
+    <div class="field" style="margin-top:12px"><label for="p_note">Note</label><input class="input" id="p_note" value="${esc($x(p.note || ''))}" placeholder="Ex : vit à La Réunion, lieu de naissance…"></div>
+    <label class="check"><input type="checkbox" id="p_prive" ${p.prive ? 'checked' : ''}> Cacher son nom aux visiteurs (page publique)</label>`,
     $t`${id ? $t`<button class="btn danger" style="margin-right:auto" onclick="delPerson('${id}')">${ic('trash')} Retirer</button>` : ''}<button class="btn sec" onclick="closeModal()">Annuler</button><button class="btn pri" onclick="savePerson()">Enregistrer</button>`, true);
   drawSpouses();
 }
@@ -57,7 +58,7 @@ function savePerson() {
   const father = v('p_f'), mother = v('p_m');
   if (id && (descendantsOf(id).has(father) || descendantsOf(id).has(mother))) return toast('Un descendant ne peut pas être aussi un parent');
   const isM = $('#p_mem').checked;
-  const o = { name, nick: vt('p_nick', was.nick), gender, birth, death, deceased: dec, father, mother, foyer: (S.members.find(m => m.foyer && $x(m.foyer) === foy) || {}).foyer || foy, note: vt('p_note', was.note), member: isM, phone: v('p_phone').trim() };
+  const o = { name, nick: vt('p_nick', was.nick), gender, birth, death, deceased: dec, father, mother, foyer: (S.members.find(m => m.foyer && $x(m.foyer) === foy) || {}).foyer || foy, note: vt('p_note', was.note), member: isM, phone: v('p_phone').trim(), prive: $('#p_prive').checked || undefined };
   if (isM) {
     Object.assign(o, { role: v('p_role'), joined: v('p_joined'), plan: chipVal('p_plan') === 'Annuelle' ? 'annuel' : 'mensuel', exempt: $('#p_ex').checked, exemptCollectes: $('#p_exc').checked, left: v('p_left') });
     if (!o.joined) return toast('La date d\'inscription est obligatoire');

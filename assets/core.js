@@ -228,7 +228,8 @@ function eligibility(m, amount, date = today()) {
 }
 
 /* ---------- Arbre familial : liens, dates de vie ---------- */
-const byBirth = (a, b) => (a.birth || '9999').localeCompare(b.birth || '9999') || callName(a).localeCompare(callName(b));
+// rank : ordre des naissances donné sans les dates (page publique)
+const byBirth = (a, b) => a.rank !== undefined ? a.rank - b.rank : (a.birth || '9999').localeCompare(b.birth || '9999') || callName(a).localeCompare(callName(b));
 const parentsOf = p => [p.father, p.mother].map(mById).filter(Boolean);
 const childrenOf = p => S.members.filter(x => x.father === p.id || x.mother === p.id).sort(byBirth);
 const spousesOf = p => (p.spouses || []).map(mById).filter(Boolean);
