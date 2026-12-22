@@ -19,6 +19,11 @@
 <meta name="robots" content="noindex">
 <!-- l'application a son propre choix de langue : le navigateur ne doit pas retraduire les noms et les montants -->
 <meta name="google" content="notranslate">
+<script>
+  // Première visite avec un réseau faible : on note si un fichier de l'application s'est perdu en route (voir la fin de la page)
+  const NET = { lost: false, key: 'asso-famille-essais' };
+  addEventListener('error', e => { const t = e.target; if (t && (t.tagName === 'SCRIPT' || t.rel === 'stylesheet') && String(t.src || t.href).startsWith(location.origin)) NET.lost = true; }, true);
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -27,11 +32,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <!-- « media=print » puis « all » : la police ne bloque jamais l'ouverture quand le réseau ne passe pas -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="assets/app.css?v=12">
+<link rel="stylesheet" href="assets/app.css?v=13">
 </head>
 <body>
 <!-- Affiché pendant le chargement ; l'aide n'apparaît que si le réseau est trop lent -->
-<div id="splash"><div class="logo">FZ</div><b>FIZASOJO</b><span>Fikambanan'i Zafin'i Soga sy Joro</span><p>Ela loatra ? Jereo ny internet dia sokafy indray ny pejy.<br><i lang="fr">Trop long ? Vérifiez internet, puis rouvrez la page.</i></p></div>
+<div id="splash"><div class="logo">FZ</div><b>FIZASOJO</b><span>Fikambanan'i Zafin'i Soga sy Joro</span><p>Ela loatra ? Jereo ny internet dia avereno.<br><i lang="fr">Trop long ? Vérifiez internet, puis réessayez.</i><button type="button" onclick="location.reload()">Avereno · <span lang="fr">Réessayer</span></button></p></div>
 <div id="welcome" hidden></div>
 <header class="mtop">
   <div class="brand"><div class="logo">FZ</div><b class="org-name">FIZASOJO</b></div>
@@ -54,27 +59,27 @@
 <div class="lock" id="lock" hidden></div>
 <input type="file" id="imp" accept=".json,.txt,application/json,text/plain" hidden onchange="importBackup(this)">
 
-<script src="assets/site.js?v=12"></script>
-<script src="assets/mg.js?v=12"></script>
-<script src="assets/lang.js?v=12"></script>
-<script src="assets/core.js?v=12"></script>
-<script src="assets/seed.js?v=12"></script>
-<script src="assets/ui.js?v=12"></script>
-<script src="assets/forms.js?v=12"></script>
-<script src="assets/chart.js?v=12"></script>
-<script src="assets/pages1.js?v=12"></script>
-<script src="assets/pages2.js?v=12"></script>
-<script src="assets/people.js?v=12"></script>
-<script src="assets/tree.js?v=12"></script>
-<script src="assets/recurring.js?v=12"></script>
-<script src="assets/reports.js?v=12"></script>
-<script src="assets/reports2.js?v=12"></script>
-<script src="assets/reports3.js?v=12"></script>
-<script src="assets/xlsx.js?v=12"></script>
-<script src="assets/install.js?v=12"></script>
-<script src="assets/sync.js?v=12"></script>
-<script src="assets/public.js?v=12"></script>
-<script src="assets/security.js?v=12"></script>
+<script src="assets/site.js?v=13"></script>
+<script src="assets/mg.js?v=13"></script>
+<script src="assets/lang.js?v=13"></script>
+<script src="assets/core.js?v=13"></script>
+<script src="assets/seed.js?v=13"></script>
+<script src="assets/ui.js?v=13"></script>
+<script src="assets/forms.js?v=13"></script>
+<script src="assets/chart.js?v=13"></script>
+<script src="assets/pages1.js?v=13"></script>
+<script src="assets/pages2.js?v=13"></script>
+<script src="assets/people.js?v=13"></script>
+<script src="assets/tree.js?v=13"></script>
+<script src="assets/recurring.js?v=13"></script>
+<script src="assets/reports.js?v=13"></script>
+<script src="assets/reports2.js?v=13"></script>
+<script src="assets/reports3.js?v=13"></script>
+<script src="assets/xlsx.js?v=13"></script>
+<script src="assets/install.js?v=13"></script>
+<script src="assets/sync.js?v=13"></script>
+<script src="assets/public.js?v=13"></script>
+<script src="assets/security.js?v=13"></script>
 <script>
   load(); langPage();
   if (!Pages[page]) page = 'dashboard';
@@ -88,6 +93,15 @@
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (page !== 'bienvenue') toast(again ? 'Nouvelle version téléchargée : elle sera utilisée à la prochaine ouverture' : 'C\'est prêt : l\'application s\'ouvre maintenant même sans connexion'); phoneCheck(); });
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
+</script>
+<script>
+  // Exécuté même si un fichier a manqué plus haut : la page se recharge alors d'elle-même, trois fois au plus. Ce qui est déjà arrivé n'est pas repris du réseau
+  (() => {
+    let n = 0; try { n = +sessionStorage.getItem(NET.key) || 0; NET.lost ? sessionStorage.setItem(NET.key, n + 1) : sessionStorage.removeItem(NET.key); } catch { n = 3; }
+    if (!NET.lost) return;
+    const s = document.getElementById('splash'), again = () => location.reload(); if (s) s.classList.add('slow');
+    if (n < 3) navigator.onLine ? setTimeout(again, 700 * (n + 1)) : addEventListener('online', again);
+  })();
 </script>
 </body>
 </html>
