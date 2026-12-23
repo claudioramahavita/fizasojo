@@ -20,7 +20,7 @@ function seedDemo() {
   const nicks = ['Dadabe Jean', 'Mère de Gabriel', '', 'Le mignon', '', 'Fanjasoa', 'Tonton Solo', 'Petit Tiana'];
   members.forEach((m, i) => { m.nick = nicks[i]; });
   const settings = Object.assign(defaultSettings(), { demo: true, demoVersion: DEMO_VERSION, president: 'Rakoto Jean', tresorier: 'Rasoa Marie', accountNo: '•••• 4821', phone: '034 00 000 00' });
-  S = { settings, members, tx, collectes: [], events: [], recurring: [] };
+  S = { settings, members, tx, debts: [], collectes: [], events: [], recurring: [] };
 
   // Soldes d'ouverture
   push({ type: 'in', amount: 1800000, cat: 'Solde d\'ouverture', label: 'Solde d\'ouverture — Caisse d\'Épargne', date: `${L}-01-01`, account: 'banque', mode: 'Virement bancaire', opening: true });
@@ -111,6 +111,18 @@ function seedDemo() {
   Object.assign(hery, { gender: 'M', birth: '1978', father: pierre.id, mother: voahangy.id });
   Object.assign(fanja, { gender: 'F', birth: '1995', father: paul.id, mother: lalao.id });
   Object.assign(tiana, { gender: 'M', birth: '2004', father: jean.id, mother: marie.id });
+
+  // Dettes et prêts : un emprunt en partie remboursé, une aide promise en retard, une facture à payer, un prêt accordé ; et un mandataire absent
+  const debt = o => { const x = Object.assign({ id: uid(), member: '', who: '', phone: '', amount: 0, due: '', note: '' }, o); S.debts.push(x); return x; };
+  const e1 = debt({ kind: 'emprunt', member: solo.id, date: dayAdd(now, -20), due: dayAdd(now, 10), label: 'Achats pour la fête de fin d\'année' });
+  push({ type: 'in', amount: 120000, cat: LOAN_IN, label: `Emprunt — ${e1.label}`, date: e1.date, member: solo.id, debt: e1.id });
+  push({ type: 'out', amount: 50000, cat: LOAN_OUT, label: `Remboursement — ${e1.label}`, date: dayAdd(now, -5), member: solo.id, payee: '', debt: e1.id });
+  debt({ kind: 'aide', member: fanja.id, aide: 'naissance', amount: 50000, date: dayAdd(now, -12), due: dayAdd(now, -3), label: `Naissance / baptême — ${fanja.name}` });
+  debt({ kind: 'payer', who: 'Épicerie Ravinala', amount: 35000, date: dayAdd(now, -4), due: dayAdd(now, 8), label: 'Riz et boissons de la réunion', cat: 'Achats & fournitures', recur: r1.id });
+  const p1 = debt({ kind: 'pret', member: hery.id, date: dayAdd(now, -45), due: dayAdd(now, 20), label: 'Soins de sa fille' });
+  push({ type: 'out', amount: 100000, cat: LENT_OUT, label: `Prêt — ${p1.label}`, date: p1.date, member: hery.id, payee: '', debt: p1.id });
+  push({ type: 'in', amount: 40000, cat: LENT_IN, label: `Remboursement — ${p1.label}`, date: dayAdd(now, -15), member: hery.id, debt: p1.id });
+  settings.signers = [jean, marie, paul].map((m, i) => ({ id: uid(), name: m.name, away: i === 2 ? dayAdd(now, 6) : '' }));
 
   // Numérotation des pièces dans l'ordre chronologique
   tx.sort((a, b) => a.date.localeCompare(b.date));

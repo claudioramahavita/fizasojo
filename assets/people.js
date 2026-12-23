@@ -19,28 +19,29 @@ function openPerson(id, ctx = {}) {
     <div class="f2"><div class="field"><label for="p_n">Nom officiel *</label><input class="input" id="p_n" value="${esc($x(p.name))}" placeholder="Ex : Rasoa Marie"></div>
     <div class="field"><label for="p_nick">Surnom / nom d'usage</label><input class="input" id="p_nick" value="${esc($x(p.nick || ''))}" placeholder="Ex : Mère de Gabriel"></div></div>
     <div class="field"><label>Sexe${ctx.parentOf ? ' *' : ''}</label><div class="chips" id="p_g">${[['M', 'Homme'], ['F', 'Femme']].map(([k, l]) => $t`<button type="button" class="${p.gender === k ? 'on' : ''}" data-v="${k}" onclick="pickChip(this)">${l}</button>`).join('')}</div></div>
+    <label class="check"><input type="checkbox" id="p_mem" ${isM ? 'checked' : ''} onchange="$('#p_memf').style.display=this.checked?'':'none'"><span>Membre de l'association <span class="muted">(cotisations et activités)</span></span></label>
+    <div class="hint small muted" style="margin-bottom:10px">Être dans l'arbre ne rend pas membre : seules les personnes cochées ont des obligations.</div>
+    <div id="p_memf" style="${isM ? '' : 'display:none'}">
+      <div class="f2"><div class="field"><label for="p_phone">Téléphone (WhatsApp)</label><input class="input" id="p_phone" type="tel" value="${esc(p.phone || '')}" placeholder="034 00 000 00"></div>
+      <div class="field"><label for="p_joined">Date d'inscription *</label><input class="input" type="date" id="p_joined" value="${p.joined || today()}" onchange="paidToFill('p_paid',this.value)"><div class="hint">Les obligations commencent ce mois-ci</div></div></div>
+      <div class="f2"><div class="field"><label>Formule de cotisation (${ar(S.settings.fee)} / mois)</label><div class="chips" id="p_plan"><button type="button" class="${p.plan !== 'annuel' ? 'on' : ''}" onclick="pickChip(this)">Mensuelle</button><button type="button" class="${p.plan === 'annuel' ? 'on' : ''}" onclick="pickChip(this)">Annuelle</button></div></div>
+      <div class="field"><label for="p_paid">Déjà payé avant l'application, jusqu'à</label><select class="select" id="p_paid">${paidToOptions(p.joined || today(), p.paidTo)}</select><div class="hint">Repris de votre cahier : cet argent n'est pas ajouté aux caisses</div></div></div>
+      <details class="fold" ${(p.role && p.role !== 'Membre') || p.exempt || p.exemptCollectes || p.left ? 'open' : ''}><summary>Rôle, exonération, sortie</summary>
+        <div class="f2"><div class="field"><label for="p_role">Rôle</label><select class="select" id="p_role">${ROLES.map(r => opt(r, r, r === (p.role || 'Membre'))).join('')}</select></div>
+        <div class="field"><label for="p_left">Date de sortie de l'association</label><input class="input" type="date" id="p_left" value="${p.left || ''}"></div></div>
+        <label class="check"><input type="checkbox" id="p_ex" ${p.exempt ? 'checked' : ''}> Exonéré de cotisation (étudiant, personne âgée…)</label>
+        <label class="check"><input type="checkbox" id="p_exc" ${p.exemptCollectes ? 'checked' : ''}> Exonéré des contributions aux activités (ponctuelles et mensuelles)</label></details></div>
+    <details class="fold" id="p_fam" ${ctx.member ? '' : 'open'}><summary>Famille, naissance, note</summary>
     <div class="f2"><div class="field"><label for="p_birth">Naissance</label><input class="input" id="p_birth" value="${esc(lifeInput(p.birth))}" placeholder="1955 ou 12/03/1955"><div class="hint">L'année seule suffit</div></div>
     <div class="field"><label for="p_foyer">Foyer / branche</label><input class="input" id="p_foyer" list="foyers" value="${esc($x(p.foyer || ''))}" placeholder="Ex : Foyer Rakoto"><datalist id="foyers">${foyers.map(f => $t`<option value="${esc($x(f))}">`).join('')}</datalist></div></div>
     <label class="check"><input type="checkbox" id="p_dec" ${deceased(p) ? 'checked' : ''} onchange="$('#p_deathf').style.display=this.checked?'':'none'"> Personne décédée</label>
     <div class="field" id="p_deathf" style="${deceased(p) ? '' : 'display:none'};margin-top:8px"><label for="p_death">Décès</label><input class="input" id="p_death" value="${esc(lifeInput(p.death))}" placeholder="1999 ou 05/08/1999"><div class="hint">Un membre décédé n'a plus d'obligation à partir de cette date</div></div>
-    <h4 class="sec-t">Liens familiaux</h4>
     <div class="f2"><div class="field"><label for="p_f">Père</label><select class="select" id="p_f">${parentOpts(p.father, 'M')}</select></div><div class="field"><label for="p_m">Mère</label><select class="select" id="p_m">${parentOpts(p.mother, 'F')}</select></div></div>
     <div class="field"><label>Conjoint(s)</label><div class="chips" id="p_sp"></div>
       <select class="select" style="margin-top:8px" onchange="if(this.value){PF.spouses.push(this.value);this.value='';drawSpouses()}"><option value="">+ Ajouter un conjoint existant…</option>${others.filter(x => !banned.has(x.id) || true).map(x => opt(x.id, optName(x))).join('')}</select></div>
     ${id && childrenOf(p).length ? $t`<div class="hint">Enfants : ${childrenOf(p).map(c => esc(callName(c))).join(', ')}</div>` : ''}
-    <h4 class="sec-t">Association</h4>
-    <label class="check"><input type="checkbox" id="p_mem" ${isM ? 'checked' : ''} onchange="$('#p_memf').style.display=this.checked?'':'none'"> Membre de l'association <span class="muted">(cotisations et activités)</span></label>
-    <div class="hint">Être dans l'arbre ne rend pas membre : seules les personnes cochées ont des obligations.</div>
-    <div id="p_memf" style="${isM ? '' : 'display:none'};margin-top:10px">
-      <div class="f2"><div class="field"><label for="p_phone">Téléphone (WhatsApp)</label><input class="input" id="p_phone" type="tel" value="${esc(p.phone || '')}" placeholder="034 00 000 00"></div>
-      <div class="field"><label for="p_role">Rôle</label><select class="select" id="p_role">${ROLES.map(r => opt(r, r, r === (p.role || 'Membre'))).join('')}</select></div></div>
-      <div class="f2"><div class="field"><label for="p_joined">Date d'inscription *</label><input class="input" type="date" id="p_joined" value="${p.joined || today()}"><div class="hint">Les obligations commencent ce mois-ci</div></div>
-      <div class="field"><label>Formule de cotisation (${ar(S.settings.fee)} / mois)</label><div class="chips" id="p_plan"><button type="button" class="${p.plan !== 'annuel' ? 'on' : ''}" onclick="pickChip(this)">Mensuelle</button><button type="button" class="${p.plan === 'annuel' ? 'on' : ''}" onclick="pickChip(this)">Annuelle</button></div></div></div>
-      <label class="check"><input type="checkbox" id="p_ex" ${p.exempt ? 'checked' : ''}> Exonéré de cotisation (étudiant, personne âgée…)</label>
-      <label class="check"><input type="checkbox" id="p_exc" ${p.exemptCollectes ? 'checked' : ''}> Exonéré des contributions aux activités (ponctuelles et mensuelles)</label>
-      <div class="field" style="margin-top:10px"><label for="p_left">Date de sortie de l'association</label><input class="input" type="date" id="p_left" value="${p.left || ''}"></div></div>
     <div class="field" style="margin-top:12px"><label for="p_note">Note</label><input class="input" id="p_note" value="${esc($x(p.note || ''))}" placeholder="Ex : vit à La Réunion, lieu de naissance…"></div>
-    <label class="check"><input type="checkbox" id="p_prive" ${p.prive ? 'checked' : ''}> Cacher son nom dans l'arbre partagé (visiteurs et membres)</label>`,
+    <label class="check"><input type="checkbox" id="p_prive" ${p.prive ? 'checked' : ''}> Cacher son nom dans l'arbre partagé (visiteurs et membres)</label></details>`,
     $t`${id ? $t`<button class="btn danger" style="margin-right:auto" onclick="delPerson('${id}')">${ic('trash')} Retirer</button>` : ''}<button class="btn sec" onclick="closeModal()">Annuler</button><button class="btn pri" onclick="savePerson()">Enregistrer</button>`, true);
   drawSpouses();
 }
@@ -54,13 +55,13 @@ function savePerson() {
   const gender = ($('#p_g button.on') || {}).dataset?.v || '';
   if (ctx.parentOf && !gender) return toast('Indiquez s\'il s\'agit du père ou de la mère (Homme / Femme)');
   const dec = $('#p_dec').checked, birth = parseLife(v('p_birth')), death = dec ? parseLife(v('p_death')) : '';
-  if (birth === null || death === null) return toast('Date non reconnue : écrivez par exemple 1955 ou 12/03/1955');
+  if (birth === null || death === null) { $('#p_fam').open = true; return toast('Date non reconnue : écrivez par exemple 1955 ou 12/03/1955'); }
   const father = v('p_f'), mother = v('p_m');
   if (id && (descendantsOf(id).has(father) || descendantsOf(id).has(mother))) return toast('Un descendant ne peut pas être aussi un parent');
   const isM = $('#p_mem').checked;
   const o = { name, nick: vt('p_nick', was.nick), gender, birth, death, deceased: dec, father, mother, foyer: (S.members.find(m => m.foyer && $x(m.foyer) === foy) || {}).foyer || foy, note: vt('p_note', was.note), member: isM, phone: v('p_phone').trim(), prive: $('#p_prive').checked || undefined };
   if (isM) {
-    Object.assign(o, { role: v('p_role'), joined: v('p_joined'), plan: chipVal('p_plan') === 'Annuelle' ? 'annuel' : 'mensuel', exempt: $('#p_ex').checked, exemptCollectes: $('#p_exc').checked, left: v('p_left') });
+    Object.assign(o, { role: v('p_role'), joined: v('p_joined'), plan: chipVal('p_plan') === 'Annuelle' ? 'annuel' : 'mensuel', exempt: $('#p_ex').checked, exemptCollectes: $('#p_exc').checked, left: v('p_left'), paidTo: v('p_paid') || undefined });
     if (!o.joined) return toast('La date d\'inscription est obligatoire');
   }
   let p, before = [];
@@ -72,7 +73,7 @@ function savePerson() {
   save(); closeModal(); render(); toast(id ? 'Fiche mise à jour' : $t`${callName(p)} ajouté${gender === 'F' ? 'e' : ''} à la famille`);
 }
 function delPerson(id) {
-  const p = mById(id), used = S.tx.some(t => t.member === id);
+  const p = mById(id), used = S.tx.some(t => t.member === id) || S.debts.some(d => d.member === id);
   if (used) {
     if (isMember(p) && !memberEnd(p) && confirm($t`${callName(p)} a des opérations enregistrées : on ne peut pas l'effacer sans fausser les comptes.\n\nLe marquer comme sorti de l'association aujourd'hui ? (il reste dans l'arbre, sans nouvelle obligation)`)) { p.left = today(); save(); closeModal(); render(); toast('Membre marqué comme sorti'); }
     else if (!isMember(p) || memberEnd(p)) toast('Cette personne a des opérations enregistrées : elle reste dans l\'historique');

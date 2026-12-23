@@ -8,6 +8,7 @@ const REPORTS = [
   ['cotisations', 'État des cotisations', 'Dû, versé, payé jusqu\'à', 'users'],
   ['journal', 'Journal / relevé de compte', 'Opérations et solde progressif', 'list'],
   ['aides', 'Aides versées', 'Solidarité par événement', 'heart'],
+  ['dettes', 'Dettes et prêts', 'Ce que l\'association doit, ce qu\'on lui doit', 'scale'],
   ['collecte', 'Bilan d\'une activité', 'Qui a payé, ce qui a été dépensé', 'flag'],
   ['releve', 'Relevé d\'un membre', 'Paiements, dettes, aides reçues', 'file'],
   ['annuaire', 'Liste des membres', 'Surnoms, foyers, téléphones', 'users']
@@ -47,25 +48,26 @@ const Rep = {};
 Rep.synthese = p => {
   const before = S.tx.filter(t => t.date < p.from), inP = S.tx.filter(t => inPeriod(t, p));
   const debut = balanceAt(dayBefore(p.from)) + sum(inP.filter(isOpening));
-  const rec = inP.filter(t => t.type === 'in' && !t.opening), dep = inP.filter(t => t.type === 'out'), trs = inP.filter(t => t.type === 'tr');
-  const R = sum(rec), D = sum(dep), fin = balanceAt(p.to), res = R - D;
+  const rec = inP.filter(t => t.type === 'in' && !t.opening && !isLoan(t)), dep = inP.filter(t => t.type === 'out' && !isLoan(t)), trs = inP.filter(t => t.type === 'tr');
+  const R = sum(rec), D = sum(dep), fin = balanceAt(p.to), res = R - D, lm = loanMoves(inP), owed = owedTotal(p.to), lent = lentTotal(p.to);
   const act = members().filter(m => memberActive(m, p.asOf)), pay = act.filter(m => !m.exempt), upd = pay.filter(m => cotisStatus(m, p.asOf).arrears === 0).length;
   const dues = sum(act.map(m => obligations(m, p.asOf)), o => o.total);
   const rc = catTotals(rec), dc = catTotals(dep);
   const body = kpis([[$t`Solde au ${fdate(p.from)}`, ar(debut)], ['Total des entrées', ar(R), 'good'], ['Total des sorties', ar(D)], [$t`Solde au ${fdate(p.to)}`, ar(fin)]]) +
     $t`<h4>Entrées par nature</h4>${htbl(['Nature', 'Opérations·', 'Montant·', 'Part·'], rc.map(([c, o]) => [esc(c), o.n, ar(o.a), R ? Math.round(o.a / R * 100) + ' %' : '']), ['Total', rec.length, ar(R), '100 %'])}
     <h4>Sorties par nature</h4>${htbl(['Nature', 'Opérations·', 'Montant·', 'Part·'], dc.map(([c, o]) => [esc(c), o.n, ar(o.a), D ? Math.round(o.a / D * 100) + ' %' : '']), ['Total', dep.length, ar(D), '100 %'])}
-    <h4>Résultat et trésorerie</h4>${htbl(['', 'Montant·'], [['Solde en début de période', ar(debut)], ['+ Entrées', ar(R)], ['− Sorties', ar(D)], [$t`<b>Résultat de la période (${res >= 0 ? 'excédent' : 'déficit'})</b>`, $t`<b>${arS(res)}</b>`]], ['Solde en fin de période', ar(fin)])}
+    <h4>Résultat et trésorerie</h4>${htbl(['', 'Montant·'], [['Solde en début de période', ar(debut)], ['+ Entrées', ar(R)], ['− Sorties', ar(D)], [$t`<b>Résultat de la période (${res >= 0 ? 'excédent' : 'déficit'})</b>`, $t`<b>${arS(res)}</b>`], ...lm.map(x => [x.l, ar(x.n)])], ['Solde en fin de période', ar(fin)])}${lm.length ? $t`<p style="font-size:12px;color:#666;margin:6px 0 12px">L'argent emprunté ou prêté change les caisses, mais ce n'est ni une recette ni une dépense.</p>` : ''}
     ${htbl([$t`Répartition des fonds au ${fdate(p.to)}`, 'Solde·'], accounts().map(a => [esc(a.name), ar(balanceAt(p.to, a.id))]), ['Total', ar(fin)])}
+    ${owed || lent ? $t`<h4>Dettes et prêts au ${fdate(p.to)}</h4>${htbl(['', 'Montant·'], [['Argent en caisse', ar(fin)], ['− L\'association doit', ar(owed)], [$t`<b>Reste vraiment</b>`, $t`<b>${ar(fin - owed)}</b>`], ['Prêté, à récupérer', ar(lent)]])}` : ''}
     ${trs.length ? $t`<h4>Mouvements entre caisses</h4>${htbl(['Date', 'N° pièce', 'Mouvement', 'Montant·'], trs.map(t => [fdate(t.date), esc(t.ref), $t`${esc(accName(t.account))} → ${esc(accName(t.to))}`, ar(t.amount)]), ['Total déplacé', '', $t`${trs.length} mouvement(s)`, ar(sum(trs))])}<p style="font-size:12px;color:#666;margin-top:6px">Ces mouvements déplacent l'argent d'une caisse à l'autre : ce ne sont ni des entrées ni des sorties, le total ne change pas.</p>` : ''}
     <h4>Membres et obligations au ${fdate(p.asOf)}</h4>${htbl(['Indicateur', 'Valeur·'], [['Membres actifs', act.length], ['Membres à jour de cotisation', `${upd} / ${pay.length}`], ['Cotisations encaissées sur la période', ar(sum(rec.filter(t => t.cat === 'Cotisation')))], ['Contributions aux activités encaissées', ar(sum(rec.filter(t => t.cat === 'Contribution activité')))], ['Aides de solidarité versées', ar(sum(dep.filter(t => t.cat === 'Aide de solidarité')))], [$t`<span class="late">Reste à encaisser (impayés)</span>`, $t`<span class="late">${ar(dues)}</span>`]])}
     <div class="stmt">Arrêté le présent rapport à un solde de <b>${ar(fin)}</b> (${arLettres(fin)}) au ${fdateL(p.to)}.</div>`;
-  const rows = [...xhead('Rapport financier', p), H(['Indicateur', 'Montant']), [$t`Solde au ${fdate(p.from)}`, XM(debut)], ['Total des entrées', XM(R)], ['Total des sorties', XM(D)], [XB('Résultat'), XMB(res)], [XB($t`Solde au ${fdate(p.to)}`), XMB(fin)], [],
+  const rows = [...xhead('Rapport financier', p), H(['Indicateur', 'Montant']), [$t`Solde au ${fdate(p.from)}`, XM(debut)], ['Total des entrées', XM(R)], ['Total des sorties', XM(D)], [XB('Résultat'), XMB(res)], ...lm.map(x => [x.l, XM(x.n)]), [XB($t`Solde au ${fdate(p.to)}`), XMB(fin)], [], ...(owed || lent ? [['L\'association doit', XM(owed)], [XB('Reste vraiment'), XMB(fin - owed)], ['Prêté, à récupérer', XM(lent)], []] : []),
     H(['Entrées par nature', 'Opérations', 'Montant']), ...rc.map(([c, o]) => [c, o.n, XM(o.a)]), [XB('Total'), XB(String(rec.length)), XMB(R)], [],
     H(['Sorties par nature', 'Opérations', 'Montant']), ...dc.map(([c, o]) => [c, o.n, XM(o.a)]), [XB('Total'), XB(String(dep.length)), XMB(D)], [],
     H(['Caisse', $t`Solde au ${fdate(p.to)}`]), ...accounts().map(a => [a.name, XM(balanceAt(p.to, a.id))]), [XB('Total'), XMB(fin)], [], ...(trs.length ? [H(['Mouvements entre caisses', 'Date', 'Montant']), ...trs.map(t => [$t`${accName(t.account)} → ${accName(t.to)}`, XD(t.date), XM(t.amount)]), []] : []),
     H(['Membres', 'Valeur']), ['Membres actifs', act.length], ['Membres à jour de cotisation', `${upd} / ${pay.length}`], ['Reste à encaisser (impayés)', XM(dues)]];
-  const text = $t`📊 *${S.settings.name} — Rapport financier*\nPériode ${p.label}\n\n💰 Solde au ${fdate(p.to)} : *${ar(fin)}*\n${accounts().map(a => $t`   • ${a.name} : ${ar(balanceAt(p.to, a.id))}`).join('\n')}\n⬆️ Entrées : ${ar(R)}\n⬇️ Sorties : ${ar(D)}${sum(dep.filter(t => t.cat === 'Aide de solidarité')) ? $t` (dont aides : ${ar(sum(dep.filter(t => t.cat === 'Aide de solidarité')))})` : ''}${trs.length ? $t`\n⇄ Mouvements entre caisses : ${ar(sum(trs))} (le total ne change pas)` : ''}\n📈 Résultat : ${arS(res)}\n\n👥 Cotisations à jour : ${upd}/${pay.length} membres\n⚠️ Reste à encaisser : ${ar(dues)}`;
+  const text = $t`📊 *${S.settings.name} — Rapport financier*\nPériode ${p.label}\n\n💰 Solde au ${fdate(p.to)} : *${ar(fin)}*\n${accounts().map(a => $t`   • ${a.name} : ${ar(balanceAt(p.to, a.id))}`).join('\n')}\n⬆️ Entrées : ${ar(R)}\n⬇️ Sorties : ${ar(D)}${sum(dep.filter(t => t.cat === 'Aide de solidarité')) ? $t` (dont aides : ${ar(sum(dep.filter(t => t.cat === 'Aide de solidarité')))})` : ''}${trs.length ? $t`\n⇄ Mouvements entre caisses : ${ar(sum(trs))} (le total ne change pas)` : ''}\n📈 Résultat : ${arS(res)}${owed ? $t`\n⚖️ L'association doit : ${ar(owed)} · reste vraiment : ${ar(fin - owed)}` : ''}${lent ? $t`\n🤲 Prêté, à récupérer : ${ar(lent)}` : ''}\n\n👥 Cotisations à jour : ${upd}/${pay.length} membres\n⚠️ Reste à encaisser : ${ar(dues)}`;
   return { title: 'Rapport financier', sub: $t`Période ${p.label}`, body, sheets: [{ name: 'Rapport financier', cols: [44, 16, 18], rows }], text, sign: true };
 };
 
@@ -98,7 +100,7 @@ Rep.impayes = p => {
 /* ---------- État des cotisations ---------- */
 Rep.cotisations = p => {
   const fee = S.settings.fee, list = members().filter(m => m.joined && m.joined <= p.to && (!m.left || m.left >= p.from)).sort((a, b) => callName(a).localeCompare(callName(b)));
-  const data = list.map(m => { const st = cotisStatus(m, p.asOf); return { m, st, inP: sum(S.tx.filter(t => t.cat === 'Cotisation' && t.member === m.id && inPeriod(t, p))) }; });
+  const data = list.map(m => { const st = cotisStatus(m, p.asOf); return { m, st, inP: sum(txOf('member', m.id).filter(t => t.cat === 'Cotisation' && inPeriod(t, p))) }; });
   const statut = ({ m, st }) => m.exempt ? 'Exonéré' : st.arrears ? $t`Retard ${st.monthsLate} mois` : st.advance ? 'En avance' : 'À jour';
   const T = sum(data, x => x.inP), A = sum(data, x => x.st.arrears);
   const body = kpis([['Cotisation mensuelle', ar(fee)], ['Encaissé sur la période', ar(T), 'good'], ['Membres à jour', `${data.filter(x => !x.m.exempt && !x.st.arrears).length} / ${data.filter(x => !x.m.exempt).length}`], ['Retard cumulé', ar(A), 'late']]) +

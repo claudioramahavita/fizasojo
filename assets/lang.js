@@ -21,7 +21,7 @@ const $match = (list, v, f) => { for (const p of list) { const m = p.re.exec(v);
 // Noms de personnes, de foyers et de l'association : jamais traduits, même s'ils ressemblent à un mot du dictionnaire
 let $names = null;
 function $isName(v) {
-  if (!$names) { $names = new Set(); if (typeof S === 'object' && S && S.settings) { [S.settings.name, S.settings.fullName, S.settings.president, S.settings.tresorier].forEach(x => $names.add(x)); (S.members || []).forEach(m => { $names.add(m.name); $names.add(m.nick); $names.add(m.foyer); }); (S.users || []).forEach(u => $names.add(u.name)); } }
+  if (!$names) { $names = new Set(); if (typeof S === 'object' && S && S.settings) { [S.settings.name, S.settings.fullName, S.settings.president, S.settings.tresorier].forEach(x => $names.add(x)); (S.members || []).forEach(m => { $names.add(m.name); $names.add(m.nick); $names.add(m.foyer); }); (S.users || []).forEach(u => $names.add(u.name)); (S.debts || []).forEach(d => $names.add(d.who)); (S.settings.signers || []).forEach(x => $names.add(x.name)); } }
   return $names.has(v);
 }
 function langReset() { $names = null; $memo.clear(); } // à chaque enregistrement : un nom a pu changer

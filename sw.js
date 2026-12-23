@@ -1,9 +1,9 @@
 /* Service worker : l'application s'ouvre tout de suite depuis l'appareil, même sans connexion ou avec un réseau qui ne passe pas.
    Une nouvelle version mise en ligne est téléchargée en entier en arrière-plan, puis utilisée à l'ouverture suivante. */
-const V = '13', CACHE = 'fizasojo-v' + V; // à augmenter à chaque mise à jour, en même temps que les « ?v= » de index.html
+const V = '14', CACHE = 'fizasojo-v' + V; // à augmenter à chaque mise à jour, en même temps que les « ?v= » de index.html
 const FILES = ['./', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/qr.svg',
-  ...['app.css', 'site.js', 'mg.js', 'lang.js', 'core.js', 'seed.js', 'ui.js', 'forms.js', 'chart.js', 'pages1.js', 'pages2.js', 'people.js', 'tree.js', 'recurring.js',
-    'reports.js', 'reports2.js', 'reports3.js', 'xlsx.js', 'install.js', 'sync.js', 'public.js', 'security.js'].map(f => `assets/${f}?v=${V}`)];
+  ...['app.css', 'site.js', 'mg.js', 'lang.js', 'core.js', 'seed.js', 'ui.js', 'forms.js', 'chart.js', 'pages1.js', 'pages2.js', 'people.js', 'tree.js', 'recurring.js', 'rapide.js',
+    'reports.js', 'reports2.js', 'reports3.js', 'xlsx.js', 'dettes.js', 'install.js', 'sync.js', 'public.js', 'security.js'].map(f => `assets/${f}?v=${V}`)];
 const DEV = ['localhost', '127.0.0.1'].includes(location.hostname); // adresse d'essai sur l'ordinateur : toujours les derniers fichiers du serveur
 // Tout ou rien : si un fichier manque (connexion coupée pendant le téléchargement), l'ancienne version reste en place
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'no-cache' })))).then(() => self.skipWaiting())); });
@@ -14,6 +14,10 @@ self.addEventListener('activate', e => { e.waitUntil((async () => {
   for (const k of old) { if (!kept && (await (await caches.open(k)).keys()).length) kept = true; else await caches.delete(k); }
   await self.clients.claim();
 })()); });
+// Demande de la page : une fenêtre encore dans une version d'avant la 14, en arrière-plan, est rouverte dans celle-ci (voir oldWindows, core.js)
+self.addEventListener('message', e => {
+  if (e.data === 'anciennes-fenetres') e.waitUntil(self.clients.matchAll({ type: 'window' }).then(l => Promise.all(l.filter(c => c.id !== e.source.id && c.visibilityState === 'hidden').map(c => c.navigate(c.url.split('#')[0]).catch(() => {})))));
+});
 self.addEventListener('fetch', e => {
   // Google (connexion, Drive) et les polices : le navigateur s'en occupe directement
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;

@@ -53,7 +53,7 @@ function pubData() {
     ...S.collectes.filter(c => !c.closed && !c.prive).sort((a, b) => a.date.localeCompare(b.date)).map(c => { const st = collecteStatus(c); return { k: 'c', t: c.title, a: c.amount, d: c.date, n: st.payers, of: st.members.length, got: st.received, goal: st.expected }; }),
     ...(S.recurring || []).filter(r => recActive(r) && r.start <= ymOf(t) && !r.prive).map(r => { const mo = recMonth(r); return { k: 'm', t: r.title, a: r.amount, n: mo.ok, of: mo.ms.length }; })];
   if (on.has('comptes')) {
-    const tx = S.tx.filter(x => x.date.startsWith(y) && x.date <= t && !x.opening), aid = tx.filter(x => x.type === 'out' && x.cat === 'Aide de solidarité');
+    const tx = S.tx.filter(x => x.date.startsWith(y) && x.date <= t && !x.opening && !isLoan(x)), aid = tx.filter(x => x.type === 'out' && x.cat === 'Aide de solidarité');
     d.money = { year: y, total: balanceAt(t), in: sum(tx.filter(x => x.type === 'in')), out: sum(tx.filter(x => x.type === 'out')), aid: sum(aid), aids: aid.length };
   }
   if (on.has('arbre')) d.tree = pubTree();
@@ -175,7 +175,7 @@ async function pubFetch(force) {
 const pubPeople = L => (L || []).map((p, i) => ({ id: 'w' + i, rank: i, name: p.n, nick: p.k, anon: !p.n, child: !!p.c, gender: p.g, deceased: !!p.x, birth: p.b, death: p.e, father: p.f >= 0 ? 'w' + p.f : '', mother: p.m >= 0 ? 'w' + p.m : '', spouses: p.s.map(j => 'w' + j), member: false }));
 function asPublic(src, fn) {
   const real = S, d = src.d;
-  S = { settings: { name: d.name, fullName: d.full, demo: !!src.demo }, members: pubPeople(d.tree), tx: [], collectes: [], recurring: [], events: [], users: [] };
+  S = { settings: { name: d.name, fullName: d.full, demo: !!src.demo }, members: pubPeople(d.tree), tx: [], debts: [], collectes: [], recurring: [], events: [], users: [] };
   langReset(); try { return fn(d); } finally { S = real; langReset(); }
 }
 const pubName = p => p.anon ? (p.child ? 'Enfant' : 'Membre de la famille') : p.nick || p.name;

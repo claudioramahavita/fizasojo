@@ -29,7 +29,7 @@ function openRecurring(id) {
   const r = id ? rById(id) : { title: '', amount: 0, start: ymOf(today()), end: '', scope: 'all', members: [], note: '' };
   sheet(id ? 'Modifier l\'activité mensuelle' : 'Nouvelle activité mensuelle', $t`
     <div class="field"><label for="r_t">Intitulé *</label><input class="input" id="r_t" value="${esc($x(r.title))}" placeholder="Ex : Réunion mensuelle, culte familial, caisse d'entraide"></div>
-    <div class="f2">${amountField('r_amt', r.amount, 'Participation par membre et par mois (Ar) *')}<div class="field"><label for="r_s">Réclamée à partir de *</label><input class="input" type="month" id="r_s" value="${r.start}" placeholder="AAAA-MM"></div></div>
+    <div class="f2">${amountField('r_amt', r.amount, 'Participation par membre et par mois (Ar) *')}<div class="field"><label for="r_s">Réclamée à partir de *</label><input class="input" type="month" id="r_s" value="${r.start}" placeholder="AAAA-MM"></div></div>${id && r.start <= ymOf(today()) ? rateField('r_amt', r) : ''}
     <div class="field"><label>Membres concernés</label><div class="chips" id="r_scope"><button type="button" class="${r.scope !== 'select' ? 'on' : ''}" onclick="pickChip(this);$('#r_list').style.display='none'">Tous les membres</button><button type="button" class="${r.scope === 'select' ? 'on' : ''}" onclick="pickChip(this);$('#r_list').style.display=''">Une sélection</button></div></div>
     <div id="r_list" style="${r.scope === 'select' ? '' : 'display:none'};max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin-bottom:12px">
       ${members().filter(m => memberActive(m, today())).map(m => $t`<label class="check"><input type="checkbox" value="${m.id}" ${(r.members || []).includes(m.id) ? 'checked' : ''}> ${esc(optName(m))}</label>`).join('')}</div>
@@ -37,17 +37,18 @@ function openRecurring(id) {
     <label class="check"><input type="checkbox" id="r_prive" ${r.prive ? 'checked' : ''}> Cacher aux visiteurs (page publique)</label>
     <div class="hint">Un nouveau membre participe à partir de son mois d'inscription. Les membres exonérés des contributions aux activités ne sont pas concernés.</div>`,
     $t`${id ? $t`<button class="btn danger" style="margin-right:auto" onclick="delRecurring('${id}')">${ic('trash')} Supprimer</button>` : ''}<button class="btn sec" onclick="closeModal()">Annuler</button><button class="btn pri" onclick="saveRecurring('${id || ''}')">Enregistrer</button>`);
+  rateWire('r_amt', r.amount);
 }
 function saveRecurring(id) {
   const was = id ? rById(id) : {}, o = { title: vt('r_t', was.title), amount: parseAmt(v('r_amt')), start: v('r_s').trim(), end: v('r_e').trim(), note: vt('r_n', was.note), prive: $('#r_prive').checked || undefined, scope: chipVal('r_scope') === 'Une sélection' ? 'select' : 'all', members: [...document.querySelectorAll('#r_list input:checked')].map(i => i.value) };
   if (!o.title || !o.amount || !/^\d{4}-\d{2}$/.test(o.start)) return toast('Intitulé, montant et mois de départ (AAAA-MM) sont obligatoires');
   if (o.end && (!/^\d{4}-\d{2}$/.test(o.end) || o.end < o.start)) return toast('Le mois d\'arrêt doit être au format AAAA-MM et après le départ');
   if (o.scope === 'select' && !o.members.length) return toast('Cochez au moins un membre');
-  if (id) Object.assign(rById(id), o); else S.recurring.push(Object.assign({ id: uid() }, o));
+  if (id) { const r = rById(id), n = o.amount; delete o.amount; Object.assign(r, o); setRate(r, n, v('r_amt_from')); } else S.recurring.push(Object.assign({ id: uid() }, o));
   save(); closeModal(); render(); toast('Activité mensuelle enregistrée');
 }
 function delRecurring(id) {
-  if (S.tx.some(t => t.recur === id)) return toast('Des paiements existent : utilisez plutôt « Arrêter après le mois de »');
+  if (S.tx.some(t => t.recur === id) || S.debts.some(d => d.recur === id)) return toast('Des paiements existent : utilisez plutôt « Arrêter après le mois de »');
   if (!confirm($x('Supprimer cette activité mensuelle ?'))) return;
   S.recurring = S.recurring.filter(r => r.id !== id); save(); closeModal(); render();
 }
@@ -56,7 +57,7 @@ function delRecurring(id) {
 function openRecurDetail(id) {
   const r = rById(id), y = window.ry || today().slice(0, 4), t = today(), rows = recMembers(r).sort((a, b) => callName(a).localeCompare(callName(b)));
   const lab = { paid: '✓', partial: '½', late: '!', todo: '', na: '–' }, mo = recMonth(r), late = recLate(r);
-  const got = S.tx.filter(x => x.recur === id).reduce((s, x) => s + x.amount, 0);
+  const got = txOf('recur', id).reduce((s, x) => s + (x.type === 'in' ? x.amount : 0), 0);
   sheet(esc(r.title), $t`<div class="grid g3" style="gap:10px;margin-bottom:14px">
       <div class="card tile" style="padding:12px"><div class="l">${cap(ymLabel(ymOf(t), true))}</div><div class="v" style="font-size:17px">${mo.ok} / ${mo.ms.length} ont payé</div></div>
       <div class="card tile" style="padding:12px"><div class="l">Encaissé depuis le début</div><div class="v good" style="font-size:17px">${ar(got)}</div></div>
@@ -66,7 +67,7 @@ function openRecurDetail(id) {
     ${rows.map(m => { const st = recStatus(r, m, t); return $t`<tr><td class="nowrap"><b>${esc(callName(m))}</b></td>${Array.from({ length: 12 }, (_, i) => { const k = recCell(r, m, `${y}-${pad(i + 1)}`, st); return $t`<td class="m"><span class="dot ${k}">${lab[k]}</span></td>`; }).join('')}
       <td class="n">${st.arrears ? $t`<b class="bad">${ar(st.arrears)}</b>` : $t`<span class="pill ok">À jour</span>`}</td><td class="n"><div class="row-act">${st.arrears ? $t`<button class="icon-btn" title="Rappel WhatsApp" onclick="remind('${m.id}')">${ic('msg')}</button>` : ''}${memberActive(m, t) ? $t`<button class="btn gold sm" onclick="openRecurPay('${id}','${m.id}')">Encaisser</button>` : ''}</div></td></tr>`; }).join('') || $t`<tr><td colspan="15"><div class="empty">Aucun membre concerné</div></td></tr>`}
     </tbody></table></div>`,
-    $t`<button class="btn sec" style="margin-right:auto" onclick="openRecurring('${id}')">${ic('edit')} Modifier</button><button class="btn sec" onclick="shareText(recText('${id}'),'Activité mensuelle')">${ic('share')} Partager</button><button class="btn pri" onclick="closeModal();openReport('mensuelles','${id}')">${ic('file')} Rapport</button>`, true);
+    $t`<button class="btn sec" style="margin-right:auto" onclick="openRecurring('${id}')">${ic('edit')} Modifier</button><button class="btn sec" onclick="shareText(recText('${id}'),'Activité mensuelle')">${ic('share')} Partager</button><button class="btn sec" onclick="closeModal();openReport('mensuelles','${id}')">${ic('file')} Rapport</button>${recActive(r) && rows.length ? $t`<button class="btn pri" onclick="openGroup('r:${id}')">${ic('users')} Encaisser plusieurs</button>` : ''}`, true);
 }
 function recText(id) {
   const r = rById(id), mo = recMonth(r), late = recLate(r);
@@ -98,18 +99,16 @@ function recPayUpdate(recChanged, mid) {
   $('#q_state').innerHTML = st.arrears ? $t`<span class="bad">${st.monthsLate} mois de retard (${ar(st.arrears)})</span>` : st.paidUntil ? $t`<span class="good">Payé jusqu'à ${ymLabel(st.paidUntil, true)}</span>` : $x('Aucun paiement pour l\'instant');
   recPayAmt();
 }
-function recPayAmt() { const r = rById(v('q_rec')); $('#q_amt').value = num((parseInt(chipVal('q_n')) || 1) * r.amount); fmtAmt($('#q_amt')); }
+function recPayAmt() { const r = rById(v('q_rec')), m = mById(v('q_mem')); if (!m) return; $('#q_amt').value = num(monthsCost(r, recStart(r, m), recStatus(r, m), parseInt(chipVal('q_n')) || 1)); fmtAmt($('#q_amt')); }
 function recPayCover() {
   const r = rById(v('q_rec')), m = mById(v('q_mem')), amt = parseAmt(v('q_amt')), el = $('#q_cover');
   if (!m || !amt) { el.style.display = 'none'; return; }
-  const st = recStatus(r, m), start = ymAdd(recStart(r, m), st.covered), n = Math.floor((st.paid % r.amount + amt) / r.amount);
-  el.style.display = ''; el.textContent = n ? $t`Ce paiement couvre ${n} mois : ${ymLabel(start, true)} → ${ymLabel(ymAdd(start, n - 1), true)}` : $x('Paiement partiel : le mois sera complété au prochain versement');
+  el.style.display = ''; el.textContent = coverText(recNext(r, m, amt, v('q_date') || today()));
 }
 function saveRecurPay() {
   const r = rById(v('q_rec')), m = mById(v('q_mem')), amt = parseAmt(v('q_amt'));
   if (!m || !amt) return toast('Choisissez un membre et un montant');
-  const st = recStatus(r, m), start = ymAdd(recStart(r, m), st.covered), n = Math.floor((st.paid % r.amount + amt) / r.amount);
-  const label = `${r.title} — ` + (n > 1 ? `${ymFr(start)} → ${ymFr(ymAdd(start, n - 1))} (${n} mois)` : n === 1 ? ymFr(start, true) : 'versement partiel');
-  const t = addTx({ type: 'in', amount: amt, cat: 'Activité mensuelle', label, date: v('q_date') || today(), member: m.id, recur: r.id, months: n, mode: chipVal('f_mode'), account: v('f_acc') });
+  const date = v('q_date') || today(), p = recParts(r, m, amt, date);
+  const t = addTx({ type: 'in', amount: amt, cat: 'Activité mensuelle', label: p.label, date, member: m.id, recur: r.id, months: p.months, mode: chipVal('f_mode'), account: v('f_acc') });
   render(); showReceipt(t.id); toast('Participation encaissée');
 }

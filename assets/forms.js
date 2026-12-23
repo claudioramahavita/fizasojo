@@ -63,19 +63,27 @@ function doSetup() {
   const name = v('w_name').trim(); if (!name) return toast('Indiquez le nom de l\'association');
   if (!freshStart() && !confirm($x('Effacer les données de démonstration et démarrer ?'))) return;
   const date = v('w_date') || today(), st = Object.assign(defaultSettings(), { name, fullName: v('w_full').trim(), siege: v('w_siege').trim(), bank: v('w_bank').trim() || 'Banque', accountNo: v('w_acc').trim(), fee: parseAmt(v('w_fee')), president: v('w_pres').trim(), tresorier: v('w_tres').trim(), demo: false });
-  S = { settings: st, members: [], tx: [], collectes: [], events: [] };
+  S = { settings: st, members: [], tx: [], debts: [], collectes: [], events: [], recurring: [] };
   [['w_b', 'banque', 'Virement bancaire'], ['w_c', 'caisse', 'Espèces'], ['w_m', 'mobile', 'MVola']].forEach(([f, acc, mode]) => { const a = parseAmt(v(f)); if (a) addTx({ type: 'in', amount: a, cat: 'Solde d\'ouverture', label: 'Solde d\'ouverture — ' + accName(acc), date, account: acc, mode, opening: true }); });
-  save(); closeModal(); go('membres'); toast('Association créée : protégez-la maintenant avec votre code PIN'); openUser();
+  save(); closeModal(); go('dashboard'); toast('Association créée : protégez-la maintenant avec votre code PIN'); openUser();
 }
 
 /* ---------- Paramètres & statuts ---------- */
 function saveSettings() {
   const s = S.settings;
-  Object.assign(s, { name: v('p_name').trim() || s.name, fullName: v('p_full').trim(), siege: vt('p_siege', s.siege), phone: v('p_phone').trim(), bank: vt('p_bank', s.bank) || 'Banque', accountNo: v('p_acc').trim(), fee: parseAmt(v('p_fee')), president: v('p_pres').trim(), tresorier: v('p_tres').trim() });
+  Object.assign(s, { name: v('p_name').trim() || s.name, fullName: v('p_full').trim(), siege: vt('p_siege', s.siege), phone: v('p_phone').trim(), bank: vt('p_bank', s.bank) || 'Banque', accountNo: v('p_acc').trim(), president: v('p_pres').trim(), tresorier: v('p_tres').trim() });
+  setRate(s, parseAmt(v('p_fee')), v('p_fee_from'));
   s.rules = { requireUpToDate: $('#r_up').checked, minMonths: parseInt(v('r_min')) || 0, yearCap: parseAmt(v('r_cap')) };
   s.aides = [...document.querySelectorAll('#aides-tbl tbody tr')].map(tr => ({ id: tr.dataset.id, label: $fr(tr.querySelector('.a-l').value.trim()), amount: parseAmt(tr.querySelector('.a-m').value) })).filter(a => a.label);
   save(); render(); toast('Paramètres enregistrés');
 }
+// Un montant mensuel qui change (cotisation ou activité) : à partir de quel mois ?
+function rateField(id, o) {
+  const cur = ymOf(today()), L = Array.from({ length: 25 }, (_, i) => ymAdd(cur, i - 12));
+  return $t`<div class="field" id="${id}_fromf" hidden><label for="${id}_from">Nouveau montant à partir de</label><select class="select" id="${id}_from"><option value="">Depuis le début (corriger une erreur)</option>${L.map(ym => opt(ym, cap(ymLabel(ym, true)), ym === ymAdd(cur, 1))).join('')}</select><div class="hint">Les mois d'avant gardent l'ancien montant (${ar(rateNow(o))}). Ce qui est déjà payé d'avance reste payé.</div></div>`;
+}
+function rateWire(id, was) { const a = $('#' + id), f = $(`#${id}_fromf`); if (a && f) a.addEventListener('amount', () => { f.hidden = parseAmt(a.value) === was; }); }
+const ratesText = o => (o.rates || []).map(r => $t`${ar(r.amount)} jusqu'à ${ymLabel(r.to, true)}`).join(' · ');
 function addAideRow() {
   const tb = $('#aides-tbl tbody'), tr = document.createElement('tr'); tr.dataset.id = 'x' + uid();
   tr.innerHTML = aideRow({ label: '', amount: 0 }); tb.appendChild(tr); tr.querySelector('.a-l').focus();

@@ -33,6 +33,19 @@ Un visiteur consulte seulement : il n'a accès ni au stockage, ni aux sauvegarde
 - **Appareil neuf** : « Mpikambana » (Espace membres) demande le **code de gestion**, une seule fois. `assets/site.js` n'en garde que l'empreinte. Pour le changer : `node outils/nouveau-code.js`, noter le code affiché, puis publier comme une mise à jour.
 - **Appareil déjà préparé** : chaque personne entre avec son code PIN, et chaque action vérifie ses droits (`GUARDS` dans `assets/security.js`). Une nouvelle action qui modifie des données doit être ajoutée à cette liste.
 
+## Dettes et prêts
+
+La page « Trosa sy fampindramana » (Dettes et prêts) suit ce que l'association doit (emprunt, aide promise, facture à payer plus tard) et ce qu'on doit lui rendre (prêt accordé).
+
+- Chaque fiche est dans `S.debts` ; l'argent reçu ou rendu est une opération ordinaire, avec sa pièce numérotée, liée à la fiche par `debt`. Le reste à payer est toujours recalculé à partir des opérations.
+- Un emprunt n'est pas une recette, un prêt accordé n'est pas une dépense : leurs natures sont à part (`LOAN_IN`, `LOAN_OUT`, `LENT_OUT`, `LENT_IN` dans `assets/core.js`), jamais dans `CATS`. Les rapports les montrent sur des lignes séparées.
+- Quand quelqu'un paie à la place de l'association, deux opérations liées sont créées avec `direct` : aucune caisse ne bouge, la dépense et la dette sont notées.
+- Les mandataires du compte (présents ou absents) servent seulement à prévenir qu'un retrait n'est pas possible : l'application ne bloque rien.
+
+## Plusieurs fenêtres et plusieurs appareils
+
+Deux fenêtres ouvertes sur le même appareil, ou deux appareils reliés au même Drive, ne s'écrasent jamais : leurs saisies sont réunies (`mergeData` dans `assets/sync.js`). Sur l'appareil, les données sont rangées sous une forme plus petite (`toText`, `fromText`) ; les fichiers de sauvegarde gardent la forme complète.
+
 ## Langues
 
 L'application s'ouvre en malgache. Sur chaque appareil, on peut passer au français et revenir au malgache : bouton FR / MG, page Fandrindrana (Paramètres) ou écran de connexion. Les données enregistrées ne dépendent pas de la langue : deux personnes peuvent travailler ensemble, chacune dans la sienne.
@@ -41,6 +54,6 @@ Le français est écrit dans le code. Le malgache est dans `assets/mg.js`, un te
 
 ## Mettre à jour l'application
 
-1. Modifier les fichiers.
+1. Modifier les fichiers. Un nouveau fichier s'ajoute à la fois dans `index.html` et dans la liste `FILES` de `sw.js`.
 2. Augmenter le numéro `V` dans `sw.js` et tous les `?v=` de `index.html` (le même numéro partout). Sans cela, les téléphones gardent l'ancienne version.
 3. Envoyer sur la branche `main` : l'adresse est mise à jour en quelques minutes. Les téléphones prennent la nouvelle version à la deuxième ouverture avec internet.

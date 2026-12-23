@@ -77,18 +77,18 @@ Pages.arbre = () => {
 };
 function treeListFilters() {
   const f = window.tf || 'tous';
-  return $t`<input class="input grow" type="search" placeholder="Rechercher un nom, un surnom, un foyer…" value="${esc(window.tq || '')}" oninput="window.tq=this.value;render();const i=document.querySelectorAll('.filters input')[0];i.focus();i.setSelectionRange(i.value.length,i.value.length)">
+  return $t`<input class="input grow" type="search" placeholder="Rechercher un nom, un surnom, un foyer…" value="${esc(window.tq || '')}" oninput="seek(this,v=>{window.tq=v})">
   <div class="tabs">${[['tous', 'Tous'], ['membres', 'Membres'], ['non', 'Non membres'], ['dcd', 'Décédés']].map(([k, l]) => $t`<button class="${f === k ? 'on' : ''}" onclick="window.tf='${k}';render()">${l}</button>`).join('')}</div>`;
 }
 function treeList() {
-  const f = window.tf || 'tous', q = (window.tq || '').toLowerCase();
+  const f = window.tf || 'tous', q = flat((window.tq || '').trim());
   let list = S.members.slice().sort(byBirth);
   if (f === 'membres') list = list.filter(p => isMember(p) && p.joined); else if (f === 'non') list = list.filter(p => !(isMember(p) && p.joined)); else if (f === 'dcd') list = list.filter(deceased);
   if (q) list = list.filter(p => memberText(p).includes(q));
-  return $t`<div class="card flat-m"><div class="tbl-wrap"><table class="tbl cards"><thead><tr><th>Personne</th><th>Vie</th><th>Parents</th><th>Conjoint(s)</th><th>Association</th><th></th></tr></thead><tbody>
-  ${list.map(p => $t`<tr><td class="main-cell" data-l="" style="cursor:pointer" onclick="openPersonCard('${p.id}')">${who(p, p.nick ? p.name : (p.foyer || ''))}</td><td data-l="Vie">${esc(lifeSpan(p)) || '—'}</td>
+  return $t`<div class="card flat-m"><div class="tbl-wrap"><table class="tbl cards slim"><thead><tr><th>Personne</th><th>Vie</th><th>Parents</th><th>Conjoint(s)</th><th>Association</th><th></th></tr></thead><tbody>
+  ${list.map(p => $t`<tr onclick="tapRow(event)&&openPersonCard('${p.id}')"><td class="main-cell" data-l="">${who(p, [p.nick ? p.name : $x(p.foyer || ''), lifeSpan(p)].filter(Boolean).join(' · '))}</td><td data-l="Vie">${esc(lifeSpan(p)) || '—'}</td>
     <td data-l="Parents">${esc(parentsOf(p).map(callName).join(' & ')) || '—'}</td><td data-l="Conjoint(s)">${esc(spousesOf(p).map(callName).join(', ')) || '—'}</td>
-    <td data-l="Association">${isMember(p) && p.joined ? (memberEnd(p) ? $t`<span class="pill ne">Ancien membre</span>` : $t`<span class="pill go">Membre</span>`) : $t`<span class="pill ne">Non membre</span>`}</td>
+    <td data-l="Association" class="s-end">${isMember(p) && p.joined ? (memberEnd(p) ? $t`<span class="pill ne">Ancien membre</span>` : $t`<span class="pill go">Membre</span>`) : $t`<span class="pill ne">Non membre</span>`}</td>
     <td class="n" data-l=""><div class="row-act"><button class="icon-btn" title="Voir dans l'arbre" onclick="window.troot=rootOf('${p.id}');window.tview='arbre';window.tz=0;render()">${ic('tree')}</button><button class="icon-btn" title="Modifier" onclick="openPerson('${p.id}')">${ic('edit')}</button></div></td></tr>`).join('') || $t`<tr><td colspan="6"><div class="empty">Personne ne correspond</div></td></tr>`}
   </tbody></table></div></div>`;
 }

@@ -51,7 +51,7 @@ let rzT; window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setT
 // Données mensuelles (hors soldes d'ouverture et virements internes)
 function monthlyRows(fromYm, n) {
   return Array.from({ length: n }, (_, i) => {
-    const ym = ymAdd(fromYm, i), list = S.tx.filter(t => t.date.startsWith(ym) && !t.opening);
+    const ym = ymAdd(fromYm, i), list = S.tx.filter(t => t.date.startsWith(ym) && !t.opening && !isLoan(t));
     return { label: dloc(toDate(ym + '-01'), { month: 'short' }).replace('.', ''), full: cap(ymLabel(ym, true)),
       v: [list.filter(t => t.type === 'in').reduce((s, t) => s + t.amount, 0), list.filter(t => t.type === 'out').reduce((s, t) => s + t.amount, 0)] };
   });

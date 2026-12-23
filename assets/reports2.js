@@ -2,13 +2,13 @@
 'use strict';
 Rep.journal = p => {
   const acc = RP.account, start = balanceAt(dayBefore(p.from), acc || undefined);
-  const list = S.tx.filter(t => inPeriod(t, p) && (!acc || t.account === acc || t.to === acc)).sort((a, b) => a.date.localeCompare(b.date) || a.ref.localeCompare(b.ref));
+  const list = S.tx.filter(t => inPeriod(t, p) && (!acc || ((t.account === acc || t.to === acc) && !t.direct))).sort((a, b) => a.date.localeCompare(b.date) || a.ref.localeCompare(b.ref));
   let bal = start, tin = 0, tout = 0;
   const lines = list.map(t => {
     let i = 0, o = 0;
     if (t.type === 'tr') { if (acc === t.to) i = t.amount; else if (acc === t.account) o = t.amount; } else if (t.type === 'in') i = t.amount; else o = t.amount;
     bal += i - o; tin += i; tout += o;
-    const m = mById(t.member), n = t.payee || (m ? callName(m) : '');
+    const m = mById(t.member), n = t.payee || t.from || (m ? callName(m) : '');
     const sens = t.type === 'tr' ? (acc ? $t`${i ? 'Entrée' : 'Sortie'} (mouvement)` : 'Mouvement') : t.type === 'in' ? 'Entrée' : 'Sortie';
     return { t, i, o, bal, sens, lib: $x(t.label) + (n && !t.label.includes(n) ? $t` — ${n}` : '') + (t.type === 'tr' ? $t` (${accName(t.account)} → ${accName(t.to)}${acc ? '' : $t` : ${ar(t.amount)}, total inchangé`})` : '') };
   });
@@ -20,9 +20,9 @@ Rep.journal = p => {
       [['', fdate(dayBefore(p.from)), '', $t`<i>Solde reporté</i>`, '', '', ar(start)], ...lines.map(l => [$t`<span style="font-family:monospace">${esc(l.t.ref)}</span>`, fdate(l.t.date), sc(l), $t`${esc(l.lib)}${l.t.mode ? $t` <span style="color:#777">· ${esc(l.t.mode)}</span>` : ''}`, l.i ? ar(l.i) : '', l.o ? ar(l.o) : '', ar(l.bal)])],
       ['Totaux', '', '', $t`${lines.length} opérations`, ar(tin), ar(tout), ar(bal)])}
     <div class="stmt">Solde au ${fdateL(p.to)} : <b>${ar(bal)}</b> (${arLettres(bal)}).${check}${!acc && trs.length ? $t` Les ${trs.length} mouvement(s) entre caisses (${ar(sum(trs))}) ne changent pas le total : chacun est une sortie pour une caisse et une entrée pour l'autre.` : ''}</div>`;
-  const rows = [...xhead($t`Journal — ${accLbl}`, p), H(['N° pièce', 'Date', 'Sens', 'Libellé', 'Nature', 'Membre (surnom)', 'Payé à', 'Mode', 'Caisse', 'Entrée', 'Sortie', 'Solde']),
+  const rows = [...xhead($t`Journal — ${accLbl}`, p), H(['N° pièce', 'Date', 'Sens', 'Libellé', 'Nature', 'Membre (surnom)', 'Autre personne', 'Mode', 'Caisse', 'Entrée', 'Sortie', 'Solde']),
     ['', XD(dayBefore(p.from)), '', 'Solde reporté', '', '', '', '', '', '', '', XM(start)],
-    ...lines.map(l => { const m = mById(l.t.member); return [l.t.ref, XD(l.t.date), l.sens, l.t.label, l.t.cat, m ? callName(m) : '', l.t.payee || '', l.t.mode || '', l.t.type === 'tr' ? txFlow(l.t) : accName(l.t.account), l.i ? XM(l.i) : '', l.o ? XM(l.o) : '', XM(l.bal)]; }),
+    ...lines.map(l => { const m = mById(l.t.member); return [l.t.ref, XD(l.t.date), l.sens, l.t.label, l.t.cat, m ? callName(m) : '', l.t.payee || l.t.from || '', l.t.mode || '', l.t.type === 'tr' ? txFlow(l.t) : accName(l.t.account), l.i ? XM(l.i) : '', l.o ? XM(l.o) : '', XM(l.bal)]; }),
     [XB('Totaux'), '', '', '', '', '', '', '', '', XMB(tin), XMB(tout), XMB(bal)]];
   const text = $t`📒 *${S.settings.name} — ${accLbl}*\nPériode ${p.label}\nSolde de départ : ${ar(start)}\n⬆️ Entrées : ${ar(tin)}\n⬇️ Sorties : ${ar(tout)}${!acc && trs.length ? $t`\n⇄ Mouvements entre caisses : ${ar(sum(trs))} (total inchangé)` : ''}\n*Solde final : ${ar(bal)}*\n(${lines.length} opérations)`;
   return { title: 'Journal des opérations', sub: $t`${esc(accLbl)} · période ${p.label}`, body, sheets: [{ name: 'Journal', cols: [13, 11, 18, 42, 22, 20, 22, 14, 30, 14, 14, 15], rows }], text, sign: true };
@@ -43,7 +43,7 @@ Rep.collecte = () => {
   const c = cById(RP.collecte) || S.collectes[0];
   if (!c) return { title: 'Bilan d\'une activité', sub: '', body: $t`<p>Aucune activité enregistrée.</p>`, sheets: [], text: '' };
   const st = collecteStatus(c), rows0 = st.members.map(m => ({ m, paid: contribPaid(c, m.id) })).sort((a, b) => callName(a.m).localeCompare(callName(b.m)));
-  const dep = S.tx.filter(t => t.type === 'out' && t.collecte === c.id), D = sum(dep);
+  const dep = txOf('collecte', c.id).filter(t => t.type === 'out'), D = sum(dep);
   const body = kpis([['Contribution par membre', ar(c.amount)], ['Attendu', ar(st.expected)], ['Reçu', ar(st.received), 'good'], ['Reste à recevoir', ar(Math.max(0, st.expected - st.received)), 'late']]) +
     $t`<p style="margin-top:10px">${esc(c.note || '')} Échéance : <b>${fdate(c.date)}</b>.</p>
     <h4>Contributions des membres</h4>${htbl(['Membre', 'Versé·', 'Reste·', 'Statut'], rows0.map(({ m, paid }) => [$t`<b>${esc(callName(m))}</b>${m.nick ? $t` <span style="color:#666">(${esc(m.name)})</span>` : ''}`, ar(paid), paid >= c.amount ? '—' : $t`<span class="late">${ar(c.amount - paid)}</span>`, paid >= c.amount ? 'Réglé' : paid ? $t`<span class="late">Partiel</span>` : $t`<span class="late">Non payé</span>`]), ['Total', ar(sum(rows0, r => r.paid)), ar(sum(rows0, r => Math.max(0, c.amount - r.paid))), $t`${st.payers}/${st.members.length} réglés`])}
@@ -57,14 +57,16 @@ Rep.collecte = () => {
 Rep.releve = p => {
   const m = mById(RP.member) || members()[0];
   if (!m) return { title: 'Relevé de membre', sub: '', body: $t`<p>Aucun membre.</p>`, sheets: [], text: '' };
-  const ob = obligations(m, p.asOf), pays = S.tx.filter(t => t.member === m.id && t.type === 'in' && inPeriod(t, p)).sort((a, b) => a.date.localeCompare(b.date)), aides = aidesOf(m.id).filter(t => inPeriod(t, p));
-  const body = $t`<table style="margin-bottom:6px"><tbody><tr><td style="width:180px">Nom officiel</td><td><b>${esc(m.name)}</b></td></tr>${m.nick ? $t`<tr><td>Surnom</td><td>${esc(m.nick)}</td></tr>` : ''}<tr><td>Foyer · rôle</td><td>${esc(m.foyer || '—')} · ${esc(m.role)}</td></tr><tr><td>Inscription</td><td>${fdateL(m.joined)} · formule ${m.exempt ? 'exonérée' : m.plan === 'annuel' ? 'annuelle' : 'mensuelle'}</td></tr><tr><td>Cotisations payées jusqu'à</td><td>${m.exempt ? '—' : ob.cotis.paidUntil ? cap(ymLabel(ob.cotis.paidUntil, true)) : 'Rien payé'}</td></tr></tbody></table>` +
+  const ob = obligations(m, p.asOf), pays = txOf('member', m.id).filter(t => t.type === 'in' && !isLoan(t) && inPeriod(t, p)).sort((a, b) => a.date.localeCompare(b.date)), aides = aidesOf(m.id).filter(t => inPeriod(t, p));
+  const DR = debtRows(S.debts.filter(d => d.member === m.id && !d.who && d.date <= p.asOf && (debtRest(d, p.asOf) || debtEnd(d) >= p.from)), p.asOf), left = k => sum(DR.filter(x => isLent(x.d) === k), x => x.rest);
+  const body = $t`<table style="margin-bottom:6px"><tbody><tr><td style="width:180px">Nom officiel</td><td><b>${esc(m.name)}</b></td></tr>${m.nick ? $t`<tr><td>Surnom</td><td>${esc(m.nick)}</td></tr>` : ''}<tr><td>Foyer · rôle</td><td>${esc(m.foyer || '—')} · ${esc(m.role)}</td></tr><tr><td>Inscription</td><td>${fdateL(m.joined)} · formule ${m.exempt ? 'exonérée' : m.plan === 'annuel' ? 'annuelle' : 'mensuelle'}</td></tr><tr><td>Cotisations payées jusqu'à</td><td>${m.exempt ? '—' : ob.cotis.paidUntil ? cap(ymLabel(ob.cotis.paidUntil, true)) : 'Rien payé'}</td></tr>${paidBefore(m) ? $t`<tr><td>Repris du cahier</td><td>Cotisations déjà payées jusqu'à ${ymLabel(m.paidTo, true)}, avant l'application</td></tr>` : ''}</tbody></table>` +
     kpis([['Versé sur la période', ar(sum(pays)), 'good'], [$t`Reste dû au ${fdate(p.asOf)}`, ar(ob.total), ob.total ? 'late' : ''], ['Aides reçues sur la période', ar(sum(aides))], ['Statut', ob.total ? 'Pas à jour' : 'À jour', ob.total ? 'late' : 'good']]) +
     $t`<h4>Obligations non remplies au ${fdate(p.asOf)}</h4>${htbl(['Nature', 'Détail', 'Montant·'], ob.items.map(i => [i.kind, esc(i.label), $t`<span class="late">${ar(i.amount)}</span>`]), ['Total dû', '', ar(ob.total)])}
     <h4>Paiements de la période</h4>${htbl(['N° reçu', 'Date', 'Objet', 'Mode', 'Montant·'], pays.map(t => [$t`<span style="font-family:monospace">${t.ref}</span>`, fdate(t.date), esc(t.label), esc(t.mode || ''), ar(t.amount)]), ['Total', '', '', '', ar(sum(pays))])}
-    ${aides.length ? $t`<h4>Aides reçues</h4>${htbl(['Date', 'Événement', 'Montant·'], aides.map(t => [fdate(t.date), esc((S.settings.aides.find(a => a.id === t.aide) || {}).label || t.label), ar(t.amount)]), ['Total', '', ar(sum(aides))])}` : ''}`;
-  const rows = [...xhead($t`Relevé de ${offName(m)}`, p), H(['N° reçu', 'Date', 'Objet', 'Mode', 'Montant']), ...pays.map(t => [t.ref, XD(t.date), t.label, t.mode || '', XM(t.amount)]), [XB('Total versé'), '', '', '', XMB(sum(pays))], [], H(['Obligations non remplies', '', '', '', 'Montant']), ...ob.items.map(i => [i.label, '', '', '', XM(i.amount)]), [XB('Total dû'), '', '', '', XMB(ob.total)]];
-  const text = $t`Bonjour ${callName(m)},\nvoici votre relevé *${S.settings.name}* (${p.label}) :\n• Versé : ${ar(sum(pays))}\n${ob.total ? $t`• Reste à régler : *${ar(ob.total)}*\n${ob.items.map(i => $t`   – ${i.label} : ${ar(i.amount)}`).join('\n')}` : '• Vous êtes à jour, merci !'}${m.exempt ? '' : $t`\n• Cotisations payées jusqu'à : ${ob.cotis.paidUntil ? ymLabel(ob.cotis.paidUntil, true) : '—'}`}`;
+    ${aides.length ? $t`<h4>Aides reçues</h4>${htbl(['Date', 'Événement', 'Montant·'], aides.map(t => [fdate(t.date), esc((S.settings.aides.find(a => a.id === t.aide) || {}).label || t.label), ar(t.amount)]), ['Total', '', ar(sum(aides))])}` : ''}
+    ${DR.length ? $t`<h4>Prêts et dettes avec l'association</h4>${htbl(['Nature', 'Pour quoi', 'Date prévue', 'Montant·', 'Déjà payé·', 'Reste·'], DR.map(({ d, tot, paid, rest, late }) => [DEBT[d.kind].l, esc(debtWhat(d)), d.due ? fdate(d.due) : '—', ar(tot), paid ? ar(paid) : '—', $t`<b class="${late ? 'late' : ''}">${ar(rest)}</b>`]))}${left(false) ? $t`<p style="margin-top:6px">L'association lui doit : <b>${ar(left(false))}</b></p>` : ''}${left(true) ? $t`<p style="margin-top:6px">Doit rendre à l'association : <b>${ar(left(true))}</b></p>` : ''}` : ''}`;
+  const rows = [...xhead($t`Relevé de ${offName(m)}`, p), H(['N° reçu', 'Date', 'Objet', 'Mode', 'Montant']), ...pays.map(t => [t.ref, XD(t.date), t.label, t.mode || '', XM(t.amount)]), [XB('Total versé'), '', '', '', XMB(sum(pays))], [], H(['Obligations non remplies', '', '', '', 'Montant']), ...ob.items.map(i => [i.label, '', '', '', XM(i.amount)]), [XB('Total dû'), '', '', '', XMB(ob.total)], ...(DR.length ? [[], H(['Prêts et dettes avec l\'association', 'Date prévue', 'Pour quoi', '', 'Reste']), ...DR.map(({ d, rest }) => [DEBT[d.kind].l, d.due ? XD(d.due) : '', debtWhat(d), '', XM(rest)])] : [])];
+  const text = $t`Bonjour ${callName(m)},\nvoici votre relevé *${S.settings.name}* (${p.label}) :\n• Versé : ${ar(sum(pays))}\n${ob.total ? $t`• Reste à régler : *${ar(ob.total)}*\n${ob.items.map(i => $t`   – ${i.label} : ${ar(i.amount)}`).join('\n')}` : '• Vous êtes à jour, merci !'}${m.exempt ? '' : $t`\n• Cotisations payées jusqu'à : ${ob.cotis.paidUntil ? ymLabel(ob.cotis.paidUntil, true) : '—'}`}` + (left(false) ? $t`\n• L'association vous doit : ${ar(left(false))}` : '') + (left(true) ? $t`\n• Prêt à rendre à l'association : ${ar(left(true))}` : '');
   return { title: 'Relevé de membre', sub: $t`${esc(offName(m))} · période ${p.label}`, body, sheets: [{ name: 'Relevé', cols: [14, 11, 44, 16, 15], rows }], text, phone: m.phone, sign: true };
 };
 

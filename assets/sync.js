@@ -51,10 +51,15 @@ function askRestore(d, from) {
     <div class="card" style="padding:12px"><div class="small muted">Données actuelles de cet appareil</div><b>${esc(S.settings.name)}</b><div class="small">${backupInfo(S)}</div></div>`,
     $t`<button class="btn sec" onclick="closeModal()">Annuler</button><button class="btn pri" onclick="doRestore()">Remplacer par la sauvegarde</button>`);
 }
+// Copie des données actuelles avant de les remplacer. Sans cette copie, on ne remplace rien
+function safeCopy(who = (curUser() || {}).name || '') {
+  try { localStorage.setItem(SAFE_KEY, toText(Object.assign({}, S, { savedAt: new Date().toISOString(), savedBy: who }))); return true; }
+  catch { toast('Mémoire pleine : impossible de garder une copie des données actuelles. Téléchargez d\'abord une sauvegarde.'); return false; }
+}
 function doRestore() {
   const { d, from } = window._restore || {}; if (!d) return;
   const who = (curUser() || {}).name || '';
-  localStorage.setItem(SAFE_KEY, JSON.stringify(Object.assign({}, S, { savedAt: new Date().toISOString(), savedBy: who })));
+  if (!safeCopy(who)) return;
   auditPause(() => { pubKeep(S.settings, d.settings); S = d; delete S.savedAt; delete S.savedBy; save(); load(); });
   logAdd('Restauration', 'backup', '', `Données remplacées par la sauvegarde (${from})`, (who ? 'Restauré par ' + who + ' · ' : '') + inFr(() => backupInfo(d)).replace(/<[^>]+>/g, ''));
   if (ST.mode === 'drive') { ST.baseRev = -1; stSave(); }
@@ -62,7 +67,7 @@ function doRestore() {
   persistLog(); window._restore = null; closeModal(); render(); toast('Données restaurées');
 }
 function undoRestore() {
-  let d; try { d = JSON.parse(localStorage.getItem(SAFE_KEY)); } catch { d = null; }
+  let d; try { d = fromText(localStorage.getItem(SAFE_KEY)); } catch { d = null; }
   if (!d || !d.members) return toast('Aucune copie de sécurité sur cet appareil');
   askRestore(d, 'copie gardée avant le dernier remplacement');
 }
@@ -138,7 +143,7 @@ const dataRev = () => (S.meta || {}).rev || 0;
 const localDirty = () => dataRev() !== ST.baseRev;
 const dsId = () => ((S.meta ||= {}).uid ||= uid());
 const realData = d => !d.settings.demo && ((d.tx || []).length > 0 || (d.members || []).length > 0);
-const sameData = (a, b) => ['tx', 'members', 'collectes', 'recurring', 'events'].every(k => JSON.stringify(a[k] || []) === JSON.stringify(b[k] || []));
+const sameData = (a, b) => ['tx', 'debts', 'members', 'collectes', 'recurring', 'events'].every(k => JSON.stringify(a[k] || []) === JSON.stringify(b[k] || []));
 const appProps = () => ({ famille: 'donnees', ds: dsId(), rev: String(dataRev()), par: ((curUser() || {}).name || '').slice(0, 40), appareil: devName() });
 const modalOpen = () => $('#modal').classList.contains('open');
 async function gdDataFile() {
@@ -175,10 +180,10 @@ async function gdPull(f, d) {
 
 // Plusieurs appareils ont travaillé chacun de leur côté (même sans connexion) : on réunit leurs changements fiche par fiche.
 // Base = la dernière version que cet appareil et Google Drive avaient en commun.
-const BASE_KEY = 'asso-famille-base', MERGE_KEYS = ['tx', 'members', 'collectes', 'recurring', 'events', 'users', 'handovers'], PINF = ['salt', 'pin', 'len'];
+const BASE_KEY = 'asso-famille-base', MERGE_KEYS = ['tx', 'debts', 'members', 'collectes', 'recurring', 'events', 'users', 'handovers'], PINF = ['salt', 'pin', 'len'];
 const QUIET = ['_at', 'lastLogin', 'lastBackup', 'gdrive', 'demoVersion', 'storage', 'publicPages', 'pubOnline', 'pubLive', 'pubFile', 'fam', 'famKids']; // champs techniques : jamais signalés
-function baseSet() { try { localStorage.setItem(BASE_KEY, JSON.stringify(Object.assign({}, S, { log: undefined, savedAt: undefined, savedBy: undefined }))); } catch { localStorage.removeItem(BASE_KEY); } }
-function baseGet() { try { return JSON.parse(localStorage.getItem(BASE_KEY)); } catch { return null; } }
+function baseSet() { try { localStorage.setItem(BASE_KEY, toText(Object.assign({}, S, { log: undefined, savedAt: undefined, savedBy: undefined }))); } catch { localStorage.removeItem(BASE_KEY); } }
+function baseGet() { try { return fromText(localStorage.getItem(BASE_KEY)); } catch { return null; } }
 const mjs = x => x === undefined ? '' : JSON.stringify(x, (k, v) => k === 'lastLogin' ? undefined : v);
 const fieldName = f => f === '#pin' ? 'code PIN' : ['father', 'mother', 'spouses'].includes(f) ? 'liens familiaux' : f === 'member' ? 'membre' : FL[f] ? FL[f][0] : f;
 const fieldVal = (f, x) => x === undefined || x === null || x === '' ? '—' : FL[f] && FL[f][1] ? FL[f][1](x) : typeof x === 'object' ? '…' : String(x);
@@ -213,6 +218,12 @@ function mergeData(base, mine, theirs, union) {
     }
     data[k] = res;
   }
+  // Un versement noté sur un appareil pour une dette supprimée sur l'autre : la fiche de la dette est gardée
+  const kept = new Set(data.debts.map(d => d.id));
+  for (const t of data.tx) if (t.debt && !kept.has(t.debt)) {
+    const d = [mine, theirs, base].map(x => (x.debts || []).find(y => y.id === t.debt)).find(Boolean); if (!d) continue;
+    kept.add(d.id); data.debts.push(d); notes.push({ k: 'debts', id: d.id, desc: descOf('debts', d), why: 'Supprimée sur un appareil, mais une opération y est liée sur un autre : elle est gardée. Supprimez-la à nouveau si besoin.' });
+  }
   const st = mergeRec(base.settings || {}, mine.settings || {}, theirs.settings || {}); data.settings = st.o; pubMerge(base.settings || {}, mine.settings || {}, theirs.settings || {}, data.settings);
   if (mjs(mine.settings) !== mjs(base.settings) && mjs(mine.settings) !== mjs(theirs.settings)) stats.mine++;
   if (st.clash.length && !union) notes.push({ k: 'settings', id: '', desc: 'Paramètres de l\'association', why: `Modifiés sur deux appareils : la version de Google Drive est gardée. ${st.clash.join(' · ')}` });
@@ -226,6 +237,39 @@ function fixRefs(mineNew) {
   for (const t of S.tx) if (mineNew.has(t.id) && count[t.ref] > 1) { count[t.ref]--; t.refWas = t.ref; t.ref = nextRef(t.type, t.date); count[t.ref] = 1; out.push(t); }
   return out;
 }
+/* ---------- Deux fenêtres ouvertes sur le même appareil (application installée et Chrome, deux onglets…) ---------- */
+function joinNotes(notes, renum) {
+  notes.forEach(n => logAdd('Synchronisation', n.k, n.id, n.k === 'settings' ? n.desc : `Fiche « ${n.desc} »`, n.why));
+  renum.forEach(t => logAdd('Synchronisation', 'tx', t.id, `N° de pièce changé : ${t.refWas} → ${t.ref} · ${t.label}`, 'Ce numéro avait aussi été donné sur un autre appareil pendant que les deux travaillaient sans connexion. L\'ancien numéro reste écrit sur la pièce.'));
+}
+// Au moment d'enregistrer, une autre fenêtre a enregistré depuis notre dernière lecture : les deux saisies sont réunies
+function joinWindows() {
+  const js = localStorage.getItem(KEY), old = fromOldApp(js); let other, base;
+  // Fenêtre d'avant la version 14 : elle ne connaît pas nos dernières saisies, leur absence n'est pas une suppression
+  try { other = fromText(js); base = old ? { settings: other.settings, recovery: other.recovery } : fromText(lastJs); } catch { return; }
+  if (!okData(other) || !old && !okData(base)) return;
+  if (!!other.settings.demo !== !!S.settings.demo) { if (S.settings.demo) { S = other; tidy(); SNAP = snapOf(); } return; } // l'exemple ne se mélange jamais aux vraies données
+  const mineLog = S.log || [], rev = Math.max(dataRev(), (other.meta || {}).rev || 0) + 1, r = inFr(() => mergeData(base, S, other, old));
+  S = r.data; tidy(); idxReset(); logMerge(mineLog); joinNotes(r.notes, fixRefs(r.mineNew));
+  if (old) { logAdd('Synchronisation', 'storage', '', 'Deux fenêtres réunies sur cet appareil', 'L\'une était restée ouverte dans l\'ancienne version de l\'application. Une fiche supprimée entre-temps a pu revenir : vérifiez.'); oldWindows(); }
+  S.meta = Object.assign(S.meta || {}, { rev, changed: new Date().toISOString() }); SNAP = snapOf();
+}
+// Reprend ce que l'autre fenêtre a enregistré ; ici, rien n'est en attente : chaque changement est enregistré aussitôt
+function catchUp() {
+  if (!otherSaved()) return false;
+  if (fromOldApp(localStorage.getItem(KEY))) { save(); return true; } // réunies par joinWindows
+  try { S = readStore(); } catch { return false; }
+  tidy(); langReset(); idxReset(); SNAP = snapOf(); return true;
+}
+let drawLater = false; // une fenêtre de saisie est ouverte : l'écran derrière sera remis à jour à sa fermeture
+function otherWindow() {
+  try { Object.assign(ST, JSON.parse(localStorage.getItem(ST_KEY)) || {}); } catch { /* réglage illisible : on garde le nôtre */ }
+  if (catchUp()) { if (modalOpen()) drawLater = true; else render(); }
+}
+window.addEventListener('storage', e => { if (e.key === KEY || e.key === ST_KEY) otherWindow(); });
+window.addEventListener('pageshow', e => { if (e.persisted) otherWindow(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) otherWindow(); });
+
 async function gdMerge(f, d, base, union) {
   const mineRev = dataRev(), mineLog = S.log || [], r = inFr(() => mergeData(base, S, d, union)), a = f.appProperties || {}, { mine, theirs, both } = r.stats;
   let renum = [];
@@ -234,8 +278,7 @@ async function gdMerge(f, d, base, union) {
     Object.assign(S.meta, { rev: Math.max(mineRev, (d.meta || {}).rev || 0) + 1, changed: new Date().toISOString() });
     save(); load();
   });
-  r.notes.forEach(n => logAdd('Synchronisation', n.k, n.id, n.k === 'settings' ? n.desc : `Fiche « ${n.desc} »`, n.why));
-  renum.forEach(t => logAdd('Synchronisation', 'tx', t.id, `N° de pièce changé : ${t.refWas} → ${t.ref} · ${t.label}`, 'Ce numéro avait aussi été donné sur un autre appareil pendant que les deux travaillaient sans connexion. L\'ancien numéro reste écrit sur la pièce.'));
+  joinNotes(r.notes, renum);
   const real = union || both || (mine && theirs), from = a.par ? ` · dernier envoi sur le Drive : ${a.par}${a.appareil ? ' (' + a.appareil + ')' : ''}` : '';
   if (union) logAdd('Synchronisation', 'storage', f.id, 'Deux versions réunies (cet appareil et Google Drive)', `${mine} fiche(s) seulement ici, ${theirs} seulement sur Google Drive, ${both} différente(s) des deux côtés (la plus récente est gardée). La version d'avant est gardée en copie sur cet appareil.${from}`);
   else if (real) logAdd('Synchronisation', 'storage', f.id, 'Changements de cet appareil et de Google Drive réunis', `${mine + both} changement(s) d'ici, ${theirs + both} venant de Google Drive${from}`);
@@ -316,10 +359,10 @@ async function resolveConflict(which) {
       const fam = famNewest(s.fam, t.fam); if (fam) s.fam = fam;
       await gdPush(c.f); toast('Version de cet appareil gardée et envoyée sur Google Drive');
     } else if (which === 'both') {
-      localStorage.setItem(SAFE_KEY, JSON.stringify(Object.assign({}, S, { savedAt: new Date().toISOString(), savedBy: (curUser() || {}).name || '' })));
+      if (!safeCopy()) return;
       toast(await gdMerge(c.f, c.d, {}, true));
     } else {
-      localStorage.setItem(SAFE_KEY, JSON.stringify(Object.assign({}, S, { savedAt: new Date().toISOString(), savedBy: (curUser() || {}).name || '' })));
+      if (!safeCopy()) return;
       adopt(c.d); stDone(c.f);
       logAdd('Synchronisation', 'storage', c.f.id, 'Deux versions : celle de Google Drive est reprise', 'La version de cet appareil est gardée en copie (Stockage & sauvegarde → Annuler le dernier remplacement)');
       await gdPush(c.f); toast('Version du Drive reprise ; celle de cet appareil est gardée en copie');
@@ -441,7 +484,7 @@ function driveStatus() {
     <p class="small muted" style="margin-top:10px">${on ? '' : $t`<b>Hors connexion :</b> continuez à travailler, les changements partiront au retour de la connexion. `}Plusieurs appareils peuvent travailler en même temps, même sans connexion : à la synchronisation, leurs changements sont réunis. Si la même fiche a été changée sur deux appareils, la modification la plus récente est gardée et le journal le signale. Après le code PIN, un appareil connecté se reconnecte seul à Google ; sinon, touchez « Synchroniser ».</p></div>`;
 }
 Pages.sauvegarde = () => {
-  const g = gd(), on = navigator.onLine, safe = !!localStorage.getItem(SAFE_KEY), share = !!navigator.canShare, drive = ST.mode === 'drive';
+  const g = gd(), on = navigator.onLine, safe = !!localStorage.getItem(SAFE_KEY), share = !!navigator.canShare, drive = ST.mode === 'drive', use = storeUse();
   if (on && g.clientId) afterHooks.push(() => gdLoad().catch(() => {}));
   const choice = (m, i, t, d, w = '') => $t`<button type="button" class="store ${ST.mode === m ? 'on' : ''}" onclick="setStorage('${m}')" aria-pressed="${ST.mode === m}"><span class="store-i">${ic(i)}</span><span class="store-t"><b>${t}${ST.mode === m ? $t` <span class="pill ok xs">Utilisé</span>` : ''}</b><small>${d}</small>${w}</span></button>`;
   return head('Stockage & sauvegarde', 'Où vivent vos données, comment les centraliser et les emporter ailleurs') + $t`
@@ -452,6 +495,7 @@ Pages.sauvegarde = () => {
       ${choice('drive', 'cloud', 'Google Drive (en ligne, centralisé)', 'La copie centrale est dans votre Google Drive. Chaque téléphone ou ordinateur garde sa copie pour travailler sans internet ; dès que la connexion revient, les changements de tous les appareils sont réunis.', gdOriginOk() ? '' : $t`<em class="store-w">Possible quand l'application est en ligne, à une adresse en https</em>`)}
     </div>
     ${drive ? driveStatus() : ''}
+    <div class="ds" style="margin-top:10px"><span>Mémoire utilisée sur cet appareil</span><span class="pill ${use > 0.8 ? 'ko' : use > 0.6 ? 'wa' : 'ok'}">${Math.max(1, Math.min(100, Math.round(use * 100)))} %</span></div>
   </div>
   ${phoneCard()}
   <div class="grid g2">
@@ -483,14 +527,15 @@ Pages.sauvegarde = () => {
 /* ---------- Rappels sur le tableau de bord ---------- */
 function dashAlerts() {
   if (S.settings.demo) return installBanner();
-  const inst = installBanner(), out = [], s = syncState(), days = S.settings.lastBackup ? Math.round((toDate(today()) - toDate(S.settings.lastBackup)) / 864e5) : -1;
-  if (!inst && !hasUsers()) out.push($t`<div class="banner"><span>${ic('shield')} <b>Application non protégée.</b> Créez votre compte avec un code PIN : chaque action sera signée de son auteur.</span><button class="btn gold sm" onclick="openUser()">Créer mon compte</button></div>`);
+  const first = !!stepsCard(), inst = first ? '' : installBanner(), out = [], s = syncState(), full = storeUse(), days = S.settings.lastBackup ? Math.round((toDate(today()) - toDate(S.settings.lastBackup)) / 864e5) : -1;
+  if (full > 0.8) out.push($t`<div class="banner"><span>${ic('alert')} <b>Mémoire de cet appareil presque pleine (${Math.min(100, Math.round(full * 100))} %).</b> Faites une copie de vos données et gardez-la ailleurs.</span><button class="btn gold sm" onclick="go('sauvegarde')">Voir</button></div>`);
+  if (!first && !inst && !hasUsers()) out.push($t`<div class="banner"><span>${ic('shield')} <b>Application non protégée.</b> Créez votre compte avec un code PIN : chaque action sera signée de son auteur.</span><button class="btn gold sm" onclick="openUser()">Créer mon compte</button></div>`);
   if (ST.mode === 'drive') {
     if (s === 'conflict') out.push($t`<div class="banner"><span>${ic('alert')} <b>Deux versions différentes des données</b> (cet appareil et Google Drive) : choisissez celle à garder.</span><button class="btn gold sm" onclick="syncClick()">Choisir</button></div>`);
     else if (s === 'pending' || s === 'new') out.push($t`<div class="banner"><span>${ic('cloud')} <b>Connexion disponible :</b> ${s === 'new' ? 'reliez cet appareil à Google Drive.' : 'des changements ne sont pas encore sur Google Drive.'}</span><button class="btn gold sm" onclick="syncClick()">Synchroniser</button></div>`);
     else if (s === 'recheck') out.push($t`<div class="banner"><span>${ic('cloud')} <b>Connexion disponible :</b> mettez cet appareil à jour avec Google Drive pour voir les changements faits sur les autres appareils.</span><button class="btn gold sm" onclick="syncClick()">Synchroniser</button></div>`);
     else if (s === 'error') out.push($t`<div class="banner"><span>${ic('alert')} Synchronisation Google Drive impossible : ${esc(ST.err)}</span><button class="btn gold sm" onclick="syncClick()">Réessayer</button></div>`);
-  } else if (!inst && (days < 0 || days > 7)) out.push($t`<div class="banner"><span>${ic('save')} ${days < 0 ? 'Aucune sauvegarde pour le moment.' : $t`Dernière sauvegarde il y a ${days} jours.`} Une sauvegarde protège vos données si le téléphone est perdu ou abîmé.</span><button class="btn gold sm" onclick="go('sauvegarde')">Sauvegarder</button></div>`);
+  } else if (!first && !inst && (days < 0 || days > 7)) out.push($t`<div class="banner"><span>${ic('save')} ${days < 0 ? 'Aucune sauvegarde pour le moment.' : $t`Dernière sauvegarde il y a ${days} jours.`} Une sauvegarde protège vos données si le téléphone est perdu ou abîmé.</span><button class="btn gold sm" onclick="go('sauvegarde')">Sauvegarder</button></div>`);
   return inst + out.join('');
 }
 const _dashboard = Pages.dashboard;

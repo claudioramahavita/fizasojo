@@ -51,7 +51,7 @@ const pinError = (p1, p2) => !/^\d{4,6}$/.test(p1 || '') ? 'Le code doit avoir 4
 const dv = id => (($(`#${id} button.on`) || {}).dataset || {}).v;
 
 /* ---------- Journal des actions (traçabilité) ---------- */
-const LOG_MAX = 5000, AUD = { tx: 'Opération', members: 'Personne', collectes: 'Collecte', recurring: 'Activité mensuelle', events: 'Événement' };
+const LOG_MAX = 5000, AUD = { tx: 'Opération', debts: 'Dette', members: 'Personne', collectes: 'Collecte', recurring: 'Activité mensuelle', events: 'Événement' };
 const logSig = (prev, e) => sha256(prev + JSON.stringify([e.at, e.u, e.un, e.a, e.o, e.ref, e.t, e.d])).slice(0, 20);
 function logAdd(a, o, ref, t, d) {
   const u = curUser(), L = (S.log ||= []);
@@ -72,8 +72,9 @@ const yn = b => b ? 'oui' : 'non';
 const FL = {
   amount: ['Montant', ar], date: ['Date', fdate], label: ['Libellé'], account: ['Caisse', accName], to: ['Vers', accName], cat: ['Nature'], payee: ['Payé à'], mode: ['Mode'], note: ['Note'], ref: ['N° de pièce'],
   name: ['Nom'], nick: ['Surnom'], phone: ['Téléphone'], role: ['Rôle'], joined: ['Inscription', fdate], left: ['Sortie', fdate], birth: ['Naissance'], death: ['Décès'], plan: ['Formule'], foyer: ['Foyer'], gender: ['Sexe'],
-  exempt: ['Exonéré de cotisation', yn], exemptCollectes: ['Exonéré des activités', yn], deceased: ['Décédé', yn], title: ['Titre'], start: ['Début'], end: ['Fin'], place: ['Lieu'], closed: ['Clôturée', yn], scope: ['Personnes concernées'],
-  fullName: ['Nom complet'], siege: ['Siège'], bank: ['Banque'], accountNo: ['N° de compte'], fee: ['Cotisation mensuelle', ar], president: ['Président'], tresorier: ['Trésorier'], rules: ['Règles des aides', () => '…'], aides: ['Barème des aides', () => '…'], lockMin: ['Verrouillage automatique (minutes)'], demo: ['Démonstration', yn], prive: ['Caché aux visiteurs', yn],
+  exempt: ['Exonéré de cotisation', yn], paidTo: ['Déjà payé avant l\'application, jusqu\'à', x => ymLabel(x, true)], exemptCollectes: ['Exonéré des activités', yn], deceased: ['Décédé', yn], title: ['Titre'], start: ['Début'], end: ['Fin'], place: ['Lieu'], closed: ['Clôturée', yn], scope: ['Personnes concernées'],
+  fullName: ['Nom complet'], siege: ['Siège'], bank: ['Banque'], accountNo: ['N° de compte'], fee: ['Cotisation mensuelle', ar], rates: ['Anciens montants', x => ratesText({ rates: x })], president: ['Président'], tresorier: ['Trésorier'], rules: ['Règles des aides', () => '…'], aides: ['Barème des aides', () => '…'], lockMin: ['Verrouillage automatique (minutes)'], demo: ['Démonstration', yn], prive: ['Caché aux visiteurs', yn],
+  kind: ['Nature', x => DEBT[x] ? DEBT[x].l : x], who: ['Personne extérieure'], from: ['Reçu de'], due: ['Date prévue', fdate], signers: ['Mandataires du compte', signText], signMin: ['Signatures demandées'],
   pubMg: ['Présentation en malgache', () => '…'], pubFr: ['Présentation en français', () => '…'], pubWho: ['Personne à contacter'], pubTel: ['Téléphone montré aux visiteurs'], pubLink: ['Lien montré aux visiteurs'], pubNames: ['Noms montrés dans l\'arbre', x => (PUB_NAMES.find(p => p[0] === x) || PUB_NAMES[0])[1]]
 };
 function audChanges(k, a, b) {
@@ -89,34 +90,36 @@ function audChanges(k, a, b) {
   return [...out].join(' ; ');
 }
 const audDesc = (k, x) => k === 'tx' ? `${docTitle(x)} ${x.ref || ''} — ${x.label} — ${ar(x.amount)} (${x.type === 'tr' ? accName(x.account) + ' → ' + accName(x.to) : (x.type === 'in' ? 'entre dans ' : 'sort de ') + accName(x.account)})`
+  : k === 'debts' ? `${DEBT[x.kind].l} — ${x.who || offName(mById(x.member))} — ${x.label}${x.amount ? ` — ${ar(x.amount)}` : ''}`
   : k === 'members' ? `${x.member === false ? 'Personne de la famille' : 'Membre'} : ${offName(x)}`
   : k === 'collectes' ? `Collecte « ${x.title} » (${ar(x.amount)} par membre)`
   : k === 'recurring' ? `Activité mensuelle « ${x.title} » (${ar(x.amount)} par mois)` : `Événement « ${x.title} »${x.date ? ' du ' + fdate(x.date) : ''}`;
-const settingsKey = () => { const s = Object.assign({}, S.settings); ['lastBackup', 'gdrive', 'demoVersion', 'publicPages', 'storage', 'pubOnline', 'pubLive', 'pubFile', 'fam', 'famKids'].forEach(k => delete s[k]); return JSON.stringify(s); };
+const settingsKey = () => { const s = Object.assign({}, S.settings); ['lastBackup', 'gdrive', 'demoVersion', 'reprise', 'stepsOff', 'publicPages', 'storage', 'pubOnline', 'pubLive', 'pubFile', 'fam', 'famKids'].forEach(k => delete s[k]); return JSON.stringify(s); };
 let SNAP = null, AUDIT_ON = true;
 const rawSave = save, persistLog = () => { rawSave(); if (typeof syncSoon === 'function') syncSoon(); };
 function snapOf() { const o = { settings: settingsKey() }; for (const k in AUD) o[k] = new Map((S[k] || []).map(x => [x.id, JSON.stringify(x)])); return o; }
 // À chaque enregistrement : on compare avec la version précédente et on note ce qui a été ajouté, modifié ou supprimé, par qui
 // Heure du dernier changement de chaque fiche : sert à réunir les changements de plusieurs appareils
-const stampRec = (k, id) => { const r = (S[k] || []).find(x => x.id === id); if (r) r._at = new Date().toISOString(); };
+const stampRec = (k, id, photo) => { const r = (S[k] || []).find(x => x.id === id); if (r) { r._at = new Date().toISOString(); photo.set(id, JSON.stringify(r)); } };
 function auditDiff() {
   const now = snapOf(); let n = 0;
   for (const k in AUD) {
     const a = SNAP[k], b = now[k];
     for (const [id, js] of b) {
-      if (!a.has(id)) { logAdd('Ajout', k, id, audDesc(k, JSON.parse(js))); stampRec(k, id); n++; }
-      else if (a.get(id) !== js) { const d = audChanges(k, JSON.parse(a.get(id)), JSON.parse(js)); if (d) logAdd('Modification', k, id, audDesc(k, JSON.parse(js)), d); stampRec(k, id); n++; }
+      if (!a.has(id)) { logAdd('Ajout', k, id, audDesc(k, JSON.parse(js))); stampRec(k, id, b); n++; }
+      else if (a.get(id) !== js) { const d = audChanges(k, JSON.parse(a.get(id)), JSON.parse(js)); if (d) logAdd('Modification', k, id, audDesc(k, JSON.parse(js)), d); stampRec(k, id, b); n++; }
     }
     for (const [id, js] of a) if (!b.has(id)) { logAdd('Suppression', k, id, audDesc(k, JSON.parse(js))); n++; }
   }
   if (SNAP.settings !== now.settings) { logAdd('Modification', 'settings', '', 'Paramètres et statuts de l\'association', audChanges('settings', JSON.parse(SNAP.settings), JSON.parse(now.settings))); n++; }
-  return n > 0;
+  return n > 0 && now;
 }
 // Un changement de données (et non une simple connexion) : utile pour savoir quoi envoyer sur Google Drive
 function touchData() { const m = (S.meta ||= {}); m.rev = (m.rev || 0) + 1; m.changed = new Date().toISOString(); }
 window.save = function () {
-  const changed = SNAP && AUDIT_ON && inFr(auditDiff); if (changed) touchData();
-  rawSave(); SNAP = snapOf(); if (changed && typeof syncSoon === 'function') syncSoon();
+  const changed = SNAP && AUDIT_ON && inFr(auditDiff), s = S; if (changed) touchData();
+  rawSave(); if (!changed || S !== s) SNAP = snapOf(); else SNAP = changed; // une seule photo des données par enregistrement
+  if (changed && typeof syncSoon === 'function') syncSoon();
 };
 function auditPause(fn) { AUDIT_ON = false; try { fn(); } finally { AUDIT_ON = true; SNAP = snapOf(); } }
 
@@ -326,7 +329,7 @@ function doHandover() {
   } else { t = users().find(u => u.id === sel); Object.assign(t, { role, active: true }); }
   const act = members().filter(m => memberActive(m, today())), last = k => (S.tx.filter(x => x.type === k).map(x => x.ref || '').sort().pop()) || '—';
   const h = { id: uid(), at: new Date().toISOString(), fromName: me.name, toName: t.name, role, mine, bal: accounts().map(a => [a.name, balanceAt(undefined, a.id)]), total: balanceAt(),
-    members: act.length, dues: act.reduce((s, m) => s + obligations(m).total, 0), ops: S.tx.length, refs: ['in', 'out', 'tr'].map(last) };
+    members: act.length, dues: act.reduce((s, m) => s + obligations(m).total, 0), owed: owedTotal(), lent: lentTotal(), ops: S.tx.length, refs: ['in', 'out', 'tr'].map(last) };
   (S.handovers ||= []).push(h); touchData();
   if (mine === 'lecture') me.role = 'lecture'; else if (mine === 'off') me.active = false;
   logAdd('Passation', 'users', h.id, `${me.name} → ${t.name} (${UROLES[role].l})`, `Soldes remis : ${h.bal.map(([n, b]) => `${n} ${ar(b)}`).join(', ')} · total ${ar(h.total)}`);
@@ -337,13 +340,13 @@ function handoverHtml(h) {
   return $t`<div class="doc">${docHead('Procès-verbal de passation', $t`Le ${dloc(d, { day: 'numeric', month: 'long', year: 'numeric' })} à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`)}
   <p>La gestion de l'association <b>${esc(s.name)}</b>${s.fullName ? ` (${esc(s.fullName)})` : ''} est transmise par <b>${esc(h.fromName)}</b> à <b>${esc(h.toName)}</b>, qui devient ${esc($x(UROLES[h.role].l).toLowerCase())}.</p>
   <h4>Argent remis</h4>${htbl(['Caisse', 'Selon l\'application·', 'Compté / vérifié·'], h.bal.map(([n, b]) => [esc(n), ar(b), '']), ['Total', ar(h.total), ''])}
-  <h4>Situation à la date de la passation</h4>${htbl(['', 'Valeur·'], [['Membres actifs', h.members], ['Reste à encaisser auprès des membres', ar(h.dues)], ['Opérations enregistrées', h.ops], ['Dernier reçu', h.refs[0]], ['Dernier bon de sortie', h.refs[1]], ['Dernière pièce de mouvement', h.refs[2]]])}
+  <h4>Situation à la date de la passation</h4>${htbl(['', 'Valeur·'], [['Membres actifs', h.members], ['Reste à encaisser auprès des membres', ar(h.dues)], ...(h.owed ? [['L\'association doit (emprunts, aides promises…)', ar(h.owed)]] : []), ...(h.lent ? [['Argent prêté, à récupérer', ar(h.lent)]] : []), ['Opérations enregistrées', h.ops], ['Dernier reçu', h.refs[0]], ['Dernier bon de sortie', h.refs[1]], ['Dernière pièce de mouvement', h.refs[2]]])}
   <p style="margin-top:12px">Sont aussi remis : carnets de reçus, chéquier, relevés bancaires, justificatifs des sorties, téléphone ou compte Mobile Money (code à changer par la personne qui reprend).</p>
   <p>Observations : ………………………………………………………………………………………………</p>
   <div class="sign" style="grid-template-columns:repeat(3,1fr);gap:18px"><div>La personne sortante<br><b>${esc(h.fromName)}</b></div><div>La personne entrante<br><b>${esc(h.toName)}</b></div><div>Le Président<br><b>${esc(s.president)}</b></div></div>
   <div class="foot">${esc(s.name)} · procès-verbal généré le ${fdate(today())}</div></div>`;
 }
-const handoverText = h => $t`*${S.settings.name} — Passation*\n${dt(h.at)}\n${h.fromName} → ${h.toName} (${UROLES[h.role].l})\n\nArgent remis :\n${h.bal.map(([n, b]) => $t`• ${n} : ${ar(b)}`).join('\n')}\nTotal : *${ar(h.total)}*\nReste à encaisser auprès des membres : ${ar(h.dues)}`;
+const handoverText = h => $t`*${S.settings.name} — Passation*\n${dt(h.at)}\n${h.fromName} → ${h.toName} (${UROLES[h.role].l})\n\nArgent remis :\n${h.bal.map(([n, b]) => $t`• ${n} : ${ar(b)}`).join('\n')}\nTotal : *${ar(h.total)}*\nReste à encaisser auprès des membres : ${ar(h.dues)}` + (h.owed ? $t`\nL'association doit : ${ar(h.owed)}` : '') + (h.lent ? $t`\nArgent prêté, à récupérer : ${ar(h.lent)}` : '');
 function showHandover(id, fresh) {
   const h = (S.handovers || []).find(x => x.id === id); if (!h) return;
   sheet('Procès-verbal de passation', $t`${fresh ? $t`<div class="alert ok" style="margin-top:0">La main est passée. Imprimez ce procès-verbal et faites-le signer par les deux personnes.</div>` : ''}<div class="paper" style="padding:22px">${handoverHtml(h)}</div>`,
@@ -360,7 +363,7 @@ Pages.comptes = () => {
   let L = (S.log || []).slice().sort((a, b) => b.at.localeCompare(a.at));
   if (F.u) L = L.filter(e => F.u === '-' ? !e.u : e.u === F.u);
   if (F.a) L = L.filter(e => e.a === F.a);
-  if (F.q) { const q = F.q.toLowerCase(); L = L.filter(e => `${e.un} ${e.a} ${e.t} ${e.d} ${$x(e.a)} ${$log(e.t)} ${$log(e.d)}`.toLowerCase().includes(q)); }
+  if (F.q.trim()) { const q = flat(F.q.trim()); L = L.filter(e => findText(e, e => `${e.un} ${e.a} ${e.t} ${e.d} ${$x(e.a)} ${$log(e.t)} ${$log(e.d)}`).includes(q)); }
   const bad = logCheck(), acts = [...new Set((S.log || []).map(e => e.a))].sort(), hv = (S.handovers || []).slice().reverse(), first = (S.log || [])[0];
   const userRow = u => $t`<tr><td class="main-cell" data-l=""><div style="display:flex;align-items:center;gap:10px"><span class="av">${esc(initials(u.name))}</span><div><b>${esc(u.name)}</b>${me && u.id === me.id ? $t` <span class="pill xs go">vous</span>` : ''}<div class="small muted">${roleOf(u)}</div></div></div></td>
     <td data-l="Dernière connexion" class="small">${u.lastLogin ? dt(u.lastLogin) : '—'}</td><td data-l="État">${u.active === false ? $t`<span class="pill ne">Bloqué</span>` : u.mustChange ? $t`<span class="pill wa">Code à choisir</span>` : $t`<span class="pill ok">Actif</span>`}</td>
@@ -379,7 +382,7 @@ Pages.comptes = () => {
   <div class="card" style="margin-bottom:16px"><div class="card-h" style="margin:0"><div><h3>${ic('globe')} Page publique</h3><div class="sub">Ce qu'un visiteur peut voir sans code se règle sur une seule page. ${pubOn().length ? $t`Ouvert en ce moment : ${pubOn().map(id => $x(pubLabel(id))).join(', ')}.` : 'En ce moment, rien n\'est ouvert.'}</div></div><button class="btn sec sm" onclick="go('publique')">Régler</button></div></div>
   ${hv.length ? $t`<div class="card" style="margin-bottom:16px"><div class="card-h"><h3>Passations</h3></div>${hv.map(h => $t`<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line-2)"><div style="min-width:0"><b>${esc(h.fromName)} → ${esc(h.toName)}</b><div class="small muted">${dt(h.at)} · ${UROLES[h.role].l} · ${ar(h.total)} remis</div></div><button class="btn ghost sm" style="margin-left:auto" onclick="showHandover('${h.id}')">${ic('file')} Procès-verbal</button></div>`).join('')}</div>` : ''}
   <div class="card flat-m"><div class="card-h"><div><h3>Journal des actions</h3><div class="sub">${(S.log || []).length} action(s)${first ? $t` depuis le ${dt(first.at)}` : ''} · ${bad ? $t`<span class="bad">⚠ Une partie du journal a été modifiée en dehors de l'application</span>` : $t`<span class="good">journal intact</span>`}</div></div><button class="btn ghost sm" onclick="exportLog()">${ic('xls')} Excel</button></div>
-    <div class="filters"><input class="input grow" id="jq" type="search" placeholder="Rechercher : nom, n° de pièce, montant…" value="${esc(F.q)}" oninput="window.jf.q=this.value;window.jf.lim=80;render();const i=document.querySelector('#jq');i.focus();i.setSelectionRange(i.value.length,i.value.length)">
+    <div class="filters"><input class="input grow" id="jq" type="search" placeholder="Rechercher : nom, n° de pièce, montant…" value="${esc(F.q)}" oninput="seek(this,v=>{window.jf.q=v;window.jf.lim=80})">
       <select class="select" onchange="window.jf.u=this.value;window.jf.lim=80;render()">${opt('', 'Toutes les personnes')}${opt('-', 'Sans compte / visiteur', F.u === '-')}${users().map(u => opt(u.id, u.name, F.u === u.id)).join('')}</select>
       <select class="select" onchange="window.jf.a=this.value;window.jf.lim=80;render()">${opt('', 'Toutes les actions')}${acts.map(a => opt(a, a, F.a === a)).join('')}</select></div>
     ${L.length ? $t`<div class="tbl-wrap"><table class="tbl cards"><thead><tr><th>Quoi</th><th>Quand</th><th>Qui</th><th>Action</th></tr></thead><tbody>${L.slice(0, F.lim).map(e => $t`<tr><td class="main-cell" data-l=""><div>${esc($log(e.t))}${e.d ? $t`<div class="small muted">${esc($log(e.d))}</div>` : ''}</div></td><td data-l="Quand" class="nowrap small">${dt(e.at)}</td><td data-l="Qui">${e.un ? esc(e.un) : $t`<span class="muted">Sans compte</span>`}</td><td data-l="Action"><span class="pill xs ${actCls(e.a)}">${esc(e.a)}</span></td></tr>`).join('')}</tbody></table></div>
@@ -406,10 +409,10 @@ for (const [n, how] of [['excelReport', 'exporté en Excel'], ['shareReport', 'p
 
 /* ---------- Droits : chaque action vérifie le rôle de la personne connectée ---------- */
 const GUARDS = {
-  money: ['openNew', 'openCotis', 'saveCotis', 'openContrib', 'saveContrib', 'openAide', 'saveAide', 'openTx', 'saveTx', 'delTx', 'openRecurPay', 'saveRecurPay', 'remind', 'exportBackup', 'shareBackup', 'gdSave', 'exportAllExcel'],
-  people: ['openPerson', 'savePerson', 'delPerson'],
+  money: ['openNew', 'openGroup', 'saveGroup', 'groupDone', 'openPaidTo', 'savePaidTo', 'openCotis', 'saveCotis', 'openContrib', 'saveContrib', 'openAide', 'saveAide', 'openTx', 'saveTx', 'delTx', 'openLoan', 'openLend', 'saveLoan', 'openPayDebt', 'openRepay', 'saveRepay', 'openDebtEdit', 'saveDebtEdit', 'delDebt', 'openClose', 'closeDebt', 'reopenDebt', 'openDebtTx', 'saveDebtTx', 'openShort', 'payDone', 'shortBack', 'shortFrom', 'shortMove', 'shortLoan', 'shortAdv', 'shortLater', 'shortSave', 'openSigners', 'saveSigners', 'shareDebt', 'openRecurPay', 'saveRecurPay', 'remind', 'exportBackup', 'shareBackup', 'gdSave'],
+  people: ['openPerson', 'savePerson', 'delPerson', 'openMany', 'manyContacts', 'saveMany'],
   activities: ['openRecurring', 'saveRecurring', 'delRecurring', 'openCollecte', 'saveCollecte', 'openEvent', 'saveEvent', 'delEvent'],
-  admin: ['savePub', 'famNew', 'setFamKids', 'famShare', 'pubCloseAll', 'setPubNames', 'pubAsk', 'pubGo', 'pubCut', 'saveSettings', 'addAideRow', 'openSetup', 'doSetup', 'importBackup', 'askRestore', 'doRestore', 'undoRestore', 'gdRestore', 'gdPick', 'saveGdId', 'setStorage', 'gdSwitchAccount']
+  admin: ['savePub', 'famNew', 'setFamKids', 'famShare', 'pubCloseAll', 'setPubNames', 'pubAsk', 'pubGo', 'pubCut', 'saveSettings', 'addAideRow', 'openSetup', 'doSetup', 'importBackup', 'askRestore', 'doRestore', 'undoRestore', 'gdRestore', 'gdPick', 'saveGdId', 'setStorage', 'gdSwitchAccount', 'stepsHide']
 };
 for (const [p, fns] of Object.entries(GUARDS)) for (const n of fns) {
   const f = window[n]; if (typeof f !== 'function') continue;
@@ -417,7 +420,7 @@ for (const [p, fns] of Object.entries(GUARDS)) for (const n of fns) {
 }
 // On cache les boutons qu'une personne ne peut pas utiliser (et, sans code, tout ce qui modifie ou envoie des messages)
 const GUARD_OF = {}; for (const [p, fns] of Object.entries(GUARDS)) for (const n of fns) GUARD_OF[n] = p;
-const VISIT_OFF = ['shareText', 'remind', 'shareReceipt', 'openMe', 'go'];
+const VISIT_OFF = ['shareText', 'remind', 'shareReceipt', 'openMe', 'go', 'openDebt', 'debtPaper', 'dtab'];
 function pruneActions(root) {
   if (!root) return;
   // d'abord, on remet ce qui avait été caché pour une autre personne (changement de compte sans recharger la page)
