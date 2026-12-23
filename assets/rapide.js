@@ -99,32 +99,35 @@ function rowFilter(id, q) { q = flat(q.trim()); document.querySelectorAll(`#${id
 
 /* ---------- Encaisser plusieurs personnes : à une réunion, on coche ceux qui paient ---------- */
 let GP = { amt: new Map(), due: new Map(), done: [] };
-const groupWhat = () => { const k = v('g_for') || 'c'; return k[0] === 'r' ? { k: 'r', r: rById(k.slice(2)) } : k[0] === 'k' ? { k: 'k', c: cById(k.slice(2)) } : { k: 'c' }; };
-const groupList = w => (w.k === 'k' ? collecteMembers(w.c).filter(m => contribPaid(w.c, m.id) < w.c.amount)
-  : w.k === 'r' ? recMembers(w.r).filter(m => memberActive(m, today())) : members().filter(m => !m.exempt && memberActive(m, today()))).sort(byCall);
+const groupWhat = () => { const k = v('g_for') || 'c'; return k[0] === 'r' ? { k: 'r', r: rById(k.slice(2)) } : k[0] === 'k' ? { k: 'k', c: cById(k.slice(2)) } : { k }; };
+const groupList = w => (w.k === 'k' ? collecteMembers(w.c).filter(m => contribPaid(w.c, m.id) < w.c.amount) : w.k === 'r' ? recMembers(w.r).filter(m => memberActive(m, today()))
+  : members().filter(m => memberActive(m, today()) && (w.k === 'a' && obligations(m).total > 0 || !m.exempt && S.settings.fee))).sort(byCall);
 function groupDue(w, m) {
   if (w.k === 'k') { const rest = w.c.amount - contribPaid(w.c, m.id); return { month: rest, all: rest, late: true, t: $t`Reste à verser : ${ar(rest)}` }; }
+  if (w.k === 'a') { const ob = obligations(m); if (ob.total) return { month: ob.total, all: ob.total, late: true, t: $t`<span class="g-x">${ar(ob.total)} · </span>${ob.items.map(i => esc($x(i.label))).join(' · ')}` }; }
   const o = w.k === 'r' ? w.r : S.settings, st = w.k === 'r' ? recStatus(w.r, m) : cotisStatus(m), month = monthsCost(o, w.k === 'r' ? recStart(w.r, m) : duesStart(m), st, 1);
   return { month, all: st.arrears || month, late: st.arrears > 0, t: st.arrears ? $t`${st.monthsLate} mois de retard <span class="g-x">(${ar(st.arrears)})</span>` : st.paidUntil ? $t`Payé jusqu'à ${ymLabel(st.paidUntil, true)}` : 'À jour' };
 }
-function openGroup(k = 'c') {
-  const R = (S.recurring || []).filter(recActive), C = S.collectes.filter(c => !c.closed);
+// here : seulement ces personnes (les présents à une réunion)
+function openGroup(k, here) {
+  const R = (S.recurring || []).filter(recActive), C = S.collectes.filter(c => !c.closed), all = R.length + C.length > 0; k ||= all ? 'a' : 'c';
   if (!members().some(m => memberActive(m, today()))) return toast('Ajoutez d\'abord un membre');
   if (!S.settings.fee && !R.length && !C.length) return toast('Créez d\'abord une activité ou collecte');
-  sheet('Encaisser plusieurs personnes', $t`
-    <div class="field"><label for="g_for">Pour quoi ?</label><select class="select" id="g_for" onchange="groupDraw()">${S.settings.fee ? opt('c', $t`Cotisation — ${ar(S.settings.fee)} / mois`, k === 'c') : ''}${R.map(r => opt('r:' + r.id, $t`${r.title} — ${ar(r.amount)} / mois`, k === 'r:' + r.id)).join('')}${C.map(c => opt('k:' + c.id, $t`${c.title} — ${ar(c.amount)} par membre`, k === 'k:' + c.id)).join('')}</select></div>
+  sheet(here ? 'Encaisser les présents' : 'Encaisser plusieurs personnes', $t`
+    <div class="field"><label for="g_for">Pour quoi ?</label><select class="select" id="g_for" onchange="groupDraw()">${all ? opt('a', 'Tout ce que chacun doit', k === 'a') : ''}${S.settings.fee ? opt('c', $t`Cotisation — ${ar(S.settings.fee)} / mois`, k === 'c') : ''}${R.map(r => opt('r:' + r.id, $t`${r.title} — ${ar(r.amount)} / mois`, k === 'r:' + r.id)).join('')}${C.map(c => opt('k:' + c.id, $t`${c.title} — ${ar(c.amount)} par membre`, k === 'k:' + c.id)).join('')}</select></div>
     <div class="field" id="g_howf"><label>Chacun paie</label><div class="chips" id="g_how"><button type="button" class="on" data-v="month" onclick="pickChip(this);groupHow()">1 mois</button><button type="button" data-v="all" onclick="pickChip(this);groupHow()">Tout son retard</button></div></div>
     <details class="g-set"><summary><span id="g_set"></span><span class="link">Changer</span></summary>${modeChips('Espèces')}<div class="f2">${accountSelect('caisse', 'f_acc', 'Entre dans la caisse')}<div class="field"><label for="g_date">Date</label><input class="input" type="date" id="g_date" value="${today()}"></div></div></details>
     <input class="input" type="search" id="g_q" style="margin-bottom:10px" placeholder="Rechercher un nom…" oninput="rowFilter('g_list',this.value)">
     <div class="pick" id="g_list"></div>`,
     $t`<div class="g-sum" id="g_sum"></div><button class="btn pri" id="g_go" onclick="saveGroup()">${ic('coins')} Encaisser</button>`, 'stick');
-  $('#sheet .g-set').addEventListener('click', () => setTimeout(groupSet)); $('#sheet .g-set').addEventListener('change', groupSet);
-  groupSet(); groupDraw();
+  GP.here = here; groupWire(); groupDraw();
 }
+// Mode, caisse et date : repliés, résumés sur une ligne
+function groupWire() { const e = $('#sheet .g-set'); e.addEventListener('click', () => setTimeout(groupSet)); e.addEventListener('change', groupSet); groupSet(); }
 function groupSet() { const e = $('#g_set'); if (e) e.textContent = [$x(chipVal('f_mode')), $x(accName(v('f_acc'))), fdate(v('g_date') || today())].join(' · '); }
 function groupDraw() {
-  const w = groupWhat(), L = groupList(w); GP = { amt: new Map(), due: new Map(L.map(m => [m.id, groupDue(w, m)])), done: [] };
-  $('#g_howf').style.display = w.k === 'k' ? 'none' : ''; $('#g_q').value = ''; $('#g_q').style.display = L.length > 8 ? '' : 'none';
+  const w = groupWhat(), here = GP.here, L = groupList(w).filter(m => !here || here.includes(m.id)); GP = { amt: new Map(), due: new Map(L.map(m => [m.id, groupDue(w, m)])), done: [], here };
+  $('#g_howf').style.display = w.k === 'k' || w.k === 'a' ? 'none' : ''; $('#g_q').value = ''; $('#g_q').style.display = L.length > 8 ? '' : 'none';
   $('#g_list').innerHTML = L.map(m => { const d = GP.due.get(m.id); return $t`<div class="prow" data-id="${m.id}" data-n="${esc(flat(memberText(m)))}"><label><input type="checkbox" onchange="groupPick('${m.id}',this.checked)"><span><b>${esc(callName(m))}</b><small class="${d.late ? 'bad' : ''}">${d.t}</small></span></label><input class="input amount-in" inputmode="numeric" autocomplete="off" aria-label="Montant (Ar)" oninput="groupAmt('${m.id}',this)" hidden></div>`; }).join('')
     || $t`<div class="empty">${w.k === 'k' ? 'Tout le monde a déjà payé' : 'Aucun membre concerné'}</div>`;
   groupSum();
@@ -142,27 +145,30 @@ function saveGroup() {
   if (!$('#g_list')) return; // déjà enregistré (double appui)
   const w = groupWhat(), date = v('g_date') || today(), mode = chipVal('f_mode'), account = v('f_acc'), L = [...GP.amt].map(([id, a]) => [mById(id), a]).filter(x => x[0]).sort((a, b) => byCall(a[0], b[0]));
   if (!L.length) return; const none = L.find(x => !x[1]); if (none) return toast($t`Indiquez le montant payé par ${callName(none[0])}`);
-  const T = addTxs(L.map(([m, amount]) => Object.assign({ type: 'in', amount, cat: w.k === 'k' ? 'Contribution activité' : w.k === 'r' ? 'Activité mensuelle' : 'Cotisation', label: '', date, member: m.id, mode, account },
-    w.k === 'k' ? { label: w.c.title, collecte: w.c.id } : w.k === 'r' ? Object.assign({ recur: w.r.id }, recParts(w.r, m, amount, date)) : cotisParts(m, amount, date))));
+  const P = L.map(([m, a]) => w.k === 'a' ? pmGive(m, a, date) : [dueTx(w.k, (w.r || w.c || {}).id, m, a, date)]), bad = P.indexOf(null);
+  if (bad >= 0) return toast($t`${callName(L[bad][0])} doit seulement ${ar(obligations(L[bad][0]).total)}`);
+  const T = addTxs(P.flat().map(t => Object.assign(t, { mode, account })));
   render(); groupDone(T.map(t => t.id));
 }
 const groupTx = () => GP.done.map(id => S.tx.find(t => t.id === id)).filter(Boolean);
-const groupName = t => actOf(t) || 'Cotisation';
+// Une ligne par personne, même si elle a réglé plusieurs choses
+function groupBy(L) { const M = new Map(); for (const t of L) M.set(t.member, (M.get(t.member) || []).concat(t)); return [...M.values()]; }
+const groupName = L => { const n = new Set(L.map(t => actOf(t) || 'Cotisation')); return n.size > 1 ? 'Cotisations et activités' : [...n][0]; };
 function groupDone(ids) {
-  GP.done = ids; const L = groupTx(), a = L[0]; if (!a) return;
-  sheet('Encaissement enregistré', $t`<div class="g-done"><span>${a.mode === 'Espèces' ? 'À compter en espèces' : 'Total reçu'}</span><b>${ar(sum(L))}</b><small>${esc(groupName(a))} · ${L.length} personne(s) · ${fdate(a.date)}</small></div>
-    <div class="pick">${L.map(t => $t`<div class="prow tap" onclick="groupReceipt('${t.id}')"><span><b>${esc(callName(mById(t.member)))}</b><small>${esc(t.ref)}</small></span><b class="num good">${ar(t.amount)}</b></div>`).join('')}</div>
-    <p class="small muted">Chaque personne a son reçu numéroté : touchez un nom pour l'ouvrir et l'envoyer.</p>`,
+  GP.done = ids; const L = groupTx(), a = L[0], P = groupBy(L); if (!a) return closeModal();
+  sheet('Encaissement enregistré', $t`<div class="g-done"><span>${a.mode === 'Espèces' ? 'À compter en espèces' : 'Total reçu'}</span><b>${ar(sum(L))}</b><small>${esc($x(groupName(L)))} · ${P.length} personne(s) · ${fdate(a.date)}</small></div>
+    <div class="pick">${P.map(T => $t`<div class="prow tap" onclick="groupReceipt('${T[0].id}')"><span><b>${esc(callName(mById(T[0].member)))}</b><small>${esc(refSpan(T))}</small></span><b class="num good">${ar(sum(T))}</b></div>`).join('')}</div>
+    <p class="small muted">Chaque personne a son reçu numéroté : touchez un nom pour l'ouvrir et l'envoyer. <button type="button" class="link" onclick="delTxs(GP.done)">Tout supprimer</button></p>`,
     $t`<button class="btn sec" onclick="groupShare()">${ic('share')} Envoyer au groupe</button><button class="btn sec" onclick="printHtml(groupDoc())">${ic('print')} Imprimer</button><button class="btn pri" onclick="closeModal()">Terminer</button>`, 'stick');
 }
-function groupReceipt(id) { showReceipt(id); const h = $('#sheet .sheet-h'); if (h) h.insertAdjacentHTML('afterbegin', $t`<button class="btn sec sm" onclick="groupDone(GP.done)">‹ Liste</button>`); }
+function groupReceipt(id) { const t = S.tx.find(x => x.id === id); if (t.grp) showPay(t.grp); else showReceipt(id); const h = $('#sheet .sheet-h'); if (h) h.insertAdjacentHTML('afterbegin', $t`<button class="btn sec sm" onclick="groupDone(GP.done)">‹ Liste</button>`); }
 function groupShare() {
-  const L = groupTx(), a = L[0]; if (!a) return;
-  shareText($t`*${S.settings.name}* — ${groupName(a)}\nPaiements reçus le ${fdate(a.date)}\n\n${L.map(t => $t`• ${callName(mById(t.member))} : ${ar(t.amount)}`).join('\n')}\n\nTotal : *${ar(sum(L))}* (${L.length} personne(s))\nMerci à tous !`, 'Paiements reçus');
+  const L = groupTx(), a = L[0], P = groupBy(L); if (!a) return;
+  shareText($t`*${S.settings.name}* — ${groupName(L)}\nPaiements reçus le ${fdate(a.date)}\n\n${P.map(T => $t`• ${callName(mById(T[0].member))} : ${ar(sum(T))}`).join('\n')}\n\nTotal : *${ar(sum(L))}* (${P.length} personne(s))\nMerci à tous !`, 'Paiements reçus');
 }
 function groupDoc() {
   const L = groupTx(), a = L[0];
-  return $t`<div class="doc">${docHead('Liste des paiements reçus', $t`${esc(groupName(a))} · ${fdateL(a.date)}`)}${htbl(['N° reçu', 'Membre', 'Objet', 'Montant·'], L.map(t => [$t`<span style="font-family:monospace">${esc(t.ref)}</span>`, esc(offName(mById(t.member))), esc(t.label), ar(t.amount)]), ['Total', $t`${L.length} personne(s)`, '', ar(sum(L))])}
+  return $t`<div class="doc">${docHead('Liste des paiements reçus', $t`${esc($x(groupName(L)))} · ${fdateL(a.date)}`)}${htbl(['N° reçu', 'Membre', 'Objet', 'Montant·'], L.map(t => [$t`<span style="font-family:monospace">${esc(t.ref)}</span>`, esc(offName(mById(t.member))), esc(t.label), ar(t.amount)]), ['Total', $t`${groupBy(L).length} personne(s)`, '', ar(sum(L))])}
     <p style="margin-top:12px">${esc(a.mode)} · Entre dans : <b>${esc(accName(a.account))}</b></p><p><i>${arLettres(sum(L))}.</i></p>${docSign()}</div>`;
 }
 

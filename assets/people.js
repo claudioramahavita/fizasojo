@@ -79,11 +79,12 @@ function delPerson(id) {
     else if (!isMember(p) || memberEnd(p)) toast('Cette personne a des opérations enregistrées : elle reste dans l\'historique');
     return;
   }
-  if (!confirm($t`Retirer définitivement ${callName(p)} de l'arbre et de l'association ?`)) return;
-  S.members = S.members.filter(x => x.id !== id);
-  for (const x of S.members) { if (x.father === id) x.father = ''; if (x.mother === id) x.mother = ''; if (x.spouses) x.spouses = x.spouses.filter(s => s !== id); }
-  for (const c of [...S.collectes, ...(S.recurring || [])]) if (c.members) c.members = c.members.filter(m => m !== id);
-  save(); closeModal(); render(); toast('Personne retirée');
+  if (!confirm($t`Retirer ${callName(p)} de l'arbre et de l'association ? Vous pourrez encore annuler juste après.`)) return;
+  withUndo('Personne retirée', () => {
+    S.members = S.members.filter(x => x.id !== id);
+    for (const x of S.members) { if (x.father === id) x.father = ''; if (x.mother === id) x.mother = ''; if (x.spouses) x.spouses = x.spouses.filter(s => s !== id); }
+    for (const c of [...S.collectes, ...(S.recurring || [])]) if (c.members) c.members = c.members.filter(m => m !== id);
+  });
 }
 
 /* ---------- Liens familiaux affichés dans les fiches ---------- */

@@ -1,7 +1,7 @@
 /* ===== FIZASOJO — socle : utilitaires, données, règles de gestion ===== */
 'use strict';
 const KEY = 'asso-famille-v2';
-const DEMO_VERSION = 7;
+const DEMO_VERSION = 8;
 
 /* ---------- Utilitaires ---------- */
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -61,8 +61,8 @@ const arLettres = n => cap(isMg() ? enLettresMg(n) : enLettres(n)) + ' ariary';
 const MODES = ['Espèces', 'MVola', 'Orange Money', 'Airtel Money', 'Virement bancaire', 'Chèque'];
 const MODE_ACCOUNT = { 'Espèces': 'caisse', 'MVola': 'mobile', 'Orange Money': 'mobile', 'Airtel Money': 'mobile', 'Virement bancaire': 'banque', 'Chèque': 'banque' };
 const CATS = {
-  in: ['Cotisation', 'Activité mensuelle', 'Contribution activité', 'Don', 'Intérêts bancaires', 'Autre recette'],
-  out: ['Aide de solidarité', 'Participation de l\'association', 'Dépense d\'activité', 'Frais bancaires', 'Frais de retrait / transfert', 'Frais de déplacement', 'Frais de parking', 'Achats & fournitures', 'Transport', 'Autre dépense']
+  in: ['Cotisation', 'Activité mensuelle', 'Contribution activité', 'Don', 'Intérêts bancaires', 'Écart de caisse', 'Autre recette'],
+  out: ['Aide de solidarité', 'Participation de l\'association', 'Dépense d\'activité', 'Frais bancaires', 'Frais de retrait / transfert', 'Frais de déplacement', 'Frais de parking', 'Achats & fournitures', 'Transport', 'Écart de caisse', 'Autre dépense']
 };
 const ROLES = ['Président(e)', 'Vice-président(e)', 'Trésorier(e)', 'Secrétaire', 'Conseiller(e)', 'Membre'];
 const DEFAULT_AIDES = [
@@ -81,7 +81,7 @@ const DEFAULT_AIDES = [
 let S;
 // Enregistrement compact : les opérations et le journal répètent les mêmes mots des milliers de fois. Chaque mot n'est écrit qu'une fois,
 // ce qui laisse de la place pour beaucoup plus d'années. Les fichiers de sauvegarde et Google Drive gardent la forme complète, lisible partout.
-const WORDS = ['type', 'cat', 'label', 'date', 'member', 'mode', 'account', 'to', 'recur', 'collecte', 'aide', 'payee', 'note', 'u', 'un', 'a', 'o', 'd', 'debt', 'from'];
+const WORDS = ['type', 'cat', 'label', 'date', 'member', 'mode', 'account', 'to', 'recur', 'collecte', 'aide', 'payee', 'note', 'u', 'un', 'a', 'o', 'd', 'debt', 'from', 'grp'];
 function pack(rows) {
   const s = [], si = new Map(), w = [], wi = new Map(), coded = new Set(WORDS);
   const word = v => { if (typeof v !== 'string') return [v]; let i = wi.get(v); if (i === undefined) wi.set(v, i = w.push(v) - 1); return i; };
@@ -112,7 +112,7 @@ const otherSaved = () => { const js = localStorage.getItem(KEY); return !!js && 
 const fromOldApp = js => !!js && !js.endsWith('"packed":1}');
 function oldWindows() { const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (c && !document.hidden) c.postMessage('anciennes-fenetres'); }
 function readStore() { const js = localStorage.getItem(KEY); if (!js) return null; const d = fromText(js); if (fromOldApp(js)) oldWindows(); if (!okData(d)) throw new Error('données incomplètes'); lastJs = js; return d; }
-const tidy = () => { S.settings = Object.assign(defaultSettings(), S.settings); S.collectes ||= []; S.events ||= []; S.recurring ||= []; S.debts ||= []; };
+const tidy = () => { S.settings = Object.assign(defaultSettings(), S.settings); S.collectes ||= []; S.events ||= []; S.recurring ||= []; S.debts ||= []; S.counts ||= []; };
 function load() {
   try { S = readStore(); }
   catch { // jamais effacées : elles sont mises à part avant de continuer
@@ -158,8 +158,8 @@ let IDX = null;
 function idxReset() { IDX = null; }
 function idx() {
   if (IDX && IDX.tx === S.tx && IDX.n === S.tx.length) return IDX;
-  IDX = { tx: S.tx, n: S.tx.length, member: new Map(), recur: new Map(), collecte: new Map(), link: new Map(), debt: new Map(), ob: new Map() };
-  for (const t of S.tx) for (const f of ['member', 'recur', 'collecte', 'link', 'debt']) if (t[f]) { const l = IDX[f].get(t[f]); if (l) l.push(t); else IDX[f].set(t[f], [t]); }
+  IDX = { tx: S.tx, n: S.tx.length, member: new Map(), recur: new Map(), collecte: new Map(), link: new Map(), debt: new Map(), grp: new Map(), ob: new Map() };
+  for (const t of S.tx) for (const f of ['member', 'recur', 'collecte', 'link', 'debt', 'grp']) if (t[f]) { const l = IDX[f].get(t[f]); if (l) l.push(t); else IDX[f].set(t[f], [t]); }
   return IDX;
 }
 const txOf = (f, id) => idx()[f].get(id) || [];
@@ -299,7 +299,7 @@ function nextMonths(o, start, st, amt, date) {
 }
 // Ce que coûtent les n prochains mois (un mois déjà commencé : seulement le reste)
 const monthsCost = (o, start, st, n) => Math.max(0, rateSum(o, ymAdd(start, st.covered), n) - st.rest);
-const coverText = x => x.n ? $t`Ce paiement couvre ${x.n} mois : ${ymLabel(x.a, true)} → ${ymLabel(x.b, true)}` : $x('Paiement partiel : le mois sera complété au prochain versement');
+const coverText = x => x.n === 1 ? $t`Ce paiement couvre : ${ymLabel(x.a, true)}` : x.n ? $t`Ce paiement couvre ${x.n} mois : ${ymLabel(x.a, true)} → ${ymLabel(x.b, true)}` : $x('Paiement partiel : le mois sera complété au prochain versement');
 const partLabel = x => x.n > 1 ? `${ymFr(x.a)} → ${ymFr(x.b)} (${x.n} mois)` : x.n ? ymFr(x.a, true) : 'versement partiel';
 const cotisNext = (m, amt, date) => nextMonths(S.settings, duesStart(m), cotisStatus(m), amt, date);
 function cotisParts(m, amt, date) { const x = cotisNext(m, amt, date); return { label: x.n ? `Cotisation ${partLabel(x)}` : 'Cotisation (versement partiel)', months: x.n }; }
@@ -357,7 +357,7 @@ function obligations(m, date = today()) {
     if (rs.arrears > 0) items.push({ kind: 'Mensuelle', id: r.id, label: $t`${r.title} (${rs.monthsLate} mois)`, amount: rs.arrears });
   }
   for (const c of S.collectes) {
-    if (c.date > date && !c.open) continue;
+    if (c.closed || c.date > date) continue; // clôturée : plus de paiement attendu
     if (!collecteHas(c, m)) continue;
     const rest = c.amount - contribPaid(c, m.id, date);
     if (rest > 0) items.push({ kind: 'Activité', id: c.id, label: c.title, amount: rest, due: c.date });

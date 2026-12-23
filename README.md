@@ -42,6 +42,14 @@ La page « Trosa sy fampindramana » (Dettes et prêts) suit ce que l'associatio
 - Quand quelqu'un paie à la place de l'association, deux opérations liées sont créées avec `direct` : aucune caisse ne bouge, la dépense et la dette sont notées.
 - Les mandataires du compte (présents ou absents) servent seulement à prévenir qu'un retrait n'est pas possible : l'application ne bloque rien.
 
+## Paiement complet, comptage et réunions
+
+- **Un membre paie** (`assets/caisse.js`) : une somme est partagée entre tout ce que la personne doit. Chaque part reste une opération à part, avec son numéro ; `grp` les relie pour le reçu complet.
+- **Comptage** (`S.counts`) : l'argent compté est comparé au solde de l'application ce jour-là. Un écart se ferme quand il est expliqué, ajusté par une opération « Écart de caisse », ou quand la saisie fautive est corrigée.
+- **Réunions** (`assets/reunion.js`, `S.events`) : ordre du jour, présents et excusés, décisions, compte rendu. Une amende d'absence est une collecte ordinaire demandée aux absents.
+- **Annuler une suppression** : toute suppression passe par `withUndo()`, qui remet les fiches comme avant pendant dix secondes. Le journal garde les deux lignes.
+- **Taille du texte** : chaque taille est écrite `calc(Npx*var(--fs))`, ou `--fb` pour les grands titres et les montants.
+
 ## Plusieurs fenêtres et plusieurs appareils
 
 Deux fenêtres ouvertes sur le même appareil, ou deux appareils reliés au même Drive, ne s'écrasent jamais : leurs saisies sont réunies (`mergeData` dans `assets/sync.js`). Sur l'appareil, les données sont rangées sous une forme plus petite (`toText`, `fromText`) ; les fichiers de sauvegarde gardent la forme complète.

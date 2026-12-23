@@ -9,15 +9,15 @@ function recMonth(r, ym = ymOf(today())) {
 const recLate = (r, date = today()) => recMembers(r).filter(m => memberActive(m, date)).map(m => ({ m, st: recStatus(r, m, date) })).filter(x => x.st.arrears > 0);
 function recurringSection() {
   const list = (S.recurring || []).slice().sort((a, b) => recActive(b) - recActive(a) || a.title.localeCompare(b.title));
-  return $t`<div class="card-h" style="margin:2px 0 12px"><div><h3 style="font-size:16px">Activités mensuelles obligatoires</h3><div class="sub">Participation réclamée automatiquement chaque mois aux membres concernés</div></div><button class="btn sec sm" onclick="openRecurring()">${ic('plus')} Activité mensuelle</button></div>
+  return $t`<div class="card-h" style="margin:2px 0 12px"><div><h3 style="font-size:calc(16px*var(--fs))">Activités mensuelles obligatoires</h3><div class="sub">Participation réclamée automatiquement chaque mois aux membres concernés</div></div><button class="btn sec sm" onclick="openRecurring()">${ic('plus')} Activité mensuelle</button></div>
   <div class="grid g3 acts" style="margin-bottom:24px">${list.map(recCard).join('') || $t`<div class="card" style="grid-column:1/-1"><div class="empty">Aucune activité mensuelle. Exemples : réunion mensuelle, culte familial, caisse d'entraide…</div></div>`}</div>`;
 }
 function recCard(r) {
   const mo = recMonth(r), late = recLate(r), tot = late.reduce((s, x) => s + x.st.arrears, 0);
-  return $t`<div class="card" style="cursor:pointer" onclick="openRecurDetail('${r.id}')"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><b style="font-size:15px">${esc(r.title)}</b>${recActive(r) ? $t`<span class="pill go">Chaque mois</span>` : $t`<span class="pill ne">Arrêtée</span>`}</div>
+  return $t`<div class="card" style="cursor:pointer" onclick="openRecurDetail('${r.id}')"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><b style="font-size:calc(15px*var(--fs))">${esc(r.title)}</b>${recActive(r) ? $t`<span class="pill go">Chaque mois</span>` : $t`<span class="pill ne">Arrêtée</span>`}</div>
     <div class="small muted" style="margin:4px 0 12px">${ar(r.amount)} par membre et par mois · depuis ${ymLabel(r.start, true)}${r.end ? $t` jusqu'à ${ymLabel(r.end, true)}` : ''}</div>
     <div class="prog g"><i style="width:${mo.ms.length ? mo.ok / mo.ms.length * 100 : 0}%"></i></div>
-    <div style="display:flex;justify-content:space-between;gap:8px;margin-top:8px;font-size:13px"><span><b>${mo.ok}</b>/${mo.ms.length} ont payé ${ymLabel(ymOf(today()))}</span>${tot ? $t`<b class="bad num nowrap">${ar(tot)} en retard</b>` : $t`<span class="good">Personne en retard</span>`}</div>${late.length ? $t`<div class="small" style="margin-top:8px;line-height:1.45"><b class="bad">Pas à jour :</b> ${late.map(x => esc(callName(x.m))).join(', ')}</div>` : ''}</div>`;
+    <div style="display:flex;justify-content:space-between;gap:8px;margin-top:8px;font-size:calc(13px*var(--fs))"><span><b>${mo.ok}</b>/${mo.ms.length} ont payé ${ymLabel(ymOf(today()))}</span>${tot ? $t`<b class="bad num nowrap">${ar(tot)} en retard</b>` : $t`<span class="good">Personne en retard</span>`}</div>${late.length ? $t`<div class="small" style="margin-top:8px;line-height:1.45"><b class="bad">Pas à jour :</b> ${late.map(x => esc(callName(x.m))).join(', ')}</div>` : ''}</div>`;
 }
 function recDashLine(r) {
   const mo = recMonth(r);
@@ -50,7 +50,7 @@ function saveRecurring(id) {
 function delRecurring(id) {
   if (S.tx.some(t => t.recur === id) || S.debts.some(d => d.recur === id)) return toast('Des paiements existent : utilisez plutôt « Arrêter après le mois de »');
   if (!confirm($x('Supprimer cette activité mensuelle ?'))) return;
-  S.recurring = S.recurring.filter(r => r.id !== id); save(); closeModal(); render();
+  withUndo('Activité mensuelle supprimée', () => { S.recurring = S.recurring.filter(r => r.id !== id); });
 }
 
 /* ---------- Suivi mois par mois ---------- */
@@ -59,9 +59,9 @@ function openRecurDetail(id) {
   const lab = { paid: '✓', partial: '½', late: '!', todo: '', na: '–' }, mo = recMonth(r), late = recLate(r);
   const got = txOf('recur', id).reduce((s, x) => s + (x.type === 'in' ? x.amount : 0), 0);
   sheet(esc(r.title), $t`<div class="grid g3" style="gap:10px;margin-bottom:14px">
-      <div class="card tile" style="padding:12px"><div class="l">${cap(ymLabel(ymOf(t), true))}</div><div class="v" style="font-size:17px">${mo.ok} / ${mo.ms.length} ont payé</div></div>
-      <div class="card tile" style="padding:12px"><div class="l">Encaissé depuis le début</div><div class="v good" style="font-size:17px">${ar(got)}</div></div>
-      <div class="card tile" style="padding:12px"><div class="l">Retard cumulé</div><div class="v ${late.length ? 'bad' : ''}" style="font-size:17px">${ar(late.reduce((s, x) => s + x.st.arrears, 0))}</div></div></div>
+      <div class="card tile" style="padding:12px"><div class="l">${cap(ymLabel(ymOf(t), true))}</div><div class="v" style="font-size:calc(17px*var(--fb))">${mo.ok} / ${mo.ms.length} ont payé</div></div>
+      <div class="card tile" style="padding:12px"><div class="l">Encaissé depuis le début</div><div class="v good" style="font-size:calc(17px*var(--fb))">${ar(got)}</div></div>
+      <div class="card tile" style="padding:12px"><div class="l">Retard cumulé</div><div class="v ${late.length ? 'bad' : ''}" style="font-size:calc(17px*var(--fb))">${ar(late.reduce((s, x) => s + x.st.arrears, 0))}</div></div></div>
     <p class="small muted" style="margin-bottom:10px">${ar(r.amount)} par membre chaque mois depuis ${ymLabel(r.start, true)}${r.note ? $t` · ${esc(r.note)}` : ''}</p>
     <div class="tbl-wrap"><table class="tbl mgrid"><thead><tr><th>Membre ${y}</th>${Array.from({ length: 12 }, (_, i) => $t`<th style="text-align:center">${dloc(toDate(`${y}-${pad(i + 1)}-01`), { month: 'narrow' })}</th>`).join('')}<th class="n">Retard</th><th></th></tr></thead><tbody>
     ${rows.map(m => { const st = recStatus(r, m, t); return $t`<tr><td class="nowrap"><b>${esc(callName(m))}</b></td>${Array.from({ length: 12 }, (_, i) => { const k = recCell(r, m, `${y}-${pad(i + 1)}`, st); return $t`<td class="m"><span class="dot ${k}">${lab[k]}</span></td>`; }).join('')}

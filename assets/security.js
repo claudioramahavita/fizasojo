@@ -51,7 +51,7 @@ const pinError = (p1, p2) => !/^\d{4,6}$/.test(p1 || '') ? 'Le code doit avoir 4
 const dv = id => (($(`#${id} button.on`) || {}).dataset || {}).v;
 
 /* ---------- Journal des actions (traçabilité) ---------- */
-const LOG_MAX = 5000, AUD = { tx: 'Opération', debts: 'Dette', members: 'Personne', collectes: 'Collecte', recurring: 'Activité mensuelle', events: 'Événement' };
+const LOG_MAX = 5000, AUD = { tx: 'Opération', debts: 'Dette', members: 'Personne', collectes: 'Collecte', recurring: 'Activité mensuelle', events: 'Rendez-vous', counts: 'Comptage' };
 const logSig = (prev, e) => sha256(prev + JSON.stringify([e.at, e.u, e.un, e.a, e.o, e.ref, e.t, e.d])).slice(0, 20);
 function logAdd(a, o, ref, t, d) {
   const u = curUser(), L = (S.log ||= []);
@@ -69,12 +69,13 @@ function logMerge(entries) {
   for (const x of entries.filter(e => !have.has(logKey(e))).sort((a, b) => a.at.localeCompare(b.at))) { const L = (S.log ||= []), e = Object.assign({}, x); e.h = logSig(L.length ? L[L.length - 1].h : (S.logBase || ''), e); L.push(e); }
 }
 const yn = b => b ? 'oui' : 'non';
+const evShort = x => { const l = String(x).split('\n').join(', '); return l.length > 160 ? l.slice(0, 157) + '…' : l; };
 const FL = {
   amount: ['Montant', ar], date: ['Date', fdate], label: ['Libellé'], account: ['Caisse', accName], to: ['Vers', accName], cat: ['Nature'], payee: ['Payé à'], mode: ['Mode'], note: ['Note'], ref: ['N° de pièce'],
   name: ['Nom'], nick: ['Surnom'], phone: ['Téléphone'], role: ['Rôle'], joined: ['Inscription', fdate], left: ['Sortie', fdate], birth: ['Naissance'], death: ['Décès'], plan: ['Formule'], foyer: ['Foyer'], gender: ['Sexe'],
-  exempt: ['Exonéré de cotisation', yn], paidTo: ['Déjà payé avant l\'application, jusqu\'à', x => ymLabel(x, true)], exemptCollectes: ['Exonéré des activités', yn], deceased: ['Décédé', yn], title: ['Titre'], start: ['Début'], end: ['Fin'], place: ['Lieu'], closed: ['Clôturée', yn], scope: ['Personnes concernées'],
+  exempt: ['Exonéré de cotisation', yn], paidTo: ['Déjà payé avant l\'application, jusqu\'à', x => ymLabel(x, true)], exemptCollectes: ['Exonéré des activités', yn], deceased: ['Décédé', yn], title: ['Titre'], start: ['Début'], end: ['Fin'], place: ['Lieu'], time: ['Heure'], only: ['Personnes attendues', x => x === 'bureau' ? 'Le bureau seulement' : 'Tous les membres'], todo: ['Ordre du jour', evShort], dec: ['Décisions', evShort], here: ['Présents', x => String(x.length)], exc: ['Excusés', x => String(x.length)], closed: ['Clôturée', yn], scope: ['Personnes concernées'],
   fullName: ['Nom complet'], siege: ['Siège'], bank: ['Banque'], accountNo: ['N° de compte'], fee: ['Cotisation mensuelle', ar], rates: ['Anciens montants', x => ratesText({ rates: x })], president: ['Président'], tresorier: ['Trésorier'], rules: ['Règles des aides', () => '…'], aides: ['Barème des aides', () => '…'], lockMin: ['Verrouillage automatique (minutes)'], demo: ['Démonstration', yn], prive: ['Caché aux visiteurs', yn],
-  kind: ['Nature', x => DEBT[x] ? DEBT[x].l : x], who: ['Personne extérieure'], from: ['Reçu de'], due: ['Date prévue', fdate], signers: ['Mandataires du compte', signText], signMin: ['Signatures demandées'],
+  kind: ['Nature', x => DEBT[x] ? DEBT[x].l : x], who: ['Personne extérieure'], from: ['Reçu de'], due: ['Date prévue', fdate], signers: ['Mandataires du compte', signText], signMin: ['Signatures demandées'], fix: ['Explication de l\'écart', x => x && x.note || ''],
   pubMg: ['Présentation en malgache', () => '…'], pubFr: ['Présentation en français', () => '…'], pubWho: ['Personne à contacter'], pubTel: ['Téléphone montré aux visiteurs'], pubLink: ['Lien montré aux visiteurs'], pubNames: ['Noms montrés dans l\'arbre', x => (PUB_NAMES.find(p => p[0] === x) || PUB_NAMES[0])[1]]
 };
 function audChanges(k, a, b) {
@@ -91,11 +92,12 @@ function audChanges(k, a, b) {
 }
 const audDesc = (k, x) => k === 'tx' ? `${docTitle(x)} ${x.ref || ''} — ${x.label} — ${ar(x.amount)} (${x.type === 'tr' ? accName(x.account) + ' → ' + accName(x.to) : (x.type === 'in' ? 'entre dans ' : 'sort de ') + accName(x.account)})`
   : k === 'debts' ? `${DEBT[x.kind].l} — ${x.who || offName(mById(x.member))} — ${x.label}${x.amount ? ` — ${ar(x.amount)}` : ''}`
+  : k === 'counts' ? `Comptage : ${accName(x.acc)} — compté ${ar(x.got)}, attendu ${ar(x.exp)}`
   : k === 'members' ? `${x.member === false ? 'Personne de la famille' : 'Membre'} : ${offName(x)}`
   : k === 'collectes' ? `Collecte « ${x.title} » (${ar(x.amount)} par membre)`
-  : k === 'recurring' ? `Activité mensuelle « ${x.title} » (${ar(x.amount)} par mois)` : `Événement « ${x.title} »${x.date ? ' du ' + fdate(x.date) : ''}`;
+  : k === 'recurring' ? `Activité mensuelle « ${x.title} » (${ar(x.amount)} par mois)` : `Rendez-vous « ${x.title} »${x.date ? ' du ' + fdate(x.date) : ''}`;
 const settingsKey = () => { const s = Object.assign({}, S.settings); ['lastBackup', 'gdrive', 'demoVersion', 'reprise', 'stepsOff', 'publicPages', 'storage', 'pubOnline', 'pubLive', 'pubFile', 'fam', 'famKids'].forEach(k => delete s[k]); return JSON.stringify(s); };
-let SNAP = null, AUDIT_ON = true;
+let SNAP = null, AUDIT_ON = true, ADDED = 'Ajout'; // ADDED : « Suppression annulée » quand une fiche revient (withUndo)
 const rawSave = save, persistLog = () => { rawSave(); if (typeof syncSoon === 'function') syncSoon(); };
 function snapOf() { const o = { settings: settingsKey() }; for (const k in AUD) o[k] = new Map((S[k] || []).map(x => [x.id, JSON.stringify(x)])); return o; }
 // À chaque enregistrement : on compare avec la version précédente et on note ce qui a été ajouté, modifié ou supprimé, par qui
@@ -106,7 +108,7 @@ function auditDiff() {
   for (const k in AUD) {
     const a = SNAP[k], b = now[k];
     for (const [id, js] of b) {
-      if (!a.has(id)) { logAdd('Ajout', k, id, audDesc(k, JSON.parse(js))); stampRec(k, id, b); n++; }
+      if (!a.has(id)) { logAdd(ADDED, k, id, audDesc(k, JSON.parse(js))); stampRec(k, id, b); n++; }
       else if (a.get(id) !== js) { const d = audChanges(k, JSON.parse(a.get(id)), JSON.parse(js)); if (d) logAdd('Modification', k, id, audDesc(k, JSON.parse(js)), d); stampRec(k, id, b); n++; }
     }
     for (const [id, js] of a) if (!b.has(id)) { logAdd('Suppression', k, id, audDesc(k, JSON.parse(js))); n++; }
@@ -313,7 +315,7 @@ function openHandover() {
       <div class="small muted" style="margin:-4px 0 12px">À sa première connexion, la personne choisira son propre code.</div></div>
     <div class="field"><label>Son rôle</label><div class="chips" id="h_r"><button type="button" class="on" data-v="admin" onclick="pickChip(this)">Administrateur</button><button type="button" data-v="tresorier" onclick="pickChip(this)">Trésorier</button></div></div>
     <div class="field"><label>Et vous, ${esc(me.name)} ?</label><div class="chips" id="h_me"><button type="button" class="on" data-v="keep" onclick="pickChip(this)">Je garde mon accès</button><button type="button" data-v="lecture" onclick="pickChip(this)">Je passe en lecture seule</button><button type="button" data-v="off" onclick="pickChip(this)">Je n'ai plus accès</button></div></div>
-    <div class="alert wa">Avant de signer, comptez ensemble les espèces et vérifiez les soldes Mobile Money et banque : le procès-verbal indique ce que l'application attend dans chaque caisse.</div>`,
+    <div class="alert wa">Avant de signer, comptez ensemble les espèces et vérifiez les soldes Mobile Money et banque : le procès-verbal indique ce que l'application attend dans chaque caisse. Un comptage fait aujourd'hui avec « Compter l'argent » y est écrit tout seul.</div>`,
     $t`<button class="btn sec" onclick="closeModal()">Annuler</button><button class="btn pri" onclick="doHandover()">Passer la main</button>`, true);
 }
 function doHandover() {
@@ -328,7 +330,7 @@ function doHandover() {
     logAdd('Compte créé', 'users', t.id, `${t.name} · ${roleOf(t)} (passation)`);
   } else { t = users().find(u => u.id === sel); Object.assign(t, { role, active: true }); }
   const act = members().filter(m => memberActive(m, today())), last = k => (S.tx.filter(x => x.type === k).map(x => x.ref || '').sort().pop()) || '—';
-  const h = { id: uid(), at: new Date().toISOString(), fromName: me.name, toName: t.name, role, mine, bal: accounts().map(a => [a.name, balanceAt(undefined, a.id)]), total: balanceAt(),
+  const h = { id: uid(), at: new Date().toISOString(), fromName: me.name, toName: t.name, role, mine, bal: accounts().map(a => { const c = countsOf(a.id)[0]; return [a.name, balanceAt(undefined, a.id), ...(c && c.date === today() ? [c.got] : [])]; }), total: balanceAt(),
     members: act.length, dues: act.reduce((s, m) => s + obligations(m).total, 0), owed: owedTotal(), lent: lentTotal(), ops: S.tx.length, refs: ['in', 'out', 'tr'].map(last) };
   (S.handovers ||= []).push(h); touchData();
   if (mine === 'lecture') me.role = 'lecture'; else if (mine === 'off') me.active = false;
@@ -339,7 +341,7 @@ function handoverHtml(h) {
   const s = S.settings, d = new Date(h.at);
   return $t`<div class="doc">${docHead('Procès-verbal de passation', $t`Le ${dloc(d, { day: 'numeric', month: 'long', year: 'numeric' })} à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`)}
   <p>La gestion de l'association <b>${esc(s.name)}</b>${s.fullName ? ` (${esc(s.fullName)})` : ''} est transmise par <b>${esc(h.fromName)}</b> à <b>${esc(h.toName)}</b>, qui devient ${esc($x(UROLES[h.role].l).toLowerCase())}.</p>
-  <h4>Argent remis</h4>${htbl(['Caisse', 'Selon l\'application·', 'Compté / vérifié·'], h.bal.map(([n, b]) => [esc(n), ar(b), '']), ['Total', ar(h.total), ''])}
+  <h4>Argent remis</h4>${htbl(['Caisse', 'Selon l\'application·', 'Compté / vérifié·'], h.bal.map(([n, b, got]) => [esc(n), ar(b), got === undefined ? '' : ar(got)]), ['Total', ar(h.total), ''])}
   <h4>Situation à la date de la passation</h4>${htbl(['', 'Valeur·'], [['Membres actifs', h.members], ['Reste à encaisser auprès des membres', ar(h.dues)], ...(h.owed ? [['L\'association doit (emprunts, aides promises…)', ar(h.owed)]] : []), ...(h.lent ? [['Argent prêté, à récupérer', ar(h.lent)]] : []), ['Opérations enregistrées', h.ops], ['Dernier reçu', h.refs[0]], ['Dernier bon de sortie', h.refs[1]], ['Dernière pièce de mouvement', h.refs[2]]])}
   <p style="margin-top:12px">Sont aussi remis : carnets de reçus, chéquier, relevés bancaires, justificatifs des sorties, téléphone ou compte Mobile Money (code à changer par la personne qui reprend).</p>
   <p>Observations : ………………………………………………………………………………………………</p>
@@ -409,9 +411,9 @@ for (const [n, how] of [['excelReport', 'exporté en Excel'], ['shareReport', 'p
 
 /* ---------- Droits : chaque action vérifie le rôle de la personne connectée ---------- */
 const GUARDS = {
-  money: ['openNew', 'openGroup', 'saveGroup', 'groupDone', 'openPaidTo', 'savePaidTo', 'openCotis', 'saveCotis', 'openContrib', 'saveContrib', 'openAide', 'saveAide', 'openTx', 'saveTx', 'delTx', 'openLoan', 'openLend', 'saveLoan', 'openPayDebt', 'openRepay', 'saveRepay', 'openDebtEdit', 'saveDebtEdit', 'delDebt', 'openClose', 'closeDebt', 'reopenDebt', 'openDebtTx', 'saveDebtTx', 'openShort', 'payDone', 'shortBack', 'shortFrom', 'shortMove', 'shortLoan', 'shortAdv', 'shortLater', 'shortSave', 'openSigners', 'saveSigners', 'shareDebt', 'openRecurPay', 'saveRecurPay', 'remind', 'exportBackup', 'shareBackup', 'gdSave'],
+  money: ['openNew', 'openPay', 'savePay', 'delTxs', 'openCount', 'saveCount', 'fixCount', 'delCount', 'openGroup', 'saveGroup', 'groupDone', 'openPaidTo', 'savePaidTo', 'openCotis', 'saveCotis', 'openContrib', 'saveContrib', 'openAide', 'saveAide', 'openTx', 'saveTx', 'delTx', 'openLoan', 'openLend', 'saveLoan', 'openPayDebt', 'openRepay', 'saveRepay', 'openDebtEdit', 'saveDebtEdit', 'delDebt', 'openClose', 'closeDebt', 'reopenDebt', 'openDebtTx', 'saveDebtTx', 'openShort', 'payDone', 'shortBack', 'shortFrom', 'shortMove', 'shortLoan', 'shortAdv', 'shortLater', 'shortSave', 'openSigners', 'saveSigners', 'shareDebt', 'openRecurPay', 'saveRecurPay', 'remind', 'exportBackup', 'shareBackup', 'gdSave'],
   people: ['openPerson', 'savePerson', 'delPerson', 'openMany', 'manyContacts', 'saveMany'],
-  activities: ['openRecurring', 'saveRecurring', 'delRecurring', 'openCollecte', 'saveCollecte', 'openEvent', 'saveEvent', 'delEvent'],
+  activities: ['openRecurring', 'saveRecurring', 'delRecurring', 'openCollecte', 'saveCollecte', 'delCollecte', 'openEvent', 'saveEvent', 'delEvent', 'openRoll', 'saveRoll', 'openDec', 'saveDec', 'openFine', 'evNext'],
   admin: ['savePub', 'famNew', 'setFamKids', 'famShare', 'pubCloseAll', 'setPubNames', 'pubAsk', 'pubGo', 'pubCut', 'saveSettings', 'addAideRow', 'openSetup', 'doSetup', 'importBackup', 'askRestore', 'doRestore', 'undoRestore', 'gdRestore', 'gdPick', 'saveGdId', 'setStorage', 'gdSwitchAccount', 'stepsHide']
 };
 for (const [p, fns] of Object.entries(GUARDS)) for (const n of fns) {

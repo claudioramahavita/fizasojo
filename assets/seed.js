@@ -20,7 +20,7 @@ function seedDemo() {
   const nicks = ['Dadabe Jean', 'Mère de Gabriel', '', 'Le mignon', '', 'Fanjasoa', 'Tonton Solo', 'Petit Tiana'];
   members.forEach((m, i) => { m.nick = nicks[i]; });
   const settings = Object.assign(defaultSettings(), { demo: true, demoVersion: DEMO_VERSION, president: 'Rakoto Jean', tresorier: 'Rasoa Marie', accountNo: '•••• 4821', phone: '034 00 000 00' });
-  S = { settings, members, tx, debts: [], collectes: [], events: [], recurring: [] };
+  S = { settings, members, tx, debts: [], collectes: [], events: [], recurring: [], counts: [] };
 
   // Soldes d'ouverture
   push({ type: 'in', amount: 1800000, cat: 'Solde d\'ouverture', label: 'Solde d\'ouverture — Caisse d\'Épargne', date: `${L}-01-01`, account: 'banque', mode: 'Virement bancaire', opening: true });
@@ -129,9 +129,14 @@ function seedDemo() {
   tx.forEach(t => { t.ref = nextRef(t.type, t.date); });
   members.forEach(m => { delete m._late; delete m._mode; });
 
+  // Rendez-vous : une réunion passée avec ses présents et ses décisions, la prochaine avec son ordre du jour
+  const act = members.filter(m => m.member !== false && memberActive(m, now)), last = dayAdd(now, -9), sunday = n => { let d = dayAdd(now, n); while (toDate(d).getDay()) d = dayAdd(d, 1); return d; };
   S.events.push(
-    { id: uid(), title: 'Assemblée générale annuelle', date: `${Y + 1}-01-10`, place: 'Chez Rakoto Jean', note: 'Bilan financier et élection du bureau' },
-    { id: uid(), title: `Fête de fin d'année`, date: `${Y}-12-20`, place: 'Ambohimanarina', note: '' }
+    { id: uid(), title: 'Réunion mensuelle', date: last, time: '14:00', place: 'Chez Rakoto Jean', note: '', todo: 'Point sur les cotisations\nPréparation de la fête de fin d\'année', dec: 'Chaque foyer apporte une part de riz pour la fête\nLes cotisations en retard sont à régler avant la prochaine réunion', roll: true,
+      here: act.filter((m, i) => i % 4 !== 3).map(m => m.id), exc: act.filter((m, i) => i % 8 === 3).map(m => m.id) },
+    { id: uid(), title: 'Réunion mensuelle', date: sunday(12), time: '14:00', place: 'Chez Rakoto Jean', note: '', todo: 'Bilan de la fête de fin d\'année\nBudget de la nouvelle année\nÉlection du bureau' },
+    { id: uid(), title: 'Assemblée générale annuelle', date: `${Y + 1}-02-14`, time: '09:00', place: 'Ambohimanarina', note: 'Bilan financier et élection du bureau' }
   );
+  S.counts.push({ id: uid(), at: last + 'T13:10:00.000Z', date: last, acc: 'caisse', exp: balanceAt(last, 'caisse'), got: balanceAt(last, 'caisse'), by: 'Rasoa Marie', bills: demoBills(balanceAt(last, 'caisse')) });
   return S;
 }

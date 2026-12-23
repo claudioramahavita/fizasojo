@@ -5,13 +5,13 @@
 Pages.collectes = () => {
   const list = S.collectes.slice().sort((a, b) => (a.closed - b.closed) || b.date.localeCompare(a.date));
   return head('Activités', 'Activités mensuelles obligatoires et collectes ponctuelles de la famille', $t`<button class="btn sec" onclick="openRecurring()">${ic('repeat')} Activité mensuelle</button><button class="btn pri" onclick="openCollecte()">${ic('plus')} Collecte ponctuelle</button>`) + recurringSection() + $t`
-  <div class="card-h" style="margin:2px 0 12px"><div><h3 style="font-size:16px">Collectes ponctuelles</h3><div class="sub">Une contribution unique pour un événement : fête, famadihana, travaux, mariage…</div></div><button class="btn sec sm" onclick="openCollecte()">${ic('plus')} Collecte</button></div>
+  <div class="card-h" style="margin:2px 0 12px"><div><h3 style="font-size:calc(16px*var(--fs))">Collectes ponctuelles</h3><div class="sub">Une contribution unique pour un événement : fête, famadihana, travaux, mariage…</div></div><button class="btn sec sm" onclick="openCollecte()">${ic('plus')} Collecte</button></div>
   <div class="grid g3 acts">${list.map(c => { const st = collecteStatus(c), late = !c.closed && c.date < today() && st.payers < st.members.length, unpaid = c.closed ? [] : st.members.filter(m => contribPaid(c, m.id) < c.amount);
     const spent = txOf('collecte', c.id).filter(t => t.type === 'out').reduce((s, t) => s + t.amount, 0);
-    return $t`<div class="card" style="cursor:pointer" onclick="openCollecteDetail('${c.id}')"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><b style="font-size:15px">${esc(c.title)}</b>${c.closed ? $t`<span class="pill ne">Clôturée</span>` : late ? $t`<span class="pill ko">Échéance passée</span>` : $t`<span class="pill go">En cours</span>`}</div>
+    return $t`<div class="card" style="cursor:pointer" onclick="openCollecteDetail('${c.id}')"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><b style="font-size:calc(15px*var(--fs))">${esc(c.title)}</b>${c.closed ? $t`<span class="pill ne">Clôturée</span>` : late ? $t`<span class="pill ko">Échéance passée</span>` : $t`<span class="pill go">En cours</span>`}</div>
       <div class="small muted" style="margin:4px 0 12px">${ar(c.amount)} par membre · échéance ${fdate(c.date)}</div>
       <div class="prog g"><i style="width:${st.rate * 100}%"></i></div>
-      <div style="display:flex;justify-content:space-between;margin-top:8px;font-size:13px"><span><b>${st.payers}</b>/${st.members.length} ont payé</span><b class="num">${ar(st.received)} / ${ar(st.expected)}</b></div>
+      <div style="display:flex;justify-content:space-between;margin-top:8px;font-size:calc(13px*var(--fs))"><span><b>${st.payers}</b>/${st.members.length} ont payé</span><b class="num">${ar(st.received)} / ${ar(st.expected)}</b></div>
       ${spent ? $t`<div class="small muted" style="margin-top:6px">Dépensé pour l'activité : ${ar(spent)}</div>` : ''}${unpaid.length ? $t`<div class="small" style="margin-top:8px;line-height:1.45"><b class="bad">Pas encore payé :</b> ${unpaid.map(m => esc(callName(m))).join(', ')}</div>` : ''}</div>`; }).join('') || $t`<div class="card" style="grid-column:1/-1"><div class="empty">Aucune activité. Créez-en une pour demander une contribution aux membres (fête, famadihana, travaux, mariage…).</div></div>`}
   </div>`;
 };
@@ -19,9 +19,9 @@ function openCollecteDetail(id) {
   const c = cById(id), st = collecteStatus(c), rows = st.members.map(m => ({ m, paid: contribPaid(c, m.id) })).sort((a, b) => (a.paid >= c.amount) - (b.paid >= c.amount) || callName(a.m).localeCompare(callName(b.m)));
   const unpaid = rows.filter(r => r.paid < c.amount);
   sheet(esc(c.title), $t`<div class="grid g3" style="gap:10px;margin-bottom:14px">
-      <div class="card tile" style="padding:12px"><div class="l">Attendu</div><div class="v" style="font-size:17px">${ar(st.expected)}</div></div>
-      <div class="card tile" style="padding:12px"><div class="l">Reçu</div><div class="v good" style="font-size:17px">${ar(st.received)}</div></div>
-      <div class="card tile" style="padding:12px"><div class="l">Reste</div><div class="v ${unpaid.length ? 'bad' : ''}" style="font-size:17px">${ar(Math.max(0, st.expected - st.received))}</div></div></div>
+      <div class="card tile" style="padding:12px"><div class="l">Attendu</div><div class="v" style="font-size:calc(17px*var(--fb))">${ar(st.expected)}</div></div>
+      <div class="card tile" style="padding:12px"><div class="l">Reçu</div><div class="v good" style="font-size:calc(17px*var(--fb))">${ar(st.received)}</div></div>
+      <div class="card tile" style="padding:12px"><div class="l">Reste</div><div class="v ${unpaid.length ? 'bad' : ''}" style="font-size:calc(17px*var(--fb))">${ar(Math.max(0, st.expected - st.received))}</div></div></div>
     ${c.note ? $t`<p class="muted" style="margin-bottom:10px">${esc(c.note)}</p>` : ''}
     <table class="tbl cards slim"><thead><tr><th>Membre</th><th class="n">Versé</th><th class="n">Reste</th><th class="n"></th></tr></thead><tbody>
     ${rows.map(({ m, paid }) => $t`<tr><td class="main-cell" data-l="">${who(m)}</td><td class="n" data-l="Versé">${ar(paid)}</td><td class="n nowrap s-end" data-l="Reste">${paid >= c.amount ? $t`<span class="pill ok">Réglé</span>` : $t`<b class="bad">${ar(c.amount - paid)}</b>`}</td>
@@ -77,17 +77,7 @@ Pages.operations = () => {
     <div class="card tile"><div class="l">${ic('up')} Sorties</div><div class="v">${ar(tout)}</div><div class="d">${lout ? $t`dont ${ar(lout)} remboursés ou prêtés` : A ? $t`dont ${ar(trOut)} partis vers une autre caisse` : 'argent sorti de l\'association'}</div></div>
     <div class="card tile"><div class="l">${ic('swap')} Mouvements entre caisses</div><div class="v">${trs.length}</div><div class="d">${ar(sum(trs))} déplacés · total inchangé</div></div>
     <div class="card tile"><div class="l">${A ? 'Solde actuel' : 'Entrées − sorties'}</div><div class="v ${solde < 0 ? 'bad' : ''}">${A ? ar(solde) : arS(solde)}</div><div class="d">${A ? esc(accName(A)) : 'opérations affichées'}</div></div></div>
-  <div class="card flat-m">${txTable(shown, false, F.acc)}${list.length > shown.length ? $t`<button class="btn sec block" style="margin-top:12px" onclick="window.olim=(window.olim||60)+100;render()">Afficher plus (${list.length - shown.length} restantes)</button>` : ''}</div>`;
-};
-
-/* ---------- Agenda ---------- */
-Pages.agenda = () => {
-  const t = today(), ev = S.events.slice().sort((a, b) => a.date.localeCompare(b.date)), up = ev.filter(e => e.date >= t), past = ev.filter(e => e.date < t).reverse();
-  const item = e => { const d = toDate(e.date); return $t`<div style="display:flex;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line-2);cursor:pointer;${e.date < t ? 'opacity:.6' : ''}" onclick="openEvent('${e.id}')"><div style="width:54px;text-align:center;background:var(--gold-soft);border-radius:10px;padding:6px 0;flex:none"><div style="font-size:19px;font-weight:700">${d.getDate()}</div><div style="font-size:11px;text-transform:uppercase;color:#7a5a14">${dloc(d, { month: 'short' })} ${String(d.getFullYear()).slice(2)}</div></div><div style="min-width:0"><b>${esc(e.title)}</b><div class="small muted">${esc([e.place, e.note].filter(Boolean).map($x).join(' · '))}</div></div></div>`; };
-  return head('Agenda familial', 'Assemblées, réunions, fêtes et rendez-vous', $t`<button class="btn pri" onclick="openEvent()">${ic('plus')} Nouvel événement</button>`) + debtDates() + $t`
-  <div class="grid g2"><div class="card"><div class="card-h"><h3>À venir</h3></div>${up.map(item).join('') || $t`<div class="empty">Rien de prévu</div>`}</div>
-  <div class="card"><div class="card-h"><h3>Passés</h3></div>${past.map(item).join('') || $t`<div class="empty">Aucun</div>`}</div></div>
-  <button class="btn pri block" style="margin-top:14px" onclick="openEvent()">${ic('plus')} Nouvel événement</button>`;
+  ${countCard()}<div class="card flat-m">${txTable(shown, false, F.acc)}${list.length > shown.length ? $t`<button class="btn sec block" style="margin-top:12px" onclick="window.olim=(window.olim||60)+100;render()">Afficher plus (${list.length - shown.length} restantes)</button>` : ''}</div>`;
 };
 
 /* ---------- Paramètres & statuts ---------- */
@@ -95,7 +85,7 @@ Pages.parametres = () => {
   const s = S.settings, r = s.rules, f = (id, l, val, ph = '') => $t`<div class="field"><label for="${id}">${l}</label><input class="input" id="${id}" value="${esc($x(val))}" placeholder="${ph}"></div>`;
   const used = members().some(m => m.joined && m.joined <= today()); if (used) afterHooks.push(() => rateWire('p_fee', s.fee));
   return head('Paramètres & statuts', 'Adaptez la plateforme aux règles de votre famille', $t`<button class="btn pri" onclick="saveSettings()">${ic('save')} Enregistrer</button>`) + $t`
-  <div class="card" style="margin-bottom:16px"><div class="card-h"><div><h3>Langue de l'application</h3><div class="sub">Ce choix vaut pour cet appareil. Les données restent les mêmes : chacun peut utiliser sa langue.</div></div></div>${langChoice()}</div>
+  <div class="card" style="margin-bottom:16px"><div class="card-h"><div><h3>Langue et taille du texte</h3><div class="sub">Ces choix valent pour cet appareil. Les données restent les mêmes : chacun peut utiliser sa langue.</div></div></div><div class="f2"><div>${langChoice()}</div><div>${sizeChoice()}</div></div></div>
   <div class="grid g2">
     <div class="card"><div class="card-h"><h3>Association</h3></div>
       <div class="f2">${f('p_name', 'Nom de l\'association', s.name)}${f('p_siege', 'Siège / ville', s.siege)}</div>

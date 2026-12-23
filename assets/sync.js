@@ -143,7 +143,7 @@ const dataRev = () => (S.meta || {}).rev || 0;
 const localDirty = () => dataRev() !== ST.baseRev;
 const dsId = () => ((S.meta ||= {}).uid ||= uid());
 const realData = d => !d.settings.demo && ((d.tx || []).length > 0 || (d.members || []).length > 0);
-const sameData = (a, b) => ['tx', 'debts', 'members', 'collectes', 'recurring', 'events'].every(k => JSON.stringify(a[k] || []) === JSON.stringify(b[k] || []));
+const sameData = (a, b) => ['tx', 'debts', 'members', 'collectes', 'recurring', 'events', 'counts'].every(k => JSON.stringify(a[k] || []) === JSON.stringify(b[k] || []));
 const appProps = () => ({ famille: 'donnees', ds: dsId(), rev: String(dataRev()), par: ((curUser() || {}).name || '').slice(0, 40), appareil: devName() });
 const modalOpen = () => $('#modal').classList.contains('open');
 async function gdDataFile() {
@@ -180,7 +180,7 @@ async function gdPull(f, d) {
 
 // Plusieurs appareils ont travaillé chacun de leur côté (même sans connexion) : on réunit leurs changements fiche par fiche.
 // Base = la dernière version que cet appareil et Google Drive avaient en commun.
-const BASE_KEY = 'asso-famille-base', MERGE_KEYS = ['tx', 'debts', 'members', 'collectes', 'recurring', 'events', 'users', 'handovers'], PINF = ['salt', 'pin', 'len'];
+const BASE_KEY = 'asso-famille-base', MERGE_KEYS = ['tx', 'debts', 'members', 'collectes', 'recurring', 'events', 'counts', 'users', 'handovers'], PINF = ['salt', 'pin', 'len'];
 const QUIET = ['_at', 'lastLogin', 'lastBackup', 'gdrive', 'demoVersion', 'storage', 'publicPages', 'pubOnline', 'pubLive', 'pubFile', 'fam', 'famKids']; // champs techniques : jamais signalés
 function baseSet() { try { localStorage.setItem(BASE_KEY, toText(Object.assign({}, S, { log: undefined, savedAt: undefined, savedBy: undefined }))); } catch { localStorage.removeItem(BASE_KEY); } }
 function baseGet() { try { return fromText(localStorage.getItem(BASE_KEY)); } catch { return null; } }

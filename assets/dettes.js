@@ -318,7 +318,7 @@ const duesOf = d => { const m = !isLent(d) && !d.who && mById(d.member); return 
 function duesTx(m, max, date) {
   const L = [];
   for (const i of obligations(m).items) { const a = Math.min(max, i.amount); if (a <= 0) break; max -= a;
-    L.push(Object.assign({ type: 'in', amount: a, date, member: m.id, note: '' }, i.kind === 'Cotisation' ? Object.assign({ cat: 'Cotisation' }, cotisParts(m, a, date)) : i.kind === 'Mensuelle' ? Object.assign({ cat: 'Activité mensuelle', recur: i.id }, recParts(rById(i.id), m, a, date)) : { cat: 'Contribution activité', collecte: i.id, label: cById(i.id).title })); }
+    L.push(dueTx({ Cotisation: 'c', Mensuelle: 'r' }[i.kind] || 'k', i.id, m, a, date)); }
   return L;
 }
 let RPD = ''; // dette du formulaire de remboursement ouvert
@@ -377,8 +377,8 @@ function saveDebtEdit(id) {
   save(); render(); openDebt(id); toast('Enregistré');
 }
 function delDebt(id) {
-  const d = dById(id); if (!d || txOf('debt', id).length) return toast('Des opérations y sont liées : supprimez-les d\'abord'); if (!confirm($t`Supprimer « ${debtWho(d)} : ${ar(debtTotal(d))} » ? Cette action est définitive.`)) return;
-  S.debts = S.debts.filter(x => x.id !== id); save(); closeModal(); render(); toast('Supprimé');
+  const d = dById(id); if (!d || txOf('debt', id).length) return toast('Des opérations y sont liées : supprimez-les d\'abord'); if (!confirm($t`Supprimer « ${debtWho(d)} : ${ar(debtTotal(d))} » ? Vous pourrez encore annuler juste après.`)) return;
+  withUndo('Fiche supprimée', () => { S.debts = S.debts.filter(x => x.id !== id); });
 }
 function openClose(id) {
   const d = dById(id), n = ar(debtRest(d)), w = $t`<b>${esc(debtWho(d))}</b>`;
@@ -433,7 +433,7 @@ function debtPart(at) {
   const O = debtRows(openDebts(at), at), P = debtRows(openLent(at), at); if (!O.length && !P.length) return null;
   const due = sum(O, x => x.rest), lent = sum(P, x => x.rest), cash = balanceAt(at);
   return {
-    html: (O.length ? $t`<p><b>Ce que l'association doit</b></p>${debtBlock(O)}<p style="font-size:12px;color:#666;margin:6px 0 0">Il y a ${ar(cash)} en caisse et l'association doit ${ar(due)} : il lui reste vraiment ${ar(cash - due)}.</p>` : '') + (P.length ? $t`<p style="margin-top:10px"><b>Ce qu'on doit rendre à l'association</b></p>${debtBlock(P)}` : ''),
+    html: (O.length ? $t`<p><b>Ce que l'association doit</b></p>${debtBlock(O)}<p style="font-size:calc(12px*var(--fs));color:#666;margin:6px 0 0">Il y a ${ar(cash)} en caisse et l'association doit ${ar(due)} : il lui reste vraiment ${ar(cash - due)}.</p>` : '') + (P.length ? $t`<p style="margin-top:10px"><b>Ce qu'on doit rendre à l'association</b></p>${debtBlock(P)}` : ''),
     rows: [...(O.length ? debtXl('L\'association doit à', O) : []), ...(O.length && P.length ? [[]] : []), ...(P.length ? debtXl('Doit rendre à l\'association', P) : [])],
     text: (due ? $t`\n\n⚖️ *L'association doit : ${ar(due)}*\n${debtLines(O)}` : '') + (lent ? $t`\n\n🤲 *Argent prêté, à récupérer : ${ar(lent)}*\n${debtLines(P)}` : '')
   };

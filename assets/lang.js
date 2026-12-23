@@ -65,6 +65,7 @@ function $log(v) {
   if ((r = $match($PLOG, v, $log)) !== undefined || (r = $match($PAT, v, $x)) !== undefined) return r;
   for (const sep of [' ; ', ' · ']) if (v.includes(sep)) return v.split(sep).map($log).join(sep);
   if ((m = /^([^:→]+?) : ([\s\S]+)$/.exec(v))) return `${$x(m[1])} : ${$log(m[2])}`;
+  if (v.includes(' — ')) return v.split(' — ').map($log).join(' — ');
   if (v.includes(' → ')) return v.split(' → ').map($log).join(' → ');
   if (/^[^,]+ [−-]?\d[\d\s]*\sAr(, |$)/.test(v)) return v.split(', ').map(x => x.replace(/^(.+?)( [−-]?\d[\d\s]*\sAr)$/, (_, n, a) => $x(n) + a)).join(', ');
   if ((m = /^([\s\S]+) \(([^()]+)\)$/.exec(v))) return `${$log(m[1])} (${$log(m[2])})`;
@@ -146,7 +147,7 @@ function enLettresMg(n) {
 function langPage() {
   document.documentElement.lang = LANG; document.title = $x('FIZASOJO — Gestion de l\'association familiale');
   document.querySelectorAll('[data-al]').forEach(e => e.setAttribute('aria-label', $x(e.dataset.al)));
-  document.querySelectorAll('.side-lang').forEach(e => { e.innerHTML = langChoice(); });
+  document.querySelectorAll('.side-lang').forEach(e => { e.innerHTML = langChoice() + `<button type="button" class="a-plus" onclick="setSize((SIZE+1)%3)" title="${$x('Taille du texte')}" aria-label="${$x('Taille du texte')}">A+</button>`; });
   document.querySelectorAll('.lang-other').forEach(e => { e.textContent = isMg() ? 'FR' : 'MG'; e.setAttribute('aria-label', isMg() ? 'Passer en français' : 'Hampiasa ny teny malagasy'); e.title = isMg() ? 'Français' : 'Malagasy'; });
 }
 function setLang(l) {
@@ -155,4 +156,11 @@ function setLang(l) {
   $tpl.clear(); $memo.clear(); langPage(); closeModal(); render();
   toast(isMg() ? 'Teny malagasy no ampiasaina izao' : 'L\'application est maintenant en français');
 }
+/* ---------- Taille du texte : normal, grand ou très grand, au choix sur chaque appareil ---------- */
+const SIZE_KEY = 'asso-famille-taille', SIZES = ['Normal', 'Grand', 'Très grand'];
+let SIZE = 0; try { SIZE = Math.min(2, +localStorage.getItem(SIZE_KEY) || 0); } catch { /* mémoire refusée : taille normale */ }
+const sizeShow = () => { document.documentElement.dataset.fs = SIZE; document.querySelectorAll('.size-seg button').forEach((b, i) => { b.classList.toggle('on', i === SIZE); b.setAttribute('aria-pressed', i === SIZE); }); };
+function setSize(n) { SIZE = n; try { localStorage.setItem(SIZE_KEY, n); } catch { /* le choix dure jusqu'à la fermeture */ } sizeShow(); }
+const sizeChoice = () => $t`<div class="seg size-seg" role="group" aria-label="Taille du texte">${SIZES.map((l, i) => $t`<button type="button" class="${i === SIZE ? 'on' : ''}" aria-pressed="${i === SIZE}" onclick="setSize(${i})"><b style="font-size:${[15, 20, 25][i]}px">A</b><small>${l}</small></button>`).join('')}</div>`;
+sizeShow();
 const langChoice = () => `<div class="seg lang-seg" role="group" aria-label="Fiteny / Langue">${Object.entries(LANGS).map(([k, l]) => `<button type="button" lang="${k}" class="${k === LANG ? 'on' : ''}" aria-pressed="${k === LANG}" onclick="setLang('${k}')">${l}</button>`).join('')}</div>`;
