@@ -161,11 +161,12 @@ function debtDoc(d) {
   <div class="big">${ar(tot)}</div><p><i>${arLettres(tot)}.</i></p>${due && isLent(d) ? $t`<p>Je m'engage à rendre cette somme avant le ${due}, en une ou plusieurs fois.</p>` : due && d.kind === 'emprunt' ? $t`<p>Elle s'engage à rembourser cette somme avant le ${due}, en une ou plusieurs fois.</p>` : ''}
   <table style="margin-top:14px"><tbody>${row('Objet', $t`<b>${esc(d.label)}</b>`)}${row('Activité', esc(actOf(d)))}${row('Date', fdateL(d.date))}${row(K.due, due)}${row('Téléphone', esc(debtTel(d)))}${row('Note', esc(d.note || ''))}</tbody></table>
   ${L.length ? $t`<h4>${K.paid}</h4>${htbl(['Date', 'N° pièce', 'Montant·'], L.map(t => [fdate(t.date), esc(t.ref), ar(t.amount)]), [K.rest, '', ar(rest)])}` : ''}
-  <div class="sign" style="grid-template-columns:repeat(3,1fr);gap:18px"><div>Le Trésorier<br><b>${esc(s.tresorier)}</b></div><div>Le Président<br><b>${esc(s.president)}</b></div><div>${isLent(d) ? 'L\'Emprunteur' : d.kind === 'emprunt' ? 'Le Prêteur' : 'Le Bénéficiaire'}<br>${per}</div></div></div>`;
+  <div class="sign" style="grid-template-columns:repeat(3,1fr);gap:18px"><div>Le Trésorier<br><b>${esc(s.tresorier)}</b></div><div>Le Président<br><b>${esc(s.president)}</b></div>${signBox(isLent(d) ? 'L\'Emprunteur' : d.kind === 'emprunt' ? 'Le Prêteur' : 'Le Bénéficiaire', debtOff(d), d.sig, tot)}</div></div>`;
 }
 function debtPaper(id) {
-  sheet(debtTitle(dById(id)), $t`<div class="paper" style="padding:22px">${debtDoc(dById(id))}</div>`,
-    $t`<button class="btn sec" onclick="openDebt('${id}')">Retour</button><button class="btn pri" onclick="printHtml(debtDoc(dById('${id}')))">${ic('print')} Imprimer / PDF</button>`, true);
+  const d = dById(id), g = sigOk(d.sig);
+  sheet(debtTitle(d), $t`${sigOff(d.sig, debtTotal(d))}<div class="paper" style="padding:22px">${debtDoc(d)}</div>`,
+    $t`<button class="btn sec" onclick="openDebt('${id}')">Retour</button><button class="btn sec" onclick="${g ? `sigDel('debt','${id}')` : `openSign('${id}','debt')`}">${ic(g ? 'x' : 'pen')} ${g ? 'Retirer la signature' : 'Faire signer'}</button><button class="btn pri" onclick="printHtml(debtDoc(dById('${id}')))">${ic('print')} Imprimer / PDF</button>`, true);
 }
 
 /* ---------- Morceaux de formulaires : personne de la famille ou extérieure, activité, date prévue, effet ---------- */

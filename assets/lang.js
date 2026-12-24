@@ -75,7 +75,7 @@ function $log(v) {
   return $x(v);
 }
 // Chemin inverse : le texte français d'un libellé affiché en malgache (choix d'un bouton, libellé proposé…)
-const $fr = s => LANG === 'mg' && $BACK.has(s) ? $BACK.get(s) : s;
+const $fr = s => { const p = typeof s === 'string' ? s.replace(/\u00a0/g, ' ') : s; return LANG === 'mg' && $BACK.has(p) ? $BACK.get(p) : p; };
 // Fait un calcul en français, quelle que soit la langue affichée (textes à enregistrer dans les données)
 function inFr(fn) { const l = LANG; LANG = 'fr'; try { return fn(); } finally { LANG = l; } }
 

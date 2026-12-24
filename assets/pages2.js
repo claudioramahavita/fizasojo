@@ -58,7 +58,7 @@ Pages.aides = () => {
 Pages.operations = () => {
   const F = window.of ||= { q: '', type: '', acc: '', month: '' };
   let list = S.tx.slice().sort(newest);
-  if (F.type) list = list.filter(t => F.type === 'pret' ? isLoan(t) : t.type === F.type);
+  if (F.type) list = list.filter(t => F.type === 'pret' ? isLoan(t) : F.type === 'sans' ? noProof(t) : t.type === F.type);
   if (F.acc) list = list.filter(t => (t.account === F.acc || t.to === F.acc) && !t.direct); // une somme avancée ne passe par aucune caisse
   if (F.month) list = list.filter(t => t.date.startsWith(F.month));
   if (F.q.trim()) { const q = flat(F.q.trim()), who = new Map(S.members.map(m => [m.id, m])); list = list.filter(t => findText(t, t => `${t.ref} ${t.label} ${t.cat} ${t.mode} ${$x(t.label)} ${$x(t.cat)} ${$x(t.mode)} ${t.payee || ''} ${t.from || ''} ${t.note || ''} ${t.member && who.has(t.member) ? memberText(who.get(t.member)) : ''} ${t.amount} ${num(t.amount)}`).includes(q)); }
@@ -69,7 +69,7 @@ Pages.operations = () => {
   const shown = list.slice(0, window.olim || 60);
   return head('Opérations', $t`Toutes les entrées, sorties et mouvements entre caisses`, $t`<button class="btn sec" onclick="openReport('journal')">${ic('file')} Journal imprimable</button><button class="btn sec" onclick="openTx('tr')">${ic('swap')} Mouvement entre caisses</button><button class="btn pri" onclick="openNew()">${ic('plus')} Nouvelle opération</button>`) + $t`
   <div class="filters"><input class="input grow" type="search" placeholder="Rechercher : n° de pièce, libellé, membre, surnom…" value="${esc(F.q)}" oninput="seek(this,v=>{window.of.q=v;window.olim=0})">
-    <select class="select" onchange="window.of.type=this.value;render()">${opt('', 'Entrées, sorties et mouvements')}${opt('in', 'Entrées seulement', F.type === 'in')}${opt('out', 'Sorties seulement', F.type === 'out')}${opt('tr', 'Mouvements entre caisses', F.type === 'tr')}${opt('pret', 'Emprunts et prêts', F.type === 'pret')}</select>
+    <select class="select" onchange="window.of.type=this.value;render()">${opt('', 'Entrées, sorties et mouvements')}${opt('in', 'Entrées seulement', F.type === 'in')}${opt('out', 'Sorties seulement', F.type === 'out')}${opt('tr', 'Mouvements entre caisses', F.type === 'tr')}${opt('pret', 'Emprunts et prêts', F.type === 'pret')}${opt('sans', 'Sorties sans preuve', F.type === 'sans')}</select>
     <select class="select" onchange="window.of.acc=this.value;render()">${opt('', 'Toutes les caisses')}${accounts().map(a => opt(a.id, a.name, F.acc === a.id)).join('')}</select>
     <select class="select" onchange="window.of.month=this.value;render()">${opt('', 'Toutes les dates')}${months.map(m => opt(m, cap(ymLabel(m, true)), F.month === m)).join('')}</select></div>
   <div class="grid g4 mini" style="margin-bottom:16px">
@@ -77,7 +77,7 @@ Pages.operations = () => {
     <div class="card tile"><div class="l">${ic('up')} Sorties</div><div class="v">${ar(tout)}</div><div class="d">${lout ? $t`dont ${ar(lout)} remboursés ou prêtés` : A ? $t`dont ${ar(trOut)} partis vers une autre caisse` : 'argent sorti de l\'association'}</div></div>
     <div class="card tile"><div class="l">${ic('swap')} Mouvements entre caisses</div><div class="v">${trs.length}</div><div class="d">${ar(sum(trs))} déplacés · total inchangé</div></div>
     <div class="card tile"><div class="l">${A ? 'Solde actuel' : 'Entrées − sorties'}</div><div class="v ${solde < 0 ? 'bad' : ''}">${A ? ar(solde) : arS(solde)}</div><div class="d">${A ? esc(accName(A)) : 'opérations affichées'}</div></div></div>
-  ${countCard()}<div class="card flat-m">${txTable(shown, false, F.acc)}${list.length > shown.length ? $t`<button class="btn sec block" style="margin-top:12px" onclick="window.olim=(window.olim||60)+100;render()">Afficher plus (${list.length - shown.length} restantes)</button>` : ''}</div>`;
+  ${countCard()}${proofLine()}<div class="card flat-m">${txTable(shown, false, F.acc)}${list.length > shown.length ? $t`<button class="btn sec block" style="margin-top:12px" onclick="window.olim=(window.olim||60)+100;render()">Afficher plus (${list.length - shown.length} restantes)</button>` : ''}</div>`;
 };
 
 /* ---------- Paramètres & statuts ---------- */
@@ -106,7 +106,7 @@ Pages.parametres = () => {
     <table class="tbl cards" id="aides-tbl"><thead><tr><th>Événement</th><th>Montant (Ar)</th><th></th></tr></thead><tbody>${s.aides.map(a => $t`<tr data-id="${a.id}">${aideRow(a)}</tr>`).join('')}</tbody></table></div>
   <div class="grid g2" style="margin-top:16px">
     <div class="card"><div class="card-h"><h3>Sauvegarde des données</h3></div><p class="muted" style="margin-bottom:12px">Les données sont enregistrées dans ce navigateur. Téléchargez une sauvegarde chaque mois et gardez-la en lieu sûr (clé USB, Google Drive…). ${s.lastBackup ? $t`Dernière sauvegarde : <b>${fdate(s.lastBackup)}</b>.` : $t`<b class="bad">Aucune sauvegarde pour l'instant.</b>`}</p>
-      <div class="actions-row"><button class="btn pri" onclick="exportBackup()">${ic('save')} Télécharger une sauvegarde</button><button class="btn sec" onclick="$('#imp').click()">${ic('up')} Restaurer</button><button class="btn sec" onclick="go('sauvegarde')">${ic('cloud')} Stockage & Google Drive</button></div></div>
+      <div class="actions-row"><button class="btn pri" onclick="exportBackup()">${ic('save')} Télécharger une sauvegarde</button><button class="btn sec" onclick="openFile()">${ic('up')} Ouvrir un fichier reçu</button><button class="btn sec" onclick="go('sauvegarde')">${ic('cloud')} Stockage & Google Drive</button></div></div>
     <div class="card"><div class="card-h"><h3>Démarrage</h3></div><p class="muted" style="margin-bottom:12px">${s.demo ? 'Vous utilisez actuellement les données de démonstration.' : 'Repartir de zéro efface toutes les données de ce navigateur.'}</p>
       <div class="actions-row"><button class="btn ${s.demo ? 'gold' : 'danger'}" onclick="openSetup()">${s.demo ? 'Démarrer avec nos données' : 'Repartir de zéro'}</button></div></div></div>
   <button class="btn pri block" style="margin-top:16px" onclick="saveSettings()">${ic('save')} Enregistrer les paramètres</button>`;

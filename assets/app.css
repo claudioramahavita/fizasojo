@@ -646,3 +646,28 @@ html:is([data-fs="1"],[data-fs="2"]) :is(.who b,.who span,.prow span>b,.prow sma
 .checks .check{display:flex;align-items:flex-start;margin:0;padding:7px 0;color:var(--ink);font-size:calc(14px*var(--fs));font-weight:500}.checks .check input{flex:none;width:21px;height:21px;margin:0}.checks small{font-weight:400;font-size:calc(12.5px*var(--fs))}
 .phone{display:block;width:100%;height:min(64vh,620px);border:1px solid var(--line);border-radius:16px;background:#f4f5f7}
 .rep .check{margin:2px 0 6px}.rep p{margin:4px 0}.rep .alert{font-size:calc(13px*var(--fs))}
+
+/* ---------- Preuves, signature, clôture (preuve.js) ---------- */
+.proof{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 14px;background:#fbfbfc}
+.proof.no{border-color:#e8d49c;background:#fffaf0}
+.pf-t b,.pf-t small{display:block}.pf-t small{color:var(--muted);font-size:calc(12.5px*var(--fs));line-height:1.4;margin-top:2px}.pf-t small:empty{display:none}
+.pf-b{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.pf-l{display:flex;flex-wrap:wrap;gap:14px 12px;margin-top:10px}
+.pf-l>span{position:relative;display:block}
+.pf-l>span>button:first-child{position:relative;display:block;width:92px;height:92px;padding:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#eef0f3;cursor:pointer}
+.pf-l img,.pf-l>span>button>svg{display:block;width:100%;height:100%;object-fit:cover}.pf-l img:not([src]){visibility:hidden}
+.pf-l .ph-lost{font-size:calc(9.5px*var(--fs));padding:4px;gap:3px}.pf-l .ph-lost svg{width:18px;height:18px}
+.pf-s{border:1px solid var(--line);border-radius:10px;background:#fff;padding:6px 14px 7px;min-width:150px;max-width:230px;text-align:center}.pf-s small{display:block;color:var(--muted);font-size:calc(11px*var(--fs));line-height:1.35}
+.pf-l .pf-x{position:absolute;top:-9px;right:-9px;width:28px;height:28px;padding:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:#fff;color:var(--ink-2);box-shadow:0 1px 4px rgba(16,24,40,.16);cursor:pointer}.pf-x::after{content:"";position:absolute;inset:-7px}.pf-x svg{width:14px;height:14px}
+.pf-m{display:inline-block;vertical-align:-2px;color:var(--good)}.pf-m svg.i{width:14px;height:14px}
+.sig{display:block;height:56px;max-width:100%;margin:0 auto}.sig path{fill:none;stroke:#1d3f86;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.doc .sign .signed{padding-top:4px}.doc .sign .signed small{display:block;color:#666;font-size:calc(10px*var(--fs));line-height:1.35}
+.sg-t{background:var(--gold-soft);border-radius:10px;padding:12px 14px;margin-bottom:12px;font-size:calc(16px*var(--fs));line-height:1.45}.sg-t small{color:var(--ink-2)}
+.sig-pad{position:relative;width:100%;aspect-ratio:480/220;border:2px dashed #b9c1ce;border-radius:12px;background:#fff;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair;overflow:hidden}
+.sig-pad svg{display:block;width:100%;height:100%}.sig-pad path{fill:none;stroke:#1d3f86;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.sig-pad span{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:calc(15px*var(--fs));pointer-events:none}.sig-pad span[hidden]{display:none}
+.shut h3{display:flex;align-items:center;gap:8px}
+.pf-p{margin-top:18px}.pf-p img{display:block;max-width:100%;max-height:225mm;margin:10px auto;break-inside:avoid}
+@media (max-width:700px){.shut .card-h{flex-direction:column;align-items:flex-start;gap:12px}.actions-row .btn{white-space:normal;text-align:left;max-width:100%}}
+no-br{white-space:nowrap}
+@media screen and (max-width:440px){.doc .sign{grid-template-columns:repeat(auto-fit,minmax(calc(84px*var(--fs)),1fr))!important;gap:18px!important}}

@@ -23,8 +23,8 @@ function mOpen() {
 }
 const mDo = (mode, fn) => mOpen().then(db => new Promise((ok, ko) => { const t = db.transaction('m', mode), q = fn(t.objectStore('m')); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => ko(new Error('Mémoire de l\'appareil pleine : la photo ou la vidéo n\'a pas été gardée')); }));
 const mGet = id => mDo('readonly', s => s.get(id)), mPut = o => mDo('readwrite', s => s.put(o)), mDel = id => mDo('readwrite', s => s.delete(id)), mKeys = () => mDo('readonly', s => s.getAllKeys());
-// Photos et vidéos citées par les actualités
-function mRefs(d = S) { const out = new Map(); for (const p of d.posts || []) { (p.ph || []).forEach(x => x.id && out.set(x.id, x)); if (p.vid && p.vid.id) out.set(p.vid.id, Object.assign({ video: true }, p.vid)); } return out; }
+// Photos et vidéos citées par les actualités, photos des reçus
+function mRefs(d = S) { const out = new Map(), add = L => (L || []).forEach(x => x.id && !x.art && out.set(x.id, x)); for (const t of Array.isArray(d.tx) ? d.tx : []) if (t.pics) add(t.pics); for (const p of d.posts || []) { add(p.ph); if (p.vid && p.vid.id) out.set(p.vid.id, Object.assign({ video: true }, p.vid)); } return out; }
 const phRefs = d => [...mRefs(d).values()].filter(x => !x.video);
 
 /* ---------- Ajouter ---------- */
@@ -72,6 +72,7 @@ const mFill = (root = document) => Promise.all([...root.querySelectorAll('img[da
 }));
 // Dessins de l'exemple : aucune vraie photo dans l'application
 function phArt(n) {
+  if (n === 4) return `<svg viewBox="0 0 300 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${$x('Dessin de l\'exemple')}"><rect width="300" height="300" fill="#8a6f55"/><path d="M0 40h300M0 118h300M0 204h300M0 268h300" stroke="#7b6049" stroke-width="3"/><g transform="rotate(-4 150 150)"><path d="M72 22h156v252l-13-9-13 9-13-9-13 9-13-9-13 9-13-9-13 9-13-9-13 9-13-9-13 9z" fill="#fffdf6"/><path d="M104 48h92" stroke="#26364f" stroke-width="9"/><path d="M118 66h64" stroke="#9aa3b2" stroke-width="4"/><path d="M88 96h70M88 116h54M88 136h78M88 156h46" stroke="#8b94a5" stroke-width="5"/><path d="M184 96h28M190 116h22M178 136h34M192 156h20" stroke="#4a5670" stroke-width="5"/><path d="M88 176h124" stroke="#c9ced8" stroke-width="2" stroke-dasharray="5 4"/><path d="M88 196h40" stroke="#26364f" stroke-width="7"/><path d="M164 196h48" stroke="#26364f" stroke-width="7"/><path d="M96 238c14-22 20-18 16-2s10 6 18-6 8 14 18 4 14-10 22 0" fill="none" stroke="#27508f" stroke-width="3" stroke-linecap="round"/></g></svg>`;
   const sky = ['#f7c873,#e8825a', '#9fd3e8,#e9f4ee', '#2b3f6b,#8a5a83'][n - 1], sun = [[300, 150, 34, '#fff3cf'], [84, 74, 26, '#fff7da'], [316, 70, 20, '#fbeec6']][n - 1], hill = ['#7b4b3a', '#5f9a63', '#1d2747'][n - 1], tree = ['#4a2b24', '#5b4636', '#0f1730'][n - 1];
   const baobab = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})" fill="${tree}"><path d="M-9 0C-7-40-8-70-6-96h12C8-70 7-40 9 0z"/><path d="M-4-92c-16-6-26-6-34-14 14 2 22 2 32 6-4-10-12-14-14-22 10 6 14 12 18 18 0-10-2-14 2-24 4 10 2 14 2 24 4-6 8-12 18-18-2 8-10 12-14 22 10-4 18-4 32-6-8 8-18 8-34 14z"/><ellipse cx="-34" cy="-108" rx="13" ry="6"/><ellipse cx="34" cy="-108" rx="13" ry="6"/><ellipse cx="-18" cy="-124" rx="12" ry="6"/><ellipse cx="18" cy="-124" rx="12" ry="6"/><ellipse cx="0" cy="-132" rx="12" ry="6"/></g>`;
   const people = Array.from({ length: 7 }, (_, i) => { const x = 118 + i * 27, h = [26, 32, 22, 34, 24, 31, 20][i]; return `<g fill="${n === 2 ? ['#b8433a', '#e0a83a', '#2f6f9f', '#f3efe6', '#7a4c8f', '#d9772f', '#3f8a5d'][i] : tree}"><circle cx="${x}" cy="${246 - h}" r="6.5"/><path d="M${x - 9} 262c0-${h - 6} 2-${h - 2} 9-${h - 2}s9 4 9 ${h - 2}z"/></g>`; }).join('');
@@ -105,14 +106,21 @@ async function sendFiles(files, text) {
 /* ---------- Fichier de sauvegarde : les photos y sont, si on le veut ---------- */
 let backPh = true; // case « Avec les photos »
 const phSize = () => phRefs().reduce((s, x) => s + (x.z || 0), 0);
-const phCheck = () => { const n = phRefs().length; return n ? $t`<label class="check" style="margin-top:10px"><input type="checkbox" ${backPh ? 'checked' : ''} onchange="backPh=this.checked"> Avec les photos des actualités (${n} · ${mega(phSize())})</label>` : ''; };
+const phCheck = () => { const n = phRefs().length; return n ? $t`<label class="check" style="margin-top:10px"><input type="checkbox" ${backPh ? 'checked' : ''} onchange="backPh=this.checked"> Avec les photos (${n} · ${mega(phSize())})</label>` : ''; };
 const blob64 = async b => to64(new Uint8Array(await b.arrayBuffer()));
 // Une ligne par photo : le fichier est assemblé par morceaux, sans jamais tout tenir en mémoire deux fois
 async function backupFile(type) {
+  await verMark(); // l'autre appareil saura quelle version il a reçue (reunir.js)
   const js = backupJson(), parts = []; if (backPh) for (const x of phRefs()) { const m = await mGet(x.id).catch(() => null); if (m && m.b) parts.push((parts.length ? ',' : '') + JSON.stringify({ id: x.id, b: await blob64(m.b) })); }
   return new Blob(parts.length ? [js.slice(0, -1), ',"medias":[', ...parts, ']}'] : [js], { type });
 }
-async function mUnpack(L) { let n = 0; for (const x of Array.isArray(L) ? L : []) try { if (typeof x.id !== 'string' || !/^[\w-]{4,24}$/.test(x.id) || await mGet(x.id)) continue; await phAdd(new Blob([of64(x.b)], { type: 'image/jpeg' }), x.id, true); n++; } catch { /* photo abîmée : on garde les autres */ } if (n && page === 'actualites') render(); return n; }
+async function mUnpack(L) { // toutes les photos sont d'abord écrites (rien n'est perdu si l'application se ferme), puis leurs petites images sont préparées
+  const got = [];
+  for (const x of Array.isArray(L) ? L : []) try { if (typeof x.id !== 'string' || !/^[\w-]{4,24}$/.test(x.id) || await mGet(x.id)) continue; const b = new Blob([of64(x.b)], { type: 'image/jpeg' }); await mPut({ id: x.id, k: 'photo', b, z: b.size }); got.push(x.id); } catch { /* photo abîmée : on garde les autres */ }
+  if (got.length && page === 'actualites' && !modalOpen()) render();
+  for (const id of got) try { const m = await mGet(id); if (m && !m.s) await phAdd(m.b, id, true); } catch (e) { if (/illisible/.test($fr(e.message))) await mDel(id).catch(() => 0); }
+  return got.length;
+}
 
 /* ---------- Google Drive : une photo par fichier, envoyée une seule fois ; les autres appareils la chargent quand ils la montrent ---------- */
 const drvOn = () => ST.mode === 'drive' && navigator.onLine && tokenOk() && !S.settings.demo;
@@ -128,7 +136,7 @@ async function mFetch(id) {
   try { const f = (await gdPhotos(` and appProperties has { key='ph' and value='${id}' }`))[0]; if (f) { await phAdd(await gdBin(f.id), id, true); return await mGet(id); } } catch { /* réseau faible : on réessaiera */ }
   mMiss.set(id, Date.now()); return null;
 }
-// Après chaque synchronisation des données : envoie les photos qui manquent là-bas, retire celles qui ne sont plus dans aucune actualité
+// Après chaque synchronisation des données : envoie les photos qui manquent là-bas, retire celles qui ne servent plus nulle part
 let mBusy = false;
 async function mSync() {
   if (mBusy || !drvOn()) return; mBusy = true;
@@ -145,7 +153,8 @@ async function mSync() {
 async function mClean() {
   if (S.settings.demo || frozen) return; let gone; try { gone = JSON.parse(localStorage.getItem(GONE_KEY)) || {}; } catch { gone = {}; }
   const refs = mRefs(), t = today(), next = {};
-  for (const id of await mKeys().catch(() => [])) if (!refs.has(id)) { if (gone[id] && dayDiff(gone[id], t) > PH_KEEP) await mDel(id).catch(() => {}); else next[id] = gone[id] || t; }
+  for (const id of await mKeys().catch(() => [])) if (!refs.has(id) && !String(id).startsWith('base:')) { // base: → versions envoyées par fichier (reunir.js)
+    if (gone[id] && dayDiff(gone[id], t) > PH_KEEP) await mDel(id).catch(() => {}); else next[id] = gone[id] || t; }
   Object.keys(next).length ? localStorage.setItem(GONE_KEY, JSON.stringify(next)) : localStorage.removeItem(GONE_KEY);
 }
 window.addEventListener('load', () => setTimeout(() => mClean().catch(() => {}), 15000));

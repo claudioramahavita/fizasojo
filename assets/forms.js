@@ -81,8 +81,3 @@ const aideRow = a => $t`<td class="main-cell" data-l="Événement"><input class=
 
 /* ---------- Sauvegarde ---------- */
 function download(name, data, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
-function exportBackup() { S.settings.lastBackup = today(); save(); download(`sauvegarde-${S.settings.name.replace(/\W+/g, '-').toLowerCase()}-${today()}.json`, JSON.stringify(S, null, 1), 'application/json'); renderNav(); toast('Sauvegarde téléchargée : gardez ce fichier en lieu sûr'); }
-function importBackup(inp) {
-  const f = inp.files[0]; inp.value = ''; if (!f) return;
-  f.text().then(t => { try { const d = JSON.parse(t); if (!d.members || !d.tx || !d.settings) throw 0; if (!confirm($t`Restaurer la sauvegarde de « ${d.settings.name} » ? Les données actuelles seront remplacées.`)) return; S = d; save(); load(); closeModal(); render(); toast('Données restaurées'); } catch { toast('Ce fichier n\'est pas une sauvegarde valide'); } });
-}

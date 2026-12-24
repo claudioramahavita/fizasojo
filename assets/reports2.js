@@ -95,7 +95,7 @@ Pages.rapports = () => {
   <div class="filters">${noPeriod ? '' : $t`<select class="select" onchange="RP.preset=this.value;render()">${PRESETS.map(([k, l]) => opt(k, l, RP.preset === k)).join('')}</select>
     ${RP.preset === 'perso' ? $t`<input class="input" type="date" value="${r.p.from}" onchange="RP.from=this.value;render()"><input class="input" type="date" value="${r.p.to}" onchange="RP.to=this.value;render()">` : $t`<span class="muted small">${r.p.label}</span>`}`}${extra}
     <div class="actions-row" style="margin-left:auto"><button class="btn sec" onclick="shareReport()">${ic('msg')} WhatsApp</button><button class="btn sec" onclick="excelReport()">${ic('xls')} Excel</button><button class="btn pri" onclick="printHtml(reportDoc(lastReport))">${ic('print')} Imprimer / PDF</button></div></div>
-  <div class="paper">${reportDoc(r)}</div>`;
+  ${['synthese', 'transparence', 'controle'].includes(RP.type) ? shutCard() : ''}<div class="paper">${reportDoc(r)}</div>`;
 };
 function excelReport() { const r = lastReport; if (!r.sheets.length) return toast('Rien à exporter'); download(`${slug($x(r.title))}-${today()}.xlsx`, XL.blob(r.sheets)); toast('Fichier Excel téléchargé'); }
 function shareReport() { const r = lastReport; if (!r.text) return toast('Rien à partager'); shareText(r.text + `\n\n_${S.settings.name} · ${fdate(today())}_`, r.title, RP.type === 'releve' ? r.phone : ''); }

@@ -59,10 +59,12 @@ function seedDemo() {
   aide(3, 'deces-p', 3, 12, 'Virement bancaire');
   aide(1, 'maladie', 8, 4, 'MVola');
   aide(0, 'naissance', 10, 15, 'Espèces');
+  // Preuves : une signature et des reçus dessinés (aucune vraie photo dans l'application)
+  const recu = [{ id: 'exemple-recu', art: 4, w: 300, h: 300 }], paid = S.tx[S.tx.length - 1]; paid.sig = { n: members[0].name, at: `${paid.date}T09:30:00.000Z`, a: paid.amount, d: 'M5 65l6-30 12-28 8-2-4 24-12 38-6 14 16-28 12-12 7 4-3 12 10-6 8-12 6 2-2 12 12-12 10-2 2 10 14-12 10 2 2 10 16-10 26-6 38-8M17 91l50-8 60-2 58-8', w: 198, h: 96 };
 
   // Dépenses, frais, intérêts, dépôts en banque
-  push({ type: 'out', amount: 420000, cat: 'Dépense d\'activité', label: 'Réfection du tombeau — maçon et matériaux', date: d(Y, 9, 14), collecte: c1.id, account: 'banque', mode: 'Chèque' });
-  push({ type: 'out', amount: 95000, cat: 'Dépense d\'activité', label: 'Fête de fin d\'année — achats', date: d(Y, 12, 18), collecte: c2.id });
+  push({ type: 'out', amount: 420000, cat: 'Dépense d\'activité', label: 'Réfection du tombeau — maçon et matériaux', date: d(Y, 9, 14), collecte: c1.id, account: 'banque', mode: 'Chèque', pics: recu });
+  push({ type: 'out', amount: 95000, cat: 'Dépense d\'activité', label: 'Fête de fin d\'année — achats', date: d(Y, 12, 18), collecte: c2.id, pics: recu });
   for (const q of [3, 6, 9, 12]) for (const y of [L, Y]) push({ type: 'out', amount: 5000, cat: 'Frais bancaires', label: 'Frais de tenue de compte', date: d(y, q, 28), account: 'banque', mode: 'Virement bancaire' });
   push({ type: 'in', amount: 36000, cat: 'Intérêts bancaires', label: `Intérêts du livret ${L}`, date: `${L}-12-31`, account: 'banque', mode: 'Virement bancaire' });
   push({ type: 'out', amount: 60000, cat: 'Achats & fournitures', label: 'Registre, carnets de reçus, tampon', date: d(Y, 1, 20) });

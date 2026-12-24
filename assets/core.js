@@ -1,7 +1,7 @@
 /* ===== FIZASOJO — socle : utilitaires, données, règles de gestion ===== */
 'use strict';
 const KEY = 'asso-famille-v2';
-const DEMO_VERSION = 9;
+const DEMO_VERSION = 10;
 
 /* ---------- Utilitaires ---------- */
 const uid = () => Math.random().toString(36).slice(2, 10);

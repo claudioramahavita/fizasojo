@@ -72,6 +72,17 @@ function openMore() {
 }
 
 /* ---------- Fenêtres & messages ---------- */
+// Un guillemet, un « : » ou un « ? » ne passe jamais seul à la ligne suivante. Les champs et les listes de choix ne sont pas touchés : leur texte est une donnée
+function glue(root) {
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), L = [], ONE = /(\b(?:[A-Z]-\d{4}-\d{3,}|0\d\d \d\d \d{3} \d\d)\b)/; // n° de pièce, n° de téléphone : d'un seul tenant
+  for (let n; (n = w.nextNode());) if ((/« | [»:;?!%]/.test(n.data) || ONE.test(n.data)) && !/^(OPTION|TEXTAREA|SCRIPT|STYLE|TITLE|NO-BR)$/i.test((n.parentNode || {}).nodeName)) L.push(n);
+  for (const n of L) {
+    const t = n.data.replace(/« /g, '«\u00a0').replace(/ (?=[»:;?!%])/g, '\u00a0'), P = t.split(ONE); if (t !== n.data) n.data = t;
+    if (P.length > 1 && n.parentNode.nodeType === 1 && !/flex|grid/.test(getComputedStyle(n.parentNode).display)) n.replaceWith(...P.map((x, k) => { if (k % 2 === 0) return x; const e = document.createElement('no-br'); e.textContent = x; return e; }).filter(x => x !== ''));
+  }
+}
+new MutationObserver(L => L.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) glue(n); else if (n.nodeType === 3 && n.parentNode) glue(n.parentNode); }))).observe(document.documentElement, { childList: true, subtree: true });
+
 // wide : fenêtre large ; « stick » : large, avec les boutons toujours visibles en bas
 function sheet(title, body, foot, wide) {
   backMark(); sheetDirty = false; $('#sheet').scrollTop = 0;
@@ -379,7 +390,7 @@ const actOf = t => ((t.collecte && cById(t.collecte)) || (t.recur && rById(t.rec
 function receiptHtml(t) {
   const m = mById(t.member), s = S.settings, act = actOf(t), fl = txOf('link', t.id), lk = t.link && S.tx.find(x => x.id === t.link), from = t.from || (m ? offName(m) : ''), d = t.debt && dById(t.debt), K = d && DEBT[d.kind];
   const row = (l, val) => val ? $t`<tr><td>${l}</td><td>${val}</td></tr>` : '';
-  const sig = list => $t`<div class="sign" style="grid-template-columns:repeat(${list.length},1fr);gap:${list.length > 2 ? 18 : 40}px">${list.map(([l, n]) => $t`<div>${l}<br><b>${esc(n || '')}</b></div>`).join('')}</div>`;
+  const sig = list => $t`<div class="sign" style="grid-template-columns:repeat(${list.length},1fr);gap:${list.length > 2 ? 18 : 40}px">${list.map(([l, n, g]) => signBox(l, n, g, t.amount)).join('')}</div>`;
   let who = '', place, words, foot;
   if (t.type === 'tr') {
     who = $t`<p>De <b>${esc(accName(t.account))}</b> vers <b>${esc(accName(t.to))}</b></p>`;
@@ -390,7 +401,7 @@ function receiptHtml(t) {
     who = $t`<p>${d && isLent(d) ? 'Prêté à' : 'Payé à'} : <b>${esc(payeeOf(t) || '—')}</b></p>`;
     place = t.direct ? '' : row('Sort de', $t`<b>${esc(accName(t.account))}</b>`);
     words = 'Arrêté le présent bon à la somme de';
-    foot = sig([['Le Trésorier', s.tresorier], ['Le Président', s.president], [!d ? 'Le Bénéficiaire' : isLent(d) ? 'L\'Emprunteur' : d.kind === 'emprunt' ? 'Le Prêteur' : 'Le Bénéficiaire', payeeOf(t)]]);
+    foot = sig([['Le Trésorier', s.tresorier], ['Le Président', s.president], [!d ? 'Le Bénéficiaire' : isLent(d) ? 'L\'Emprunteur' : d.kind === 'emprunt' ? 'Le Prêteur' : 'Le Bénéficiaire', payeeOf(t), t.sig]]);
   } else {
     who = from ? $t`<p>Reçu de : <b>${esc(from)}</b></p>` : '';
     place = t.direct ? '' : row('Entre dans', $t`<b>${esc(accName(t.account))}</b>`);
@@ -407,8 +418,8 @@ function receiptHtml(t) {
 function showReceipt(id) {
   const t = S.tx.find(x => x.id === id); if (!t) return;
   const d = t.debt && dById(t.debt);
-  sheet(`${docName(t)} ${t.ref}`, $t`${ibHint()}${debtHint(t)}${payHint(t)}${d ? $t`<div class="alert wa" style="margin-top:0">${DEBT[d.kind].l} · ${esc(debtWho(d))} ${debtPill(d)} <button type="button" class="link" onclick="openDebt('${d.id}')">Voir la fiche</button></div>` : ''}<div class="paper" style="padding:22px">${receiptHtml(t)}</div>`,
-    $t`<button class="btn ghost" style="margin-right:auto" onclick="openTx('${t.type}','${t.id}')">${ic('edit')} Modifier</button><button class="btn sec" onclick="shareReceipt('${t.id}')">${ic('msg')} Envoyer par WhatsApp</button><button class="btn pri" onclick="printHtml(receiptHtml(S.tx.find(x=>x.id==='${t.id}')))">${ic('print')} Imprimer / PDF</button>`, true);
+  sheet(`${docName(t)} ${t.ref}`, $t`${ibHint()}${debtHint(t)}${payHint(t)}${d ? $t`<div class="alert wa" style="margin-top:0">${DEBT[d.kind].l} · ${esc(debtWho(d))} ${debtPill(d)} <button type="button" class="link" onclick="openDebt('${d.id}')">Voir la fiche</button></div>` : ''}${proofCard(t)}<div class="paper" style="padding:22px">${receiptHtml(t)}</div>`,
+    $t`<button class="btn ghost" style="margin-right:auto" onclick="openTx('${t.type}','${t.id}')">${ic('edit')} Modifier</button><button class="btn sec" onclick="shareReceipt('${t.id}')">${ic('msg')} Envoyer par WhatsApp</button><button class="btn pri" onclick="printReceipt('${t.id}')">${ic('print')} Imprimer / PDF</button>`, true); mFill($('#sheet'));
 }
 function shareReceipt(id) {
   const t = S.tx.find(x => x.id === id), m = mById(t.member), act = actOf(t), from = t.from || (m ? offName(m) : ''), d = t.debt && dById(t.debt), lk = t.direct && t.link && S.tx.find(x => x.id === t.link), left = d && !debtMade(d, t) && `${$x(DEBT[d.kind].rest)} : ${ar(debtAfter(d, t))}`;

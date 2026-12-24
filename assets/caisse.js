@@ -241,14 +241,14 @@ function countCard() {
 
 /* ---------- Annuler une suppression : tout revient comme avant ---------- */
 // SNAP (security.js) est la photo des données au dernier enregistrement : elle donne, sans copie en plus, l'état d'avant
-function withUndo(msg, change) {
+function withUndo(msg, change, show = () => {}) { // show : fenêtre à remontrer ensuite
   const was = SNAP, me = (curUser() || {}).id; change(); save(); const now = SNAP, back = [];
   for (const k in AUD) for (const [id, js] of was[k]) if (now[k].get(id) !== js) back.push([k, id, js, now[k].get(id)]);
-  closeModal(); render(); toast(msg, back.length && (() => {
+  closeModal(); render(); show(); toast(msg, back.length && (() => {
     if (isLocked() || (curUser() || {}).id !== me) return; // verrouillée, ou une autre personne connectée entre-temps
     for (const [k, id, js, to] of back) { const L = (S[k] ||= []), i = L.findIndex(x => x.id === id); if (i < 0) L.push(JSON.parse(js)); else if (JSON.stringify(L[i]) === to) L[i] = JSON.parse(js); } // changée entre-temps : on n'y touche pas
     for (const k of new Set(back.map(b => b[0]))) { const o = new Map([...was[k].keys()].map((id, i) => [id, i])), at = x => o.has(x.id) ? o.get(x.id) : 1e9; S[k].sort((a, b) => at(a) - at(b)); } // même ordre qu'avant
-    ADDED = 'Suppression annulée'; try { save(); } finally { ADDED = 'Ajout'; } render(); toast('Annulé : tout est revenu comme avant');
+    ADDED = 'Suppression annulée'; try { save(); } finally { ADDED = 'Ajout'; } render(); if (modalOpen()) show(); toast('Annulé : tout est revenu comme avant');
   }));
 }
 // Plusieurs paiements faits ensemble (reçu complet, encaissement de plusieurs personnes)

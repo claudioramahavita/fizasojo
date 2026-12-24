@@ -30,7 +30,7 @@ const UROLES = {
   secretaire: { l: 'Secrétaire', d: 'Gérer les membres, l\'arbre familial, les activités et l\'agenda, sans toucher à l\'argent', p: ['people', 'activities'] },
   lecture: { l: 'Lecture seule', d: 'Tout consulter, imprimer et partager les rapports, sans rien modifier', p: [] }
 };
-const PERM_L = { money: 'gérer l\'argent ou les sauvegardes', people: 'modifier les membres et l\'arbre', activities: 'modifier les activités, l\'agenda et les actualités', echo: 'réagir ou commenter', admin: 'changer les paramètres, les comptes ou le stockage' };
+const PERM_L = { money: 'gérer l\'argent ou les sauvegardes', people: 'modifier les membres et l\'arbre', activities: 'modifier les activités, l\'agenda et les actualités', echo: 'réagir ou commenter', join: 'réunir les données de deux appareils', admin: 'changer les paramètres, les comptes ou le stockage' };
 const SKEY = 'asso-famille-session', WKEY = 'asso-famille-attente';
 let SESSION = (() => { try { return JSON.parse(sessionStorage.getItem(SKEY)) || {}; } catch { return {}; } })();
 function setSession(o) { SESSION = o; if (o.id || o.visitor) sessionStorage.setItem(SKEY, JSON.stringify(o)); else sessionStorage.removeItem(SKEY); }
@@ -42,7 +42,7 @@ const curUser = () => activeUsers().find(u => u.id === SESSION.id) || null;
 const isVisitor = () => hasUsers() && !curUser() && !!SESSION.visitor && pubOn().includes(HERE);
 const isLocked = () => hasUsers() && !curUser() && !isVisitor();
 const roleOf = u => (UROLES[u && u.role] || UROLES.lecture).l;
-function can(p) { if (!hasUsers()) return !atDoor(); const u = curUser(); return !!u && (p === 'echo' || (UROLES[u.role] || UROLES.lecture).p.includes(p)); } // echo : réagir et commenter, permis à tout compte
+function can(p) { if (!hasUsers()) return !atDoor(); const u = curUser(); const P = u && (UROLES[u.role] || UROLES.lecture).p; return !!u && (p === 'echo' || p === 'join' && P.length > 0 || P.includes(p)); } // echo : réagir et commenter, permis à tout compte ; join : échanger des fichiers entre appareils, permis à qui saisit
 function denied(p) { if (isLocked() || atDoor()) return render(); toast(isVisitor() ? 'Consultation seule : connectez-vous pour modifier' : $t`Votre compte (${roleOf(curUser())}) ne permet pas de ${PERM_L[p]}`); }
 const pinHash = (pin, salt) => { let h = salt + '|' + pin; for (let i = 0; i < 1000; i++) h = sha256(h + salt); return h; };
 function setPin(u, pin) { u.salt = uid() + uid(); u.pin = pinHash(pin, u.salt); u.len = pin.length; }
@@ -77,13 +77,14 @@ const FL = {
   fullName: ['Nom complet'], siege: ['Siège'], bank: ['Banque'], accountNo: ['N° de compte'], fee: ['Cotisation mensuelle', ar], rates: ['Anciens montants', x => ratesText({ rates: x })], president: ['Président'], tresorier: ['Trésorier'], rules: ['Règles des aides', () => '…'], aides: ['Barème des aides', () => '…'], lockMin: ['Verrouillage automatique (minutes)'], demo: ['Démonstration', yn], prive: ['Caché aux visiteurs', yn],
   text: ['Texte', evShort], see: ['Qui peut voir', x => (SEES[x] || [x])[0]], tone: ['Nature de la nouvelle', x => TONES[x] || x], speaker: ['Orateur'], occ: ['Occasion'], url: ['Lien'], ph: ['Photos', x => String(x.length)], vid: ['Vidéo', () => 'ajoutée'], q: ['Réponses possibles', x => evShort(x.join(', '))], until: ['Réponses jusqu\'au', fdate], pin: ['En haut de la page', yn], noc: ['Commentaires fermés', yn], anon: ['Choix cachés', yn],
   kind: ['Nature', x => DEBT[x] ? DEBT[x].l : (POSTS[x] || [x])[0]], who: ['Personne extérieure'], from: ['Reçu de'], due: ['Date prévue', fdate], signers: ['Mandataires du compte', signText], signMin: ['Signatures demandées'], fix: ['Explication de l\'écart', x => x && x.note || ''],
+  pics: ['Photos du reçu', x => String(x.length)], sig: ['Signature', x => x.n], shut: ['Comptes clos jusqu\'au', x => fdate(x.to)],
   payMv: ['Numéro MVola où payer'], payOm: ['Numéro Orange Money où payer'], payAm: ['Numéro Airtel Money où payer'], payName: ['Nom des comptes Mobile Money'],
   pubMg: ['Présentation en malgache', () => '…'], pubFr: ['Présentation en français', () => '…'], pubWho: ['Personne à contacter'], pubTel: ['Téléphone montré aux visiteurs'], pubLink: ['Lien montré aux visiteurs'], pubNames: ['Noms montrés dans l\'arbre', x => (PUB_NAMES.find(p => p[0] === x) || PUB_NAMES[0])[1]]
 };
 function audChanges(k, a, b) {
   const out = new Set();
   for (const f of new Set([...Object.keys(a), ...Object.keys(b)])) {
-    if (JSON.stringify(a[f]) === JSON.stringify(b[f])) continue;
+    if (JSON.stringify(a[f]) === JSON.stringify(b[f]) || (a[f] ?? '') === '' && (b[f] ?? '') === '') continue; // rien écrit avant, rien écrit après
     if (['father', 'mother', 'spouses'].includes(f)) { out.add('liens familiaux'); continue; }
     const L = f === 'member' ? (k === 'members' ? ['Membre de l\'association', x => x === false ? 'non' : 'oui'] : ['Personne', x => callName(mById(x))]) : FL[f];
     if (!L) { if (['collecte', 'recur'].includes(f)) out.add('activité liée'); continue; }
@@ -100,7 +101,7 @@ const audDesc = (k, x) => k === 'tx' ? `${docTitle(x)} ${x.ref || ''} — ${x.la
   : k === 'members' ? `${x.member === false ? 'Personne de la famille' : 'Membre'} : ${offName(x)}`
   : k === 'collectes' ? `Collecte « ${x.title} » (${ar(x.amount)} par membre)`
   : k === 'recurring' ? `Activité mensuelle « ${x.title} » (${ar(x.amount)} par mois)` : `Rendez-vous « ${x.title} »${x.date ? ' du ' + fdate(x.date) : ''}`;
-const settingsKey = () => { const s = Object.assign({}, S.settings); ['lastBackup', 'gdrive', 'demoVersion', 'reprise', 'stepsOff', 'publicPages', 'storage', 'pubOnline', 'pubLive', 'pubFile', 'fam', 'famKids', 'buAt'].forEach(k => delete s[k]); return JSON.stringify(s); };
+const settingsKey = () => { const s = Object.assign({}, S.settings); ['_at', 'lastBackup', 'gdrive', 'demoVersion', 'reprise', 'stepsOff', 'publicPages', 'storage', 'pubOnline', 'pubLive', 'pubFile', 'fam', 'famKids', 'buAt'].forEach(k => delete s[k]); return JSON.stringify(s); };
 let SNAP = null, AUDIT_ON = true, ADDED = 'Ajout'; // ADDED : « Suppression annulée » quand une fiche revient (withUndo)
 const rawSave = save, persistLog = () => { rawSave(); if (typeof syncSoon === 'function') syncSoon(); };
 function snapOf() { const o = { settings: settingsKey() }; for (const k in AUD) o[k] = new Map((S[k] || []).map(x => [x.id, JSON.stringify(x)])); return o; }
@@ -110,7 +111,7 @@ const stampRec = (k, id, photo) => { if (k === 'echos') return; const r = (S[k] 
 // Réactions et choix : enregistrés, mais sans ligne au journal. Commentaires partis ou revenus avec leur publication : la ligne de la publication suffit
 const echoLoud = (js, posts) => { const e = JSON.parse(js); return e.k === 'c' && posts.has(e.post); };
 function auditDiff() {
-  const now = snapOf(); let n = 0;
+  let now = snapOf(), n = 0; if (shutFix(now)) now = snapOf(); // comptes clos : ce qui est avant la date de clôture revient comme avant (preuve.js)
   for (const k in AUD) {
     const a = SNAP[k], b = now[k];
     for (const [id, js] of b) {
@@ -119,7 +120,7 @@ function auditDiff() {
     }
     for (const [id, js] of a) if (!b.has(id)) { if (k !== 'echos' || echoLoud(js, now.posts)) logAdd('Suppression', k, id, audDesc(k, JSON.parse(js))); n++; }
   }
-  if (SNAP.settings !== now.settings) { logAdd('Modification', 'settings', '', 'Paramètres et statuts de l\'association', audChanges('settings', JSON.parse(SNAP.settings), JSON.parse(now.settings))); n++; }
+  if (SNAP.settings !== now.settings) { logAdd('Modification', 'settings', '', 'Paramètres et statuts de l\'association', audChanges('settings', JSON.parse(SNAP.settings), JSON.parse(now.settings))); S.settings._at = new Date().toISOString(); n++; }
   return n > 0 && now;
 }
 // Un changement de données (et non une simple connexion) : utile pour savoir quoi envoyer sur Google Drive
@@ -417,11 +418,12 @@ for (const [n, how] of [['excelReport', 'exporté en Excel'], ['shareReport', 'p
 
 /* ---------- Droits : chaque action vérifie le rôle de la personne connectée ---------- */
 const GUARDS = {
-  money: ['openNew', 'openPay', 'savePay', 'delTxs', 'openCount', 'saveCount', 'fixCount', 'delCount', 'openGroup', 'saveGroup', 'groupDone', 'openPaidTo', 'savePaidTo', 'openCotis', 'saveCotis', 'openContrib', 'saveContrib', 'openAide', 'saveAide', 'openTx', 'saveTx', 'delTx', 'openLoan', 'openLend', 'saveLoan', 'openPayDebt', 'openRepay', 'saveRepay', 'openDebtEdit', 'saveDebtEdit', 'delDebt', 'openClose', 'closeDebt', 'reopenDebt', 'openDebtTx', 'saveDebtTx', 'openShort', 'payDone', 'shortBack', 'shortFrom', 'shortMove', 'shortLoan', 'shortAdv', 'shortLater', 'shortSave', 'openSigners', 'saveSigners', 'shareDebt', 'openRecurPay', 'saveRecurPay', 'remind', 'seePage', 'sharePage', 'pageCopy', 'openTour', 'tourSend', 'openInbox', 'ibPaste', 'ibRead', 'ibIs', 'ibDecl', 'ibPay', 'ibAide', 'ibTx', 'declGo', 'openBulletin', 'buSee', 'buSend', 'buCopy', 'buSkip', 'exportBackup', 'shareBackup', 'gdSave'],
+  money: ['openNew', 'openPay', 'savePay', 'delTxs', 'openCount', 'saveCount', 'fixCount', 'delCount', 'openGroup', 'saveGroup', 'groupDone', 'openPaidTo', 'savePaidTo', 'openCotis', 'saveCotis', 'openContrib', 'saveContrib', 'openAide', 'saveAide', 'openTx', 'saveTx', 'delTx', 'openLoan', 'openLend', 'saveLoan', 'openPayDebt', 'openRepay', 'saveRepay', 'openDebtEdit', 'saveDebtEdit', 'delDebt', 'openClose', 'closeDebt', 'reopenDebt', 'openDebtTx', 'saveDebtTx', 'openShort', 'payDone', 'shortBack', 'shortFrom', 'shortMove', 'shortLoan', 'shortAdv', 'shortLater', 'shortSave', 'openSigners', 'saveSigners', 'shareDebt', 'openRecurPay', 'saveRecurPay', 'remind', 'seePage', 'sharePage', 'pageCopy', 'openTour', 'tourSend', 'openInbox', 'ibPaste', 'ibRead', 'ibIs', 'ibDecl', 'ibPay', 'ibAide', 'ibTx', 'declGo', 'openBulletin', 'buSee', 'buSend', 'buCopy', 'buSkip', 'pfAdd', 'pfDel', 'openPhotoFor', 'pfPick', 'openSign', 'saveSign', 'sigDel', 'gdSave'],
+  join: ['openFile', 'importBackup', 'askRestore', 'askJoin', 'doJoin', 'joinSame', 'exportBackup', 'shareBackup'],
   people: ['openPerson', 'savePerson', 'delPerson', 'openMany', 'manyContacts', 'saveMany'],
   activities: ['openRecurring', 'saveRecurring', 'delRecurring', 'openCollecte', 'saveCollecte', 'delCollecte', 'openEvent', 'saveEvent', 'delEvent', 'openRoll', 'saveRoll', 'openDec', 'saveDec', 'openFine', 'evNext', 'openPost', 'savePost', 'delPost', 'postFiles', 'postVideo', 'openReplies', 'repPaste', 'repRead', 'repTake', 'repAll', 'repDone', 'repPut', 'repDrop', 'repIs'],
   echo: ['react', 'vote', 'saveComment', 'delEcho', 'askMe', 'saveMe'],
-  admin: ['savePub', 'famNew', 'setFamKids', 'famShare', 'pubCloseAll', 'setPubNames', 'pubAsk', 'pubGo', 'pubCut', 'saveSettings', 'addAideRow', 'openSetup', 'doSetup', 'importBackup', 'askRestore', 'doRestore', 'undoRestore', 'gdRestore', 'gdPick', 'saveGdId', 'setStorage', 'gdSwitchAccount', 'stepsHide']
+  admin: ['savePub', 'famNew', 'setFamKids', 'famShare', 'pubCloseAll', 'setPubNames', 'pubAsk', 'pubGo', 'pubCut', 'saveSettings', 'addAideRow', 'openSetup', 'doSetup', 'askReplace', 'doRestore', 'undoRestore', 'gdRestore', 'gdPick', 'saveGdId', 'setStorage', 'gdSwitchAccount', 'stepsHide', 'openClosing', 'saveClosing', 'openReopen', 'saveReopen']
 };
 for (const [p, fns] of Object.entries(GUARDS)) for (const n of fns) {
   const f = window[n]; if (typeof f !== 'function') continue;

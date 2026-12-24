@@ -69,9 +69,17 @@ La page « Vaovao » (Actualités) réunit les nouvelles, les événements, les 
 - **Tournée des rappels** (`openTour`) : un message par personne, avec le lien vers sa page. La date du dernier rappel est gardée dans `rem`.
 - **Partager vers l'application** : sur Android, un message, une photo ou une sauvegarde partagé depuis une autre application arrive par `share_target` (`manifest.webmanifest`, `shared` dans `sw.js`, `shareIn` dans `assets/membre.js`). Le contenu ne quitte pas l'appareil.
 
+## Preuves, contrôle et clôture
+
+- **Preuves** (`assets/preuve.js`) : une opération peut garder jusqu'à quatre photos (`t.pics`) et la signature au doigt de la personne payée (`t.sig`, un tracé de moins de 1 000 caractères). Une signature dit la somme signée : si le montant change ensuite, la pièce le signale. Les photos sont rangées avec celles des actualités, dans la mémoire des photos de l'appareil, et partent dans le fichier de sauvegarde.
+- **Rapport de contrôle** (`Rep.controle`) : chaque sortie et sa preuve, les opérations changées ou supprimées après coup, les comptages, et l'état du journal.
+- **Clôture** (`S.settings.shut`) : ce qui est daté d'avant la clôture ne peut plus être changé. `shutFix()` le remet comme avant à chaque enregistrement, quel que soit l'écran utilisé. On peut encore ajouter une preuve, pas en retirer. Si une réunion de deux appareils change un solde clos, l'application le dit (`shutDrift`).
+
 ## Plusieurs fenêtres et plusieurs appareils
 
-Deux fenêtres ouvertes sur le même appareil, ou deux appareils reliés au même Drive, ne s'écrasent jamais : leurs saisies sont réunies (`mergeData` dans `assets/sync.js`). Sur l'appareil, les données sont rangées sous une forme plus petite (`toText`, `fromText`) ; les fichiers de sauvegarde gardent la forme complète.
+**Sans Google** (`assets/reunir.js`) : un fichier de sauvegarde venu d'un autre appareil de l'association est réuni avec les saisies d'ici, au lieu de les remplacer. Chaque fichier porte le nom de sa version (`meta.ver`, `meta.seen`) et l'appareil garde une copie des versions envoyées (`base:…`, dans la mémoire des photos) : on sait ainsi ce que chacun a changé. Sans version commune, le journal des actions dit ce qui a été supprimé et quelle modification est la plus récente. Le résultat ne dépend pas de l'appareil qui réunit.
+
+**Avec Google Drive, ou deux fenêtres.** Deux fenêtres ouvertes sur le même appareil, ou deux appareils reliés au même Drive, ne s'écrasent jamais : leurs saisies sont réunies (`mergeData` dans `assets/sync.js`). Sur l'appareil, les données sont rangées sous une forme plus petite (`toText`, `fromText`) ; les fichiers de sauvegarde gardent la forme complète.
 
 ## Langues
 

@@ -245,14 +245,15 @@ async function shareIn(keep = true) {
   } catch { return; }
   if (!keep || (!text.trim() && !files.length)) return;
   const pics = files.filter(f => /^image\//.test(f.type)), doc = files.find(f => !/^(image|video)\//.test(f.type));
-  if (doc) { const t = await doc.text(); try { const d = JSON.parse(t); if (d.members && d.tx && d.settings) return can('admin') ? askRestore(d, `fichier « ${doc.name} »`) : denied('admin'); } catch { /* un texte, pas une sauvegarde */ } text ||= t.slice(0, 20000); }
+  if (doc) { const t = await doc.text(); try { const d = JSON.parse(t); if (d.members && d.tx && d.settings) return askRestore(d, `fichier « ${doc.name} »`); } catch { /* un texte, pas une sauvegarde */ } text ||= t.slice(0, 20000); }
   if (pics.length || files.some(f => /^video\//.test(f.type))) return shareMedia(files, text);
   if (/#r=[\w-]{8,}/.test(text)) { if (page !== 'actualites') go('actualites'); return openInbox(text); }
   if (/#p=[\w-]{8,}/.test(text) || smsRead(text).length) return openInbox(text);
   if (can('activities')) { openPost(); const e = $('#o_x') || $('#sheet textarea'); if (e) { e.value = text.trim().slice(0, 3000); e.dispatchEvent(new Event('input', { bubbles: true })); } }
 }
-// Des photos partagées : une nouvelle à publier, avec ces photos
-function shareMedia(files, text) {
+// Des photos partagées : la preuve d'une dépense (preuve.js), ou une nouvelle à publier avec ces photos
+function shareMedia(files, text, news) {
+  if (!news && can('money') && files.every(f => /^image\//.test(f.type))) return openPhotoFor(files, text);
   if (!can('activities')) return denied('activities'); openPost(); const e = $('#sheet textarea'); if (e && text.trim()) e.value = text.trim().slice(0, 3000);
   setTimeout(() => { const vid = files.find(f => /^video\//.test(f.type)), P = files.filter(f => /^image\//.test(f.type)); if (P.length) postFiles({ files: P, value: '' }); else if (vid) postVideo({ files: [vid], value: '' }); }, 60);
 }
