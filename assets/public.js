@@ -244,7 +244,7 @@ function pubHtml(d, c) {
   ${contact ? sec('contact', 'Nous contacter', $t`<div class="w-cont"><div>${d.who ? $t`<b>${esc(d.who)}</b>` : ''}<p>Une question, une nouvelle à partager ? Écrivez-nous.</p></div><div class="w-cta">${d.tel ? $t`<a class="pri" href="tel:${esc(d.tel.replace(/[^\d+]/g, ''))}">${ic('call')} ${esc(d.tel)}</a>` : ''}${wa ? $t`<a href="https://wa.me/${wa}" target="_blank" rel="noopener">${ic('msg')} WhatsApp</a>` : ''}${d.link ? $t`<a href="${esc(d.link)}" target="_blank" rel="noopener nofollow">${ic('globe')} ${esc(pubHost(d.link))}</a>` : ''}</div></div>`, '', 'w-sand') : ''}
   <footer class="w-foot"><div class="w-in"><div class="w-fb"><div class="logo">${esc(orgInitials())}</div><div><b>${esc(d.name)}</b><span>${esc(d.full)}</span></div></div>
     <div class="w-cta"><button onclick="pubShare()">${ic('share')} Partager cette page</button>${c.install ? $t`<button onclick="openInstall()">${ic('phone')} Installer sur ce téléphone</button>` : ''}<button onclick="enterApp()">${ic('lock')} Espace membres</button></div>
-    <p>Cette page montre seulement ce que l'association a choisi de partager.${d.day && c.from === 'ligne' ? ` ${navigator.onLine ? $t`Informations du ${fdate(d.day)}.` : $t`Hors connexion : informations du ${fdate(d.day)}.`}` : ''}</p></div></footer>`;
+    <p>Cette page montre seulement ce que l'association a choisi de partager.${d.day && c.from === 'ligne' ? ` ${navigator.onLine ? $t`Informations du ${fdate(d.day)}.` : $t`Hors connexion : informations du ${fdate(d.day)}.`}` : ''}</p><p><a href="confidentialite.html">Confidentialité</a></p></div></footer>`;
 }
 // k : t pour l'arbre, p pour les nouvelles ; body : ce que tout le monde voit déjà
 function famHtml(d, c, k, body) {
@@ -321,7 +321,7 @@ function memberDoor() {
     <div class="stores" style="grid-template-columns:1fr">${b('flag', 'Démarrer avec nos données', 'Première fois : l\'association, la cotisation, puis votre compte avec un code PIN', 'openSetup()')}${b('up', 'Reprendre une sauvegarde', 'Vous avez reçu le fichier d\'un autre téléphone ou ordinateur', 'openFile()')}${b('cloud', 'Relier à Google Drive', 'Les données de l\'association y sont déjà', "setEntry('exemple');go('sauvegarde')")}${b('eye', 'Voir un exemple', 'Découvrir l\'application avec une famille inventée', "setEntry('exemple');go('dashboard')")}</div>`, '');
 }
 const leaveExample = () => { famLeave(); setEntry(''); PUBV = 'ici'; go('bienvenue'); };
-const pubUrl = () => /^https:/.test(location.protocol) ? location.origin + location.pathname.replace(/(index|valio|kaonty)\.html$/, '') : SITE.url;
+const pubUrl = () => /^https:/.test(location.protocol) ? location.origin + location.pathname.replace(/(index|valio|kaonty|confidentialite)\.html$/, '') : SITE.url;
 async function pubCopy(text, msg) {
   try { await navigator.clipboard.writeText(text); } catch { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
   toast(msg);

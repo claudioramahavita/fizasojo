@@ -98,23 +98,33 @@ function gdLoad() {
 // Ouvre la fenêtre Google (uniquement après un geste de l'utilisateur : un bouton) ; le jeton dure une heure
 function gdToken(prompt) {
   if (!prompt && tokenOk()) return Promise.resolve(GD.token);
-  const cid = gd().clientId; if (!cid) return Promise.reject(new Error('Collez d\'abord l\'identifiant Google (page Stockage & sauvegarde)'));
+  const t0 = Date.now(), cid = gd().clientId; if (!cid) return Promise.reject(new Error('Collez d\'abord l\'identifiant Google (page Stockage & sauvegarde)'));
   if (!gdOriginOk()) return Promise.reject(new Error('Google Drive demande une adresse en https : ouvrez l\'application à son adresse en ligne'));
   return gdLoad().then(() => new Promise((ok, ko) => {
+    // Le navigateur n'ouvre une fenêtre que juste après un toucher : si Google a mis longtemps à charger (réseau lent), il faut toucher encore une fois
+    if (Date.now() - t0 > 1000 && navigator.userActivation && !navigator.userActivation.isActive) return ko(new Error('Google est prêt : touchez encore une fois'));
     if (!GD.client || GD.cid !== cid) {
       GD.client = google.accounts.oauth2.initTokenClient({ client_id: cid, scope: 'https://www.googleapis.com/auth/drive.file', callback: r => GD.cb(r), error_callback: e => GD.ecb(e) });
       GD.cid = cid;
     }
-    const to = setTimeout(() => ko(new Error('Connexion à Google trop longue : réessayez')), 120000);
+    // La première fois, choisir le compte et taper son mot de passe prend du temps ; une réponse qui arrive après la limite sert quand même
+    let late = false; const to = setTimeout(() => { late = true; ko(new Error('Connexion à Google trop longue : réessayez')); }, ST.email ? 120000 : 300000);
     GD.cb = r => {
-      clearTimeout(to); if (r.error) return ko(new Error($t`Google : ${r.error_description || r.error}`));
-      GD.token = r.access_token; GD.exp = Date.now() + (r.expires_in || 3600) * 1000; sessionStorage.setItem(GK, JSON.stringify({ token: GD.token, exp: GD.exp })); ok(GD.token);
+      clearTimeout(to); if (late && prompt) return; if (r.error) return ko(new Error(gdWhy(r.error) || $t`Google : ${r.error_description || r.error}`));
+      GD.token = r.access_token; GD.exp = Date.now() + (r.expires_in || 3600) * 1000; sessionStorage.setItem(GK, JSON.stringify({ token: GD.token, exp: GD.exp })); ok(GD.token); if (late) syncNow(false);
     };
-    GD.ecb = e => { clearTimeout(to); ko(new Error(e && e.type === 'popup_closed' ? 'Connexion à Google annulée' : 'Connexion à Google impossible (fenêtre bloquée ?)')); };
+    GD.ecb = e => { clearTimeout(to); ko(new Error(e && e.type === 'popup_closed' ? ST.email ? 'Connexion à Google annulée' : 'Connexion à Google annulée. Si Google a montré une erreur, son explication est plus bas sur la page Stockage & sauvegarde' : 'La fenêtre de Google n\'a pas pu s\'ouvrir : touchez encore une fois, ou autorisez les fenêtres pop-up pour cette adresse')); };
     const o = { prompt: prompt || '' }; if (ST.email && prompt !== 'select_account') Object.assign(o, { hint: ST.email, login_hint: ST.email });
     GD.client.requestAccessToken(o);
   }));
 }
+// Les refus de Google les plus courants à la première connexion, dits simplement
+const GD_WHY = [
+  [/has not been used|is disabled|accessNotConfigured/i, 'Google Drive API n\'est pas encore activée dans votre projet Google (étape 5 du guide) : activez-la, attendez quelques minutes, puis réessayez'],
+  [/storage quota/i, 'Votre Google Drive est plein : libérez de la place, puis réessayez'],
+  [/access_denied/i, 'Accès refusé : recommencez, et acceptez l\'accès dans la fenêtre de Google']
+];
+const gdWhy = m => (GD_WHY.find(([re]) => re.test(m)) || [])[1];
 function gdForget() { try { if (GD.token && window.google && google.accounts) google.accounts.oauth2.revoke(GD.token, () => {}); } catch { /* rien */ } Object.assign(GD, { token: '', exp: 0 }); sessionStorage.removeItem(GK); }
 // Sur un téléphone, le réseau peut être affiché sans passer : on n'attend pas plus de 3 minutes, et on l'explique simplement
 const NET_KO = 'Réseau trop faible : vos changements restent sur cet appareil et partiront plus tard';
@@ -124,7 +134,7 @@ async function gdFetch(url, opt = {}, retry = true) {
   try { r = await fetch(url, Object.assign({}, opt, { signal: ac.signal, headers: Object.assign({ Authorization: 'Bearer ' + tk }, opt.headers || {}) })); txt = await r.text(); }
   catch { throw new Error(NET_KO); } finally { clearTimeout(to); }
   if (r.status === 401 && retry) { Object.assign(GD, { token: '', exp: 0 }); sessionStorage.removeItem(GK); return gdFetch(url, opt, false); }
-  if (!r.ok) { let m = ''; try { m = JSON.parse(txt).error.message; } catch { /* rien */ } throw new Error(`Google Drive a refusé la demande (erreur ${r.status}${m ? ' : ' + m : ''})`); }
+  if (!r.ok) { let m = ''; try { m = JSON.parse(txt).error.message; } catch { /* rien */ } throw new Error(gdWhy(m) || `Google Drive a refusé la demande (erreur ${r.status}${m ? ' : ' + m : ''})`); }
   return { json: async () => JSON.parse(txt) };
 }
 async function gdWho() { try { const a = await (await gdFetch(`${GD_API}/about?fields=user(emailAddress)`)).json(); ST.email = (a.user || {}).emailAddress || ''; stSave(); } catch { /* facultatif */ } }
@@ -435,7 +445,7 @@ function setStorage(mode) {
 }
 async function gdSwitchAccount() {
   if (!navigator.onLine) return toast('Pas de connexion internet');
-  if (!confirm($x('Utiliser un autre compte Google ? Cet appareil cherchera la copie centrale dans ce compte, ou l\'y créera.') + (S.settings.pubLive ? '\n\n' + $x('La page publique du compte actuel sera d\'abord coupée.') : ''))) return;
+  if (!confirm($x('Utiliser un autre compte Google ? Cet appareil cherchera la copie centrale dans ce compte, ou l\'y créera. Si l\'identifiant Google a été créé pour un seul compte, les autres seront refusés.') + (S.settings.pubLive ? '\n\n' + $x('La page publique du compte actuel sera d\'abord coupée.') : ''))) return;
   if (S.settings.pubLive) { S.settings.pubOnline = false; try { await gdToken(); await pubSync(); } catch (e) { render(); return toast(e.message); } S.settings.pubFile = ''; }
   gdForget();
   try { await gdToken('select_account'); } catch (e) { return toast(e.message); }
@@ -513,8 +523,25 @@ function driveStatus() {
     <div class="actions-row" style="margin-top:12px"><button class="btn pri" onclick="syncClick()" ${on ? '' : 'disabled'}>${ic('sync')} Synchroniser maintenant</button><button class="btn sec" onclick="gdSave()" ${on ? '' : 'disabled'}>${ic('save')} Copie datée</button><button class="btn sec" onclick="gdRestore()" ${on ? '' : 'disabled'}>Récupérer une copie</button><button class="btn ghost" onclick="gdSwitchAccount()" ${on ? '' : 'disabled'}>Changer de compte Google</button></div>
     <p class="small muted" style="margin-top:10px">${on ? '' : $t`<b>Hors connexion :</b> continuez à travailler, les changements partiront au retour de la connexion. `}Plusieurs appareils peuvent travailler en même temps, même sans connexion : à la synchronisation, leurs changements sont réunis. Si la même fiche a été changée sur deux appareils, la modification la plus récente est gardée et le journal le signale. Après le code PIN, un appareil connecté se reconnecte seul à Google ; sinon, touchez « Synchroniser ».</p></div>`;
 }
+// Le guide : la page de Google « pour un usage personnel » crée le projet et l'identifiant d'un coup. Un seul compte Google peut s'y relier, sans validation, et l'accord n'expire pas chaque semaine.
+// Pages et noms des boutons vérifiés en décembre 2026
+function gdGuide() {
+  const u = new URL(pubUrl()), a = (p, t) => `<a href="https://console.cloud.google.com/${p}" target="_blank" rel="noopener"><b>${t}</b></a>`,
+    row = (l, x) => $t`<div class="ds cpy"><div><small>${l}</small><b>${esc(x)}</b></div><button type="button" class="btn sec sm" onclick="pubCopy('${esc(x)}','Copié')">Copier</button></div>`;
+  return $t`<ol><li>Ouvrez ${a('auth/overview/personal?clientType=web&hl=fr', 'console.cloud.google.com')} avec le compte Google de l'association : lui seul pourra garder les données. Google peut demander d'abord la validation en deux étapes.</li>
+    <li>Gardez « Créer un projet » et « Application Web ». Donnez le nom « ${esc(S.settings.name)} ».</li>
+    <li>Dans « Origines JavaScript autorisées », ajoutez l'origine écrite ci-dessous. Dans « URI de redirection autorisés », ajoutez l'adresse de l'application.</li>
+    <li>Cochez « J'accepte le Règlement », puis « Continuer ». Copiez l'« ID client » (il se termine par .apps.googleusercontent.com) et collez-le plus bas. Le « code secret » ne sert pas ici : ne le donnez à personne.</li>
+    <li>Ouvrez ${a('flows/enableapi?apiid=drive.googleapis.com&hl=fr', 'Google Drive API')}, choisissez ce projet, puis « Activer ».</li>
+    <li>Ouvrez ${a('auth/clients?hl=fr', 'Clients')} et touchez « ${esc(S.settings.name)} » : si l'origine JavaScript n'y est pas, ajoutez-la, puis « Enregistrer ».</li></ol>
+    <div style="margin-top:12px">${row('Origine JavaScript', u.origin)}${row('Adresse de l\'application', u.href)}</div>`;
+}
+const gdTrouble = () => $t`<details class="steps" style="margin-top:10px"><summary><b>Si Google montre une erreur</b></summary>
+    <ol style="list-style:none;margin-left:0"><li><b>origin_mismatch</b> : l'origine JavaScript manque, est mal recopiée (étape 6) ou trop récente. Attendez de cinq minutes à quelques heures, puis réessayez.</li>
+    <li><b>client_user_mismatch</b> : ce compte Google n'est pas celui qui a créé l'identifiant. Choisissez le bon compte.</li>
+    <li><b>invalid_client</b> : l'identifiant est mal copié. Copiez-le à nouveau depuis « Clients ».</li></ol></details>`;
 Pages.sauvegarde = () => {
-  const g = gd(), on = navigator.onLine, safe = !!localStorage.getItem(SAFE_KEY), share = !!navigator.canShare, drive = ST.mode === 'drive', use = storeUse();
+  const g = gd(), on = navigator.onLine, safe = !!localStorage.getItem(SAFE_KEY), share = !!navigator.canShare, drive = ST.mode === 'drive', use = storeUse(), inApp = !!SITE.googleClientId && g.clientId === SITE.googleClientId; // identifiant commun à tous les appareils (site.js)
   if (on && g.clientId) afterHooks.push(() => gdLoad().catch(() => {}));
   const choice = (m, i, t, d, w = '') => $t`<button type="button" class="store ${ST.mode === m ? 'on' : ''}" onclick="setStorage('${m}')" aria-pressed="${ST.mode === m}"><span class="store-i">${ic(i)}</span><span class="store-t"><b>${t}${ST.mode === m ? $t` <span class="pill ok xs">Utilisé</span>` : ''}</b><small>${d}</small>${w}</span></button>`;
   return head('Stockage & sauvegarde', 'Où vivent vos données, comment les centraliser et les emporter ailleurs') + $t`
@@ -539,17 +566,14 @@ Pages.sauvegarde = () => {
       <div class="actions-row" style="margin-top:14px"><button class="btn sec" onclick="openFile()">${ic('up')} Ouvrir un fichier reçu</button>${safe ? $t`<button class="btn ghost" onclick="undoRestore()">Annuler le dernier remplacement</button>` : ''}</div>
     </div>
     <div class="card"><div class="card-h"><h3>Identifiant Google</h3>${g.clientId ? $t`<span class="pill ok">Enregistré</span>` : $t`<span class="pill ne">À créer une fois</span>`}</div>
-      <p class="muted">Google demande un « identifiant client » (gratuit) pour que l'application puisse écrire dans votre Drive. Il se crée une seule fois ; ensuite, il suffit de le coller sur chaque appareil.</p>
-      ${g.clientId ? $t`<div class="actions-row" style="margin:12px 0"><button class="btn sec" onclick="copyGdId()">${ic('copy')} Copier</button><button class="btn sec" onclick="shareGdId()">${ic('msg')} L'envoyer à un autre appareil</button></div>` : ''}
+      ${inApp ? $t`<div class="alert ok">Il est déjà inscrit dans l'application : rien à coller sur vos autres appareils.</div>` : $t`<p class="muted">Google demande un « identifiant client » (gratuit) pour que l'application puisse écrire dans votre Drive. Il se crée une seule fois ; ensuite, il suffit de le coller sur chaque appareil.</p>`}
+      ${g.clientId && !inApp ? $t`<div class="actions-row" style="margin:12px 0"><button class="btn sec" onclick="copyGdId()">${ic('copy')} Copier</button><button class="btn sec" onclick="shareGdId()">${ic('msg')} L'envoyer à un autre appareil</button></div>` : ''}
       ${gdOriginOk() ? '' : $t`<div class="alert wa">Google n'accepte que les applications ouvertes depuis une adresse en <b>https</b> : ouvrez l'application à son adresse en ligne. En attendant, utilisez le fichier.</div>`}
-      <details class="steps" id="gd_setup" ${g.clientId ? '' : 'open'}><summary><b>Créer l'identifiant Google</b> (une seule fois ; plus simple sur un ordinateur)</summary>
-        <ol><li>Ouvrez <b>console.cloud.google.com</b> avec votre compte Google et créez un projet (par exemple « ${esc(S.settings.name)} »).</li>
-        <li>« API et services » → « Bibliothèque » : activez <b>Google Drive API</b>.</li>
-        <li>« Écran de consentement OAuth » : choisissez « Externe », donnez un nom et votre e-mail, puis ajoutez votre adresse Gmail comme utilisateur test.</li>
-        <li>« Identifiants » → « Créer des identifiants » → <b>ID client OAuth</b> → « Application Web ». Dans « Origines JavaScript autorisées », ajoutez : <b>${esc(location.origin)}</b></li>
-        <li>Copiez l'identifiant obtenu (il se termine par .apps.googleusercontent.com) et collez-le ci-dessous.</li></ol>
+      ${inApp ? '' : $t`<details class="steps" id="gd_setup" ${g.clientId ? '' : 'open'}><summary><b>Créer l'identifiant Google</b> (une seule fois ; plus simple sur un ordinateur)</summary>
+        ${gdGuide()}
         <div class="field" style="margin-top:10px"><label for="gd_id">Identifiant client Google</label><input class="input" id="gd_id" value="${esc(g.clientId)}" placeholder="123456789-xxxx.apps.googleusercontent.com" autocomplete="off"></div>
-        <button class="btn sec" onclick="saveGdId()">Enregistrer l'identifiant</button></details>
+        <button class="btn sec" onclick="saveGdId()">Enregistrer l'identifiant</button></details>`}
+      ${gdTrouble()}
     </div>
   </div>`;
 };

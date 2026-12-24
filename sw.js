@@ -1,7 +1,7 @@
 /* Service worker : l'application s'ouvre tout de suite depuis l'appareil, même sans connexion ou avec un réseau qui ne passe pas.
    Une nouvelle version mise en ligne est téléchargée en entier en arrière-plan, puis utilisée à l'ouverture suivante. */
-const V = '20', CACHE = 'fizasojo-v' + V; // à augmenter à chaque mise à jour, en même temps que les « ?v= » de index.html
-const FILES = ['./', 'valio.html', 'kaonty.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/qr.svg',
+const V = '21', CACHE = 'fizasojo-v' + V; // à augmenter à chaque mise à jour, en même temps que les « ?v= » de index.html
+const FILES = ['./', 'valio.html', 'kaonty.html', 'confidentialite.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/qr.svg',
   ...['app.css', 'site.js', 'mg.js', 'lang.js', 'core.js', 'seed.js', 'ui.js', 'forms.js', 'chart.js', 'pages1.js', 'pages2.js', 'people.js', 'tree.js', 'recurring.js', 'rapide.js',
     'reports.js', 'reports2.js', 'reports3.js', 'xlsx.js', 'dettes.js', 'projets.js', 'caisse.js', 'reunion.js', 'assemblee.js', 'media.js', 'actu.js', 'membre.js', 'preuve.js', 'portraits.js', 'liens.js', 'recherche.js', 'install.js', 'sync.js', 'reunir.js', 'public.js', 'security.js'].map(f => `assets/${f}?v=${V}`)];
 const DEV = ['localhost', '127.0.0.1'].includes(location.hostname); // adresse d'essai sur l'ordinateur : toujours les derniers fichiers du serveur
@@ -33,7 +33,7 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   // Chaque page reçoit les fichiers de sa propre version (« ?v= »), jamais un mélange de deux versions
   const same = { ignoreVary: true }, near = { ignoreVary: true, ignoreSearch: true }, url = new URL(e.request.url), ver = url.searchParams.get('v'),
-    page = e.request.mode === 'navigate' && ((/\/((?:valio|kaonty)\.html)$/.exec(url.pathname) || [])[1] || './'); // une petite page ouverte depuis un message, ou l'application
+    page = e.request.mode === 'navigate' && ((/\/((?:valio|kaonty|confidentialite)\.html)$/.exec(url.pathname) || [])[1] || './'); // une petite page ouverte depuis un message, ou l'application
   // Adresse exacte d'abord : chercher sans tenir compte de la fin de l'adresse est 50 fois plus lent, et se sent à chaque ouverture sur un petit téléphone
   const exact = async () => { const c = await caches.open(CACHE); return page ? await c.match(page, same) || c.match(page, near) : await c.match(e.request, same) || await caches.match(e.request, same) || (!ver || ver === V ? c.match(e.request, near) : null); };
   const online = () => fetch(e.request, { cache: 'no-cache' }), last = async () => (await exact()) || (await caches.open(CACHE)).match(e.request, near).then(r => r || Response.error());

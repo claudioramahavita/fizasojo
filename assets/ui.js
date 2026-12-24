@@ -111,7 +111,7 @@ let toastT;
 function toast(t, undo) {
   const e = $('#toast'), hide = () => e.classList.remove('show', 'act'); e.textContent = $x(t); e.classList.toggle('act', !!undo);
   if (undo) { const b = document.createElement('button'); b.type = 'button'; b.textContent = isMg() ? 'Averina' : 'Annuler'; b.onclick = () => { hide(); undo(); }; e.append(b); }
-  e.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(hide, undo ? 10000 : 2600);
+  e.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(hide, undo ? 10000 : Math.max(2600, Math.min(9000, e.textContent.length * 60))); // le temps de lire
 }
 // Message venu tout seul (mise à jour, synchronisation) : il attend son tour, pour ne pas effacer le précédent ni son bouton « Annuler »
 const toastNext = t => $('#toast').classList.contains('show') ? setTimeout(toastNext, 500, t) : toast(t);
