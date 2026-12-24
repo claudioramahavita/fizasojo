@@ -25,7 +25,7 @@ function showEvent(id) {
     ${dec.length ? $t`<h4>Décisions</h4><ol class="ev-l">${dec.map(x => $t`<li>${esc($x(x))}</li>`).join('')}</ol>` : ''}
     ${e.roll ? $t`<h4>Présences</h4><p class="ev-n"><b class="good">Présents (${n.p}) :</b> ${names('p') || '—'}</p>${n.x ? $t`<p class="ev-n"><b>Excusés (${n.x}) :</b> ${names('x')}</p>` : ''}${n.a ? $t`<p class="ev-n"><b class="bad">Absents (${n.a}) :</b> ${names('a')}</p>` : ''}` : ''}
     <div style="margin-top:12px">${now ? '' : step(false, 'Inviter', 'Le jour, l\'heure, le lieu et l\'ordre du jour', `evInvite('${id}')`, 'Envoyer')}
-    ${step(!!e.roll, 'Noter les présents', now ? 'Cochez ceux qui sont là' : 'À faire le jour même', `openRoll('${id}')`, e.roll ? 'Changer' : 'Noter')}
+    ${evNews(e, step)}${step(!!e.roll, 'Noter les présents', now ? 'Cochez ceux qui sont là' : 'À faire le jour même', `openRoll('${id}')`, e.roll ? 'Changer' : 'Noter')}
     ${now ? $t`${e.roll && n.p ? step(false, 'Encaisser les présents', 'Cotisations et activités, en une fois', `openGroup('',evById('${id}').here)`, 'Encaisser') : ''}
       ${step(dec.length > 0, 'Noter les décisions', 'Une décision par ligne', `openDec('${id}')`, dec.length ? 'Changer' : 'Noter')}
       ${e.roll && n.a ? (fine ? step(true, 'Amende d\'absence', $t`${ar(fine.amount)} par absent`, `openCollecteDetail('${fine.id}')`, 'Voir') : step(false, 'Amende d\'absence', 'Seulement si votre règlement le prévoit', `openFine('${id}')`, 'Demander')) : ''}
@@ -64,7 +64,7 @@ function evNext(id) { const { title, time, place, only, prive, date } = evById(i
 /* ---------- L'appel : on touche ceux qui sont là ---------- */
 let ROLL = null; // { id, s : présent (p), excusé (x) ou absent (a) pour chaque personne }
 function openRoll(id) {
-  const e = evById(id), L = evPeople(e); if (!L.length) return toast('Ajoutez d\'abord un membre'); ROLL = { id, s: new Map(L.map(m => [m.id, evState(e, m.id)])) };
+  const e = evById(id), L = evPeople(e); if (!L.length) return toast('Ajoutez d\'abord un membre'); const no = e.roll ? new Set() : evNo(id); ROLL = { id, s: new Map(L.map(m => [m.id, no.has(m.id) ? 'x' : evState(e, m.id)])) }; // « Je ne peux pas » dans les actualités : proposé comme excusé
   sheet('Noter les présents', $t`<p class="small muted" style="margin:-4px 0 10px">Touchez ceux qui sont là. « Excusé » : la personne a prévenu. Les autres sont absents.</p>
     <div class="actions-row" style="margin-bottom:10px"><button type="button" class="btn sec sm" onclick="rollAll()">${ic('check')} Tout le monde est là</button></div>
     ${L.length > 8 ? $t`<input class="input" type="search" style="margin-bottom:10px" placeholder="Rechercher un nom…" oninput="rowFilter('r_list',this.value)">` : ''}

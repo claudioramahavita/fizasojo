@@ -50,7 +50,7 @@ function doSetup() {
   const name = v('w_name').trim(); if (!name) return toast('Indiquez le nom de l\'association');
   if (!freshStart() && !confirm($x('Effacer les données de démonstration et démarrer ?'))) return;
   const date = v('w_date') || today(), st = Object.assign(defaultSettings(), { name, fullName: v('w_full').trim(), siege: v('w_siege').trim(), bank: v('w_bank').trim() || 'Banque', accountNo: v('w_acc').trim(), fee: parseAmt(v('w_fee')), president: v('w_pres').trim(), tresorier: v('w_tres').trim(), demo: false });
-  S = { settings: st, members: [], tx: [], debts: [], collectes: [], events: [], recurring: [], counts: [] };
+  S = { settings: st, members: [], tx: [], debts: [], collectes: [], events: [], recurring: [], counts: [], posts: [], echos: [] };
   [['w_b', 'banque', 'Virement bancaire'], ['w_c', 'caisse', 'Espèces'], ['w_m', 'mobile', 'MVola']].forEach(([f, acc, mode]) => { const a = parseAmt(v(f)); if (a) addTx({ type: 'in', amount: a, cat: 'Solde d\'ouverture', label: 'Solde d\'ouverture — ' + accName(acc), date, account: acc, mode, opening: true }); });
   save(); closeModal(); go('dashboard'); toast('Association créée : protégez-la maintenant avec votre code PIN'); openUser();
 }

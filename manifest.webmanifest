@@ -6,6 +6,7 @@
   "start_url": "./#dashboard",
   "scope": "./",
   "display": "standalone",
+  "launch_handler": { "client_mode": ["navigate-existing", "auto"] },
   "orientation": "any",
   "background_color": "#f4f5f7",
   "theme_color": "#0b1f3a",

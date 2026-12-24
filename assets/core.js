@@ -1,7 +1,7 @@
 /* ===== FIZASOJO — socle : utilitaires, données, règles de gestion ===== */
 'use strict';
 const KEY = 'asso-famille-v2';
-const DEMO_VERSION = 8;
+const DEMO_VERSION = 9;
 
 /* ---------- Utilitaires ---------- */
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -81,7 +81,7 @@ const DEFAULT_AIDES = [
 let S;
 // Enregistrement compact : les opérations et le journal répètent les mêmes mots des milliers de fois. Chaque mot n'est écrit qu'une fois,
 // ce qui laisse de la place pour beaucoup plus d'années. Les fichiers de sauvegarde et Google Drive gardent la forme complète, lisible partout.
-const WORDS = ['type', 'cat', 'label', 'date', 'member', 'mode', 'account', 'to', 'recur', 'collecte', 'aide', 'payee', 'note', 'u', 'un', 'a', 'o', 'd', 'debt', 'from', 'grp'];
+const WORDS = ['type', 'cat', 'label', 'date', 'member', 'mode', 'account', 'to', 'recur', 'collecte', 'aide', 'payee', 'note', 'u', 'un', 'a', 'o', 'd', 'debt', 'from', 'grp', 'post', 'k', 'n', 'mid', 'by'], PACKED = ['tx', 'log', 'echos'];
 function pack(rows) {
   const s = [], si = new Map(), w = [], wi = new Map(), coded = new Set(WORDS);
   const word = v => { if (typeof v !== 'string') return [v]; let i = wi.get(v); if (i === undefined) wi.set(v, i = w.push(v) - 1); return i; };
@@ -96,11 +96,12 @@ function unpack(p) {
   const coded = new Set(p.k);
   return p.r.map(([n, ...v]) => { const o = {}; p.s[n].forEach((k, i) => { o[k] = !coded.has(k) ? v[i] : typeof v[i] === 'number' ? p.w[v[i]] : v[i][0]; }); return o; });
 }
-const toText = d => { const o = Object.assign({}, d, { packed: 1 }); for (const k of ['tx', 'log']) if (Array.isArray(o[k])) o[k] = pack(o[k]); return JSON.stringify(o); };
+const toText = d => { const o = Object.assign({}, d, { packed: 1 }); for (const k of PACKED) if (Array.isArray(o[k])) o[k] = pack(o[k]); return JSON.stringify(o); };
+// Une version d'avant peut rendre une liste encore rangée qu'elle ne connaît pas : on la déplie avant de s'en servir
+const openPacks = d => { for (const k of PACKED) if (d[k] && d[k].r) d[k] = unpack(d[k]); return d; };
 function fromText(js) {
   const d = JSON.parse(js); if (!d || !d.packed) return d; // forme complète : version précédente, fichier de sauvegarde
-  for (const k of ['tx', 'log']) if (d[k] && d[k].r) d[k] = unpack(d[k]);
-  delete d.packed; return d;
+  delete d.packed; return openPacks(d);
 }
 const okData = d => !!d && Array.isArray(d.members) && Array.isArray(d.tx) && !!d.settings;
 const BAD_KEY = KEY + '-illisible';
@@ -112,7 +113,7 @@ const otherSaved = () => { const js = localStorage.getItem(KEY); return !!js && 
 const fromOldApp = js => !!js && !js.endsWith('"packed":1}');
 function oldWindows() { const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (c && !document.hidden) c.postMessage('anciennes-fenetres'); }
 function readStore() { const js = localStorage.getItem(KEY); if (!js) return null; const d = fromText(js); if (fromOldApp(js)) oldWindows(); if (!okData(d)) throw new Error('données incomplètes'); lastJs = js; return d; }
-const tidy = () => { S.settings = Object.assign(defaultSettings(), S.settings); S.collectes ||= []; S.events ||= []; S.recurring ||= []; S.debts ||= []; S.counts ||= []; };
+const tidy = () => { S.settings = Object.assign(defaultSettings(), S.settings); S.collectes ||= []; S.events ||= []; S.recurring ||= []; S.debts ||= []; S.counts ||= []; S.posts ||= []; S.echos ||= []; openPacks(S); };
 function load() {
   try { S = readStore(); }
   catch { // jamais effacées : elles sont mises à part avant de continuer
@@ -418,7 +419,7 @@ function waNumber(p) {
 async function shareText(text, title, phone, exact) {
   // Démonstration : le message le dit, et il ne s'ouvre jamais directement sur le numéro d'une personne
   if (S.settings.demo && !exact) { text = $t`EXEMPLE — données fictives\n${text}`; phone = ''; }
-  text = text.split('\n').map($x).join('\n'); title = $x(title);
+  if (exact !== 2) text = text.split('\n').map($x).join('\n'); title = $x(title); // 2 : texte écrit par une personne, envoyé tel quel
   const n = waNumber(phone);
   if (n) { window.open(`https://wa.me/${n}?text=${encodeURIComponent(text)}`, '_blank'); return; }
   if (navigator.share) { try { await navigator.share({ title, text }); return; } catch (e) { if (e.name === 'AbortError') return; } }

@@ -40,6 +40,7 @@ Pages.dashboard = () => {
       ${debtors.slice(0, 5).map(({ m, ob }) => $t`<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line-2);cursor:pointer" onclick="if(!event.target.closest('button'))openMemberCard('${m.id}')">${who(m, ob.items.map(i => i.kind === 'Cotisation' ? $t`${ob.cotis.monthsLate} mois` : $x(i.label)).join(' · '))}<b class="num nowrap" style="margin-left:auto">${ar(ob.total)}</b><button class="icon-btn" title="Envoyer un rappel" onclick="remind('${m.id}')">${ic('msg')}</button></div>`).join('') || $t`<div class="empty">${act.length ? 'Tout le monde est à jour.' : 'Ajoutez les membres : vous verrez ici qui n\'a pas encore payé.'}</div>`}
       ${debtors.length > 5 ? $t`<button class="btn sec sm block" style="margin-top:10px" onclick="go('membres')">Voir les ${debtors.length} membres</button>` : ''}</div>
   </div>
+  ${newsCard()}
   <div class="grid g4" style="margin-bottom:16px">
     <div class="card tile"><div class="l">${ic('down')} Entrées du mois</div><div class="v">${ar(rin)}</div><div class="d">${cap(ymLabel(ym, true))}</div></div>
     <div class="card tile"><div class="l">${ic('up')} Sorties du mois</div><div class="v">${ar(rout)}</div><div class="d">dont aides : ${ar(mtx.filter(x => x.cat === 'Aide de solidarité').reduce((a, x) => a + x.amount, 0))}</div></div>

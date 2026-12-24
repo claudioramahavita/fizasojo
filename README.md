@@ -1,6 +1,6 @@
 # FIZASOJO
 
-Application de gestion de l'association familiale **Fikambanan'i Zafin'i Soga sy Joro** : membres, cotisations, activités, aides, caisses, arbre familial et rapports. Elle s'installe sur téléphone et sur ordinateur, et fonctionne sans connexion.
+Application de gestion de l'association familiale **Fikambanan'i Zafin'i Soga sy Joro** : membres, cotisations, activités, aides, caisses, actualités, arbre familial et rapports. Elle s'installe sur téléphone et sur ordinateur, et fonctionne sans connexion.
 
 Adresse : https://claudioramahavita.github.io/fizasojo/
 
@@ -10,21 +10,21 @@ Aucune donnée de l'association n'est enregistrée ici. Elles restent sur les ap
 
 ## Page publique
 
-Toute personne qui ouvre l'adresse voit la page d'accueil : la présentation de l'association, et rien d'autre tant que l'administrateur n'a rien ouvert. Dans l'application, « Pejy ho an'ny daholobe » (Page publique) ouvre ou ferme chaque rubrique : chiffres, rendez-vous, activités, finances en bref, arbre familial (celui des membres, celui de tout le monde), rapport complet.
+Toute personne qui ouvre l'adresse voit la page d'accueil : la présentation de l'association, et rien d'autre tant que l'administrateur n'a rien ouvert. Dans l'application, « Pejy ho an'ny daholobe » (Page publique) ouvre ou ferme chaque rubrique : actualités et arbre familial (ceux de la famille, ceux de tout le monde), chiffres, rendez-vous, activités, finances en bref, rapport complet.
 
 - **Sur l'appareil de l'association**, un visiteur voit les rubriques ouvertes, sans code.
 - **À distance**, il voit seulement la présentation, tant que l'administrateur n'a pas mis la page en ligne avec Google Drive. L'application tient alors à jour un petit fichier public (lecture seule) dans le Drive de l'association. Son identifiant est à inscrire une fois dans `assets/site.js` (`publicFile`). Couper la page vide ce fichier et retire l'accès.
-- La liste de ce qui peut sortir est fermée : `pubData()` dans `assets/public.js`. Téléphones, notes, dates de naissance des vivants, comptes et noms de ceux qui n'ont pas payé n'y sont jamais. Sans code, l'arbre montre au départ seulement les personnes disparues.
+- La liste de ce qui peut sortir est fermée : `pubData()` dans `assets/public.js`. Téléphones, notes, dates de naissance des vivants, comptes, commentaires et noms de ceux qui ont répondu ou qui n'ont pas payé n'y sont jamais. Sans code, l'arbre montre au départ seulement les personnes disparues.
 - `assets/site.js` contient la présentation et le contact communs à tous les visiteurs. Ce fichier est public.
 
 ### Code famille
 
-« Tetiarana ho an'ny mpikambana » (Arbre familial des membres) s'ouvre avec un code que l'application crée : l'administrateur le trouve, l'envoie ou le change dans « Pejy ho an'ny daholobe ». Le public voit seulement une carte « Réservé à la famille ».
+L'arbre familial des membres et les actualités de la famille s'ouvrent avec un code que l'application crée : l'administrateur le trouve, l'envoie ou le change dans « Pejy ho an'ny daholobe ». Le public voit seulement une carte « Réservé à la famille ».
 
-- **Sur l'appareil de l'association** : l'arbre se referme quand on quitte la page ou après un moment sans activité.
-- **À distance** : l'arbre complet part dans le fichier public, mais chiffré (AES-256, clé tirée du code par PBKDF2). Le téléphone du membre garde la clé, jamais le code ni les noms en clair, et ouvre l'arbre même sans connexion.
-- **Changer le code** ferme l'arbre chez tout le monde à la prochaine connexion. Ce qui a déjà été vu, recopié ou capturé ne peut pas être repris.
-- Le code est dans les données privées de l'association (et donc dans les sauvegardes), jamais dans le journal, ni dans ce dépôt. Il ouvre l'arbre seulement : ni l'argent, ni la gestion.
+- **Sur l'appareil de l'association** : l'espace de la famille se referme quand on quitte la page ou après un moment sans activité.
+- **À distance** : ces rubriques partent dans le fichier public, mais chiffrées (AES-256, clé tirée du code par PBKDF2). Le téléphone du membre garde la clé, jamais le code ni les noms en clair, et les ouvre même sans connexion.
+- **Changer le code** ferme cet espace chez tout le monde à la prochaine connexion. Ce qui a déjà été vu, recopié ou capturé ne peut pas être repris.
+- Le code est dans les données privées de l'association (et donc dans les sauvegardes), jamais dans le journal, ni dans ce dépôt. Il ouvre seulement ces rubriques : ni l'argent, ni la gestion.
 
 ## Qui peut modifier ?
 
@@ -41,6 +41,16 @@ La page « Trosa sy fampindramana » (Dettes et prêts) suit ce que l'associatio
 - Un emprunt n'est pas une recette, un prêt accordé n'est pas une dépense : leurs natures sont à part (`LOAN_IN`, `LOAN_OUT`, `LENT_OUT`, `LENT_IN` dans `assets/core.js`), jamais dans `CATS`. Les rapports les montrent sur des lignes séparées.
 - Quand quelqu'un paie à la place de l'association, deux opérations liées sont créées avec `direct` : aucune caisse ne bouge, la dépense et la dette sont notées.
 - Les mandataires du compte (présents ou absents) servent seulement à prévenir qu'un retrait n'est pas possible : l'application ne bloque rien.
+
+## Actualités
+
+La page « Vaovao » (Actualités) réunit les nouvelles, les événements, les moments partagés, les discours, les vidéos et les avis demandés aux membres (`assets/actu.js`).
+
+- **Données** : une publication est dans `S.posts` ; réactions, votes et commentaires sont dans `S.echos`. Le numéro d'une réponse contient la publication et la personne : une même personne ne compte qu'une fois, même si deux appareils l'ont notée.
+- **Qui voit** (`see`) : la famille (`famille`, avec le code), tout le monde (`tous`) ou le bureau (`bureau`, dans l'application seulement). Rien ne sort tant que la rubrique est fermée dans « Pejy ho an'ny daholobe ».
+- **Réponses des membres** : le message envoyé à la famille contient un lien `#v=`. Le membre l'ouvre sans compte, réagit, vote ou écrit, et sa réponse repart dans un message avec un lien `#r=`. Elle n'entre dans les données que si la personne qui gère l'accepte dans « Valiny voaray » (Réponses reçues).
+- **Texte écrit par une personne** : jamais traduit, toujours affiché comme du texte simple. Un nom reçu passe par `given()`. Seul l'exemple est traduit (`inDemo()`).
+- **Photos et vidéos** (`assets/media.js`) : gardées sur l'appareil (IndexedDB), à côté des données. Une photo est réduite, ce qui retire aussi le lieu de la prise de vue. Les photos partent dans la sauvegarde et sur Google Drive quand il est relié ; une vidéo reste sur son appareil, ou se donne par un lien (YouTube, Facebook…).
 
 ## Paiement complet, comptage et réunions
 

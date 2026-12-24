@@ -21,9 +21,11 @@ const $match = (list, v, f) => { for (const p of list) { const m = p.re.exec(v);
 // Noms de personnes, de foyers et de l'association : jamais traduits, même s'ils ressemblent à un mot du dictionnaire
 let $names = null;
 function $isName(v) {
-  if (!$names) { $names = new Set(); if (typeof S === 'object' && S && S.settings) { [S.settings.name, S.settings.fullName, S.settings.president, S.settings.tresorier].forEach(x => $names.add(x)); (S.members || []).forEach(m => { $names.add(m.name); $names.add(m.nick); $names.add(m.foyer); }); (S.users || []).forEach(u => $names.add(u.name)); (S.debts || []).forEach(d => $names.add(d.who)); (S.settings.signers || []).forEach(x => $names.add(x.name)); } }
+  if (!$names) { $names = new Set(); if (typeof S === 'object' && S && S.settings) { [S.settings.name, S.settings.fullName, S.settings.president, S.settings.tresorier].forEach(x => $names.add(x)); (S.members || []).forEach(m => { $names.add(m.name); $names.add(m.nick); $names.add(m.foyer); }); (S.users || []).forEach(u => $names.add(u.name)); (S.debts || []).forEach(d => $names.add(d.who)); (S.posts || []).forEach(p => { $names.add(p.un); $names.add(p.speaker); }); (S.echos || []).forEach(e => $names.add(e.n)); (S.settings.signers || []).forEach(x => $names.add(x.name)); } }
   return $names.has(v);
 }
+// Nom reçu d'un autre téléphone (réponse, page en ligne) : protégé et jamais traduit, même s'il ressemble à un nom de l'exemple
+const $given = new Set(), given = n => { if (n && !$given.has(n)) { $given.add(n); $memo.clear(); } return esc(n); };
 function langReset() { $names = null; $memo.clear(); } // à chaque enregistrement : un nom a pu changer
 
 const $unesc = s => s.replace(/&(amp|lt|gt|quot|#39);/g, (_, c) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }[c]));
@@ -43,6 +45,7 @@ function $month(s) {
 }
 function $find(v) {
   if (/&(amp|lt|gt|quot|#39);/.test(v)) { const u = $unesc(v), t = $find(u); return t === u ? v : esc(t); }
+  if ($given.has(v)) return v;
   let r; const demo = typeof S === 'object' && S && S.settings && S.settings.demo;
   if (demo && (r = $DEMO.get(v) || $match($PDEMO, v, $x)) !== undefined) return r;
   if ($isName(v)) return v;

@@ -40,16 +40,16 @@ const $ = s => document.querySelector(s);
 
 function lateCount() { return S.members.filter(m => memberActive(m, today()) && obligations(m).total > 0).length; }
 function renderNav() {
-  const late = lateCount(), owe = lateDebts();
+  const late = lateCount(), owe = lateDebts(), news = page === 'actualites' ? 0 : newPosts();
   $('#sidenav').innerHTML = PAGES.map(([id, l, i, sec]) => (sec ? $t`<div class="nav-sec">${sec}</div>` : '') +
-    $t`<button class="nav ${page === id ? 'on' : ''}" onclick="go('${id}')">${ic(i)}<span>${l}</span>${id === 'membres' && late ? $t`<span class="badge" title="Membres avec impayés">${late}</span>` : id === 'dettes' && owe ? $t`<span class="badge" title="Dettes ou prêts en retard">${owe}</span>` : ''}</button>`).join('');
+    $t`<button class="nav ${page === id ? 'on' : ''}" onclick="go('${id}')">${ic(i)}<span>${l}</span>${id === 'membres' && late ? $t`<span class="badge" title="Membres avec impayés">${late}</span>` : id === 'dettes' && owe ? $t`<span class="badge" title="Dettes ou prêts en retard">${owe}</span>` : id === 'actualites' && news ? $t`<span class="badge new" title="Nouvelles publications">${news}</span>` : ''}</button>`).join('');
   $('#tabnav').innerHTML = TABS.map(([id, l, i]) => [id, isMg() && id === 'operations' ? 'Vola' : l, i]).map(([id, l, i]) => $t`<button class="nav ${page === id || (id === '_more' && !TABS.some(t => t[0] === page)) ? 'on' : ''}" onclick="${id === '_more' ? 'openMore()' : `go('${id}')`}">${ic(i)}<span>${l}</span></button>`).join('');
   const org = (sel, txt) => document.querySelectorAll(sel).forEach(e => { e.textContent = txt; });
   org('.org-name', S.settings.name); org('.org-full', S.settings.fullName || 'Association familiale'); org('.brand .logo', orgInitials());
   $('#backup-info').innerHTML = S.settings.lastBackup ? $t`Dernière sauvegarde : <b>${fdate(S.settings.lastBackup)}</b>` : $t`<b style="color:#f3b8b8">Aucune sauvegarde</b> — pensez à sauvegarder`;
 }
 function go(p) { page = p; location.hash = p; closeModal(); render(); window.scrollTo(0, 0); }
-function render() { idxReset(); renderNav(); $('#main').innerHTML = (S.settings.demo ? demoBanner() : '') + (Pages[page] || Pages.dashboard)(); afterRender(); }
+function render() { document.body.dataset.page = page; idxReset(); renderNav(); $('#main').innerHTML = (S.settings.demo ? demoBanner() : '') + (Pages[page] || Pages.dashboard)(); afterRender(); }
 // Recherche : on attend la fin de la frappe, puis on redessine la liste sans toucher au champ (le clavier du téléphone reste ouvert)
 let seekT;
 function seek(el, set) { set(el.value); clearTimeout(seekT); seekT = setTimeout(() => seekDraw(el), 180); }
@@ -80,18 +80,18 @@ function sheet(title, body, foot, wide) {
   $('#modal').classList.add('open');
   setTimeout(() => { const f = $('#sheet .sheet-b input:not([type=checkbox]):not([type=date]), #sheet .sheet-b select'); if (f && matchMedia('(min-width:861px)').matches) f.focus(); }, 60);
 }
-function closeModal() { $('#modal').classList.remove('open'); sheetDirty = false; if (drawLater) { drawLater = false; render(); } }
+function closeModal() { $('#modal').classList.remove('open'); sheetDirty = false; if (drawLater) { drawLater = false; render(); } else if (LINK) setTimeout(linkGo, 60); } // LINK : lien ouvert pendant une saisie (actu.js)
 // Toucher à côté, touche Échap ou bouton Retour : une saisie commencée n'est jamais perdue sans prévenir
 let sheetDirty = false;
 ['input', 'change'].forEach(ev => $('#sheet').addEventListener(ev, e => { if (e.target.type !== 'search') sheetDirty = true; }));
-function dismiss() { if (sheetDirty && !confirm($x('Fermer sans enregistrer ?'))) return false; closeModal(); return true; }
+function dismiss() { if (viewerOn()) { viewerOff(); return !modalOpen(); } if (sheetDirty && !confirm($x('Fermer sans enregistrer ?'))) return false; closeModal(); return true; }
 /* Bouton Retour du téléphone : il ferme la fenêtre ouverte, au lieu de changer de page ou de quitter l'application */
 let backAt = !!(history.state || {}).win, backUrl = location.href; // l'étape actuelle de l'historique a été ajoutée pour une fenêtre
 function backMark() { if ((history.state || {}).win) return; try { history.pushState({ win: 1 }, ''); backAt = true; backUrl = location.href; } catch { /* trop de fenêtres d'affilée : le navigateur refuse, sans conséquence */ } }
 window.addEventListener('popstate', () => {
   const was = backAt && location.href === backUrl; backAt = !!(history.state || {}).win; backUrl = location.href;
   if (!was || backAt) return;
-  if (!$('#modal').classList.contains('open')) history.back(); // fenêtre déjà fermée : ce retour compte pour la page d'avant
+  if (!winOpen()) history.back(); // fenêtre déjà fermée : ce retour compte pour la page d'avant
   else if (!dismiss()) backMark();
 });
 let toastT;

@@ -30,7 +30,7 @@ const UROLES = {
   secretaire: { l: 'Secrétaire', d: 'Gérer les membres, l\'arbre familial, les activités et l\'agenda, sans toucher à l\'argent', p: ['people', 'activities'] },
   lecture: { l: 'Lecture seule', d: 'Tout consulter, imprimer et partager les rapports, sans rien modifier', p: [] }
 };
-const PERM_L = { money: 'gérer l\'argent ou les sauvegardes', people: 'modifier les membres et l\'arbre', activities: 'modifier les activités et l\'agenda', admin: 'changer les paramètres, les comptes ou le stockage' };
+const PERM_L = { money: 'gérer l\'argent ou les sauvegardes', people: 'modifier les membres et l\'arbre', activities: 'modifier les activités, l\'agenda et les actualités', echo: 'réagir ou commenter', admin: 'changer les paramètres, les comptes ou le stockage' };
 const SKEY = 'asso-famille-session', WKEY = 'asso-famille-attente';
 let SESSION = (() => { try { return JSON.parse(sessionStorage.getItem(SKEY)) || {}; } catch { return {}; } })();
 function setSession(o) { SESSION = o; if (o.id || o.visitor) sessionStorage.setItem(SKEY, JSON.stringify(o)); else sessionStorage.removeItem(SKEY); }
@@ -42,7 +42,7 @@ const curUser = () => activeUsers().find(u => u.id === SESSION.id) || null;
 const isVisitor = () => hasUsers() && !curUser() && !!SESSION.visitor && pubOn().includes(HERE);
 const isLocked = () => hasUsers() && !curUser() && !isVisitor();
 const roleOf = u => (UROLES[u && u.role] || UROLES.lecture).l;
-function can(p) { if (!hasUsers()) return !atDoor(); const u = curUser(); return !!u && (UROLES[u.role] || UROLES.lecture).p.includes(p); }
+function can(p) { if (!hasUsers()) return !atDoor(); const u = curUser(); return !!u && (p === 'echo' || (UROLES[u.role] || UROLES.lecture).p.includes(p)); } // echo : réagir et commenter, permis à tout compte
 function denied(p) { if (isLocked() || atDoor()) return render(); toast(isVisitor() ? 'Consultation seule : connectez-vous pour modifier' : $t`Votre compte (${roleOf(curUser())}) ne permet pas de ${PERM_L[p]}`); }
 const pinHash = (pin, salt) => { let h = salt + '|' + pin; for (let i = 0; i < 1000; i++) h = sha256(h + salt); return h; };
 function setPin(u, pin) { u.salt = uid() + uid(); u.pin = pinHash(pin, u.salt); u.len = pin.length; }
@@ -51,7 +51,7 @@ const pinError = (p1, p2) => !/^\d{4,6}$/.test(p1 || '') ? 'Le code doit avoir 4
 const dv = id => (($(`#${id} button.on`) || {}).dataset || {}).v;
 
 /* ---------- Journal des actions (traçabilité) ---------- */
-const LOG_MAX = 5000, AUD = { tx: 'Opération', debts: 'Dette', members: 'Personne', collectes: 'Collecte', recurring: 'Activité mensuelle', events: 'Rendez-vous', counts: 'Comptage' };
+const LOG_MAX = 5000, AUD = { tx: 'Opération', debts: 'Dette', members: 'Personne', collectes: 'Collecte', recurring: 'Activité mensuelle', events: 'Rendez-vous', counts: 'Comptage', posts: 'Publication', echos: 'Commentaire' };
 const logSig = (prev, e) => sha256(prev + JSON.stringify([e.at, e.u, e.un, e.a, e.o, e.ref, e.t, e.d])).slice(0, 20);
 function logAdd(a, o, ref, t, d) {
   const u = curUser(), L = (S.log ||= []);
@@ -75,7 +75,8 @@ const FL = {
   name: ['Nom'], nick: ['Surnom'], phone: ['Téléphone'], role: ['Rôle'], joined: ['Inscription', fdate], left: ['Sortie', fdate], birth: ['Naissance'], death: ['Décès'], plan: ['Formule'], foyer: ['Foyer'], gender: ['Sexe'],
   exempt: ['Exonéré de cotisation', yn], paidTo: ['Déjà payé avant l\'application, jusqu\'à', x => ymLabel(x, true)], exemptCollectes: ['Exonéré des activités', yn], deceased: ['Décédé', yn], title: ['Titre'], start: ['Début'], end: ['Fin'], place: ['Lieu'], time: ['Heure'], only: ['Personnes attendues', x => x === 'bureau' ? 'Le bureau seulement' : 'Tous les membres'], todo: ['Ordre du jour', evShort], dec: ['Décisions', evShort], here: ['Présents', x => String(x.length)], exc: ['Excusés', x => String(x.length)], closed: ['Clôturée', yn], scope: ['Personnes concernées'],
   fullName: ['Nom complet'], siege: ['Siège'], bank: ['Banque'], accountNo: ['N° de compte'], fee: ['Cotisation mensuelle', ar], rates: ['Anciens montants', x => ratesText({ rates: x })], president: ['Président'], tresorier: ['Trésorier'], rules: ['Règles des aides', () => '…'], aides: ['Barème des aides', () => '…'], lockMin: ['Verrouillage automatique (minutes)'], demo: ['Démonstration', yn], prive: ['Caché aux visiteurs', yn],
-  kind: ['Nature', x => DEBT[x] ? DEBT[x].l : x], who: ['Personne extérieure'], from: ['Reçu de'], due: ['Date prévue', fdate], signers: ['Mandataires du compte', signText], signMin: ['Signatures demandées'], fix: ['Explication de l\'écart', x => x && x.note || ''],
+  text: ['Texte', evShort], see: ['Qui peut voir', x => (SEES[x] || [x])[0]], tone: ['Nature de la nouvelle', x => TONES[x] || x], speaker: ['Orateur'], occ: ['Occasion'], url: ['Lien'], ph: ['Photos', x => String(x.length)], vid: ['Vidéo', () => 'ajoutée'], q: ['Réponses possibles', x => evShort(x.join(', '))], until: ['Réponses jusqu\'au', fdate], pin: ['En haut de la page', yn], noc: ['Commentaires fermés', yn], anon: ['Choix cachés', yn],
+  kind: ['Nature', x => DEBT[x] ? DEBT[x].l : (POSTS[x] || [x])[0]], who: ['Personne extérieure'], from: ['Reçu de'], due: ['Date prévue', fdate], signers: ['Mandataires du compte', signText], signMin: ['Signatures demandées'], fix: ['Explication de l\'écart', x => x && x.note || ''],
   pubMg: ['Présentation en malgache', () => '…'], pubFr: ['Présentation en français', () => '…'], pubWho: ['Personne à contacter'], pubTel: ['Téléphone montré aux visiteurs'], pubLink: ['Lien montré aux visiteurs'], pubNames: ['Noms montrés dans l\'arbre', x => (PUB_NAMES.find(p => p[0] === x) || PUB_NAMES[0])[1]]
 };
 function audChanges(k, a, b) {
@@ -92,6 +93,8 @@ function audChanges(k, a, b) {
 }
 const audDesc = (k, x) => k === 'tx' ? `${docTitle(x)} ${x.ref || ''} — ${x.label} — ${ar(x.amount)} (${x.type === 'tr' ? accName(x.account) + ' → ' + accName(x.to) : (x.type === 'in' ? 'entre dans ' : 'sort de ') + accName(x.account)})`
   : k === 'debts' ? `${DEBT[x.kind].l} — ${x.who || offName(mById(x.member))} — ${x.label}${x.amount ? ` — ${ar(x.amount)}` : ''}`
+  : k === 'posts' ? `${postKind(x)} « ${postName(x)} »`
+  : k === 'echos' ? `Commentaire de ${x.n} sur « ${postName(postById(x.post) || {})} » : ${evShort(x.t)}`
   : k === 'counts' ? `Comptage : ${accName(x.acc)} — compté ${ar(x.got)}, attendu ${ar(x.exp)}`
   : k === 'members' ? `${x.member === false ? 'Personne de la famille' : 'Membre'} : ${offName(x)}`
   : k === 'collectes' ? `Collecte « ${x.title} » (${ar(x.amount)} par membre)`
@@ -102,16 +105,18 @@ const rawSave = save, persistLog = () => { rawSave(); if (typeof syncSoon === 'f
 function snapOf() { const o = { settings: settingsKey() }; for (const k in AUD) o[k] = new Map((S[k] || []).map(x => [x.id, JSON.stringify(x)])); return o; }
 // À chaque enregistrement : on compare avec la version précédente et on note ce qui a été ajouté, modifié ou supprimé, par qui
 // Heure du dernier changement de chaque fiche : sert à réunir les changements de plusieurs appareils
-const stampRec = (k, id, photo) => { const r = (S[k] || []).find(x => x.id === id); if (r) { r._at = new Date().toISOString(); photo.set(id, JSON.stringify(r)); } };
+const stampRec = (k, id, photo) => { if (k === 'echos') return; const r = (S[k] || []).find(x => x.id === id); if (r) { r._at = new Date().toISOString(); photo.set(id, JSON.stringify(r)); } };
+// Réactions et choix : enregistrés, mais sans ligne au journal. Commentaires partis ou revenus avec leur publication : la ligne de la publication suffit
+const echoLoud = (js, posts) => { const e = JSON.parse(js); return e.k === 'c' && posts.has(e.post); };
 function auditDiff() {
   const now = snapOf(); let n = 0;
   for (const k in AUD) {
     const a = SNAP[k], b = now[k];
     for (const [id, js] of b) {
-      if (!a.has(id)) { logAdd(ADDED, k, id, audDesc(k, JSON.parse(js))); stampRec(k, id, b); n++; }
-      else if (a.get(id) !== js) { const d = audChanges(k, JSON.parse(a.get(id)), JSON.parse(js)); if (d) logAdd('Modification', k, id, audDesc(k, JSON.parse(js)), d); stampRec(k, id, b); n++; }
+      if (!a.has(id)) { if (k !== 'echos' || echoLoud(js, SNAP.posts)) logAdd(ADDED, k, id, audDesc(k, JSON.parse(js))); stampRec(k, id, b); n++; }
+      else if (a.get(id) !== js) { const d = k === 'echos' ? '' : audChanges(k, JSON.parse(a.get(id)), JSON.parse(js)); if (d) logAdd('Modification', k, id, audDesc(k, JSON.parse(js)), d); stampRec(k, id, b); n++; }
     }
-    for (const [id, js] of a) if (!b.has(id)) { logAdd('Suppression', k, id, audDesc(k, JSON.parse(js))); n++; }
+    for (const [id, js] of a) if (!b.has(id)) { if (k !== 'echos' || echoLoud(js, now.posts)) logAdd('Suppression', k, id, audDesc(k, JSON.parse(js))); n++; }
   }
   if (SNAP.settings !== now.settings) { logAdd('Modification', 'settings', '', 'Paramètres et statuts de l\'association', audChanges('settings', JSON.parse(SNAP.settings), JSON.parse(now.settings))); n++; }
   return n > 0 && now;
@@ -413,7 +418,8 @@ for (const [n, how] of [['excelReport', 'exporté en Excel'], ['shareReport', 'p
 const GUARDS = {
   money: ['openNew', 'openPay', 'savePay', 'delTxs', 'openCount', 'saveCount', 'fixCount', 'delCount', 'openGroup', 'saveGroup', 'groupDone', 'openPaidTo', 'savePaidTo', 'openCotis', 'saveCotis', 'openContrib', 'saveContrib', 'openAide', 'saveAide', 'openTx', 'saveTx', 'delTx', 'openLoan', 'openLend', 'saveLoan', 'openPayDebt', 'openRepay', 'saveRepay', 'openDebtEdit', 'saveDebtEdit', 'delDebt', 'openClose', 'closeDebt', 'reopenDebt', 'openDebtTx', 'saveDebtTx', 'openShort', 'payDone', 'shortBack', 'shortFrom', 'shortMove', 'shortLoan', 'shortAdv', 'shortLater', 'shortSave', 'openSigners', 'saveSigners', 'shareDebt', 'openRecurPay', 'saveRecurPay', 'remind', 'exportBackup', 'shareBackup', 'gdSave'],
   people: ['openPerson', 'savePerson', 'delPerson', 'openMany', 'manyContacts', 'saveMany'],
-  activities: ['openRecurring', 'saveRecurring', 'delRecurring', 'openCollecte', 'saveCollecte', 'delCollecte', 'openEvent', 'saveEvent', 'delEvent', 'openRoll', 'saveRoll', 'openDec', 'saveDec', 'openFine', 'evNext'],
+  activities: ['openRecurring', 'saveRecurring', 'delRecurring', 'openCollecte', 'saveCollecte', 'delCollecte', 'openEvent', 'saveEvent', 'delEvent', 'openRoll', 'saveRoll', 'openDec', 'saveDec', 'openFine', 'evNext', 'openPost', 'savePost', 'delPost', 'postFiles', 'postVideo', 'openReplies', 'repPaste', 'repRead', 'repTake', 'repAll', 'repDone', 'repPut', 'repDrop', 'repIs'],
+  echo: ['react', 'vote', 'saveComment', 'delEcho', 'askMe', 'saveMe'],
   admin: ['savePub', 'famNew', 'setFamKids', 'famShare', 'pubCloseAll', 'setPubNames', 'pubAsk', 'pubGo', 'pubCut', 'saveSettings', 'addAideRow', 'openSetup', 'doSetup', 'importBackup', 'askRestore', 'doRestore', 'undoRestore', 'gdRestore', 'gdPick', 'saveGdId', 'setStorage', 'gdSwitchAccount', 'stepsHide']
 };
 for (const [p, fns] of Object.entries(GUARDS)) for (const n of fns) {
@@ -422,7 +428,7 @@ for (const [p, fns] of Object.entries(GUARDS)) for (const n of fns) {
 }
 // On cache les boutons qu'une personne ne peut pas utiliser (et, sans code, tout ce qui modifie ou envoie des messages)
 const GUARD_OF = {}; for (const [p, fns] of Object.entries(GUARDS)) for (const n of fns) GUARD_OF[n] = p;
-const VISIT_OFF = ['shareText', 'remind', 'shareReceipt', 'openMe', 'go', 'openDebt', 'debtPaper', 'dtab'];
+const VISIT_OFF = ['openPostShare', 'postSend', 'shareText', 'remind', 'shareReceipt', 'openMe', 'go', 'openDebt', 'debtPaper', 'dtab'];
 function pruneActions(root) {
   if (!root) return;
   // d'abord, on remet ce qui avait été caché pour une autre personne (changement de compte sans recharger la page)
@@ -443,12 +449,13 @@ const _render = render, _renderNav = renderNav;
 window.render = function () {
   if (isVisitor() && page !== HERE) setSession({}); // il quitte le rapport : la consultation est finie
   document.body.classList.toggle('visitor', isVisitor());
-  if (pubGate()) { hideLock(); return showPub(); }
+  if (pubGate()) { hideLock(); showPub(); return linkGo(); }
   hidePub();
   if (isLocked()) { $('#main').innerHTML = ''; closeModal(); renderNav(); showLock(); return; }
   hideLock();
   _render(); pruneActions(document.body);
   const u = curUser(); if (u && u.mustChange && !$('#modal').classList.contains('open')) openPinChange(true);
+  linkGo(); // lien ouvert depuis un message (actu.js)
 };
 const _sheet = sheet;
 window.sheet = function (...a) { const r = _sheet.apply(this, a); pruneActions($('#sheet')); return r; };

@@ -32,7 +32,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <!-- « media=print » puis « all » : la police ne bloque jamais l'ouverture quand le réseau ne passe pas -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="assets/app.css?v=15">
+<link rel="stylesheet" href="assets/app.css?v=16">
 </head>
 <body>
 <!-- Affiché pendant le chargement ; l'aide n'apparaît que si le réseau est trop lent -->
@@ -54,43 +54,46 @@
 <nav class="tabbar" id="tabnav" data-al="Navigation"></nav>
 <button class="fab" onclick="openNew()" data-al="Nouvelle opération"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
 <div class="modal" id="modal" onclick="if(event.target===this)dismiss()" role="dialog" aria-modal="true"><div class="sheet" id="sheet"></div></div>
+<div class="viewer" id="viewer" hidden role="dialog" aria-modal="true"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="print"></div>
 <div class="lock" id="lock" hidden></div>
 <input type="file" id="imp" accept=".json,.txt,application/json,text/plain" hidden onchange="importBackup(this)">
 
-<script src="assets/site.js?v=15"></script>
-<script src="assets/mg.js?v=15"></script>
-<script src="assets/lang.js?v=15"></script>
-<script src="assets/core.js?v=15"></script>
-<script src="assets/seed.js?v=15"></script>
-<script src="assets/ui.js?v=15"></script>
-<script src="assets/forms.js?v=15"></script>
-<script src="assets/chart.js?v=15"></script>
-<script src="assets/pages1.js?v=15"></script>
-<script src="assets/pages2.js?v=15"></script>
-<script src="assets/people.js?v=15"></script>
-<script src="assets/tree.js?v=15"></script>
-<script src="assets/recurring.js?v=15"></script>
-<script src="assets/rapide.js?v=15"></script>
-<script src="assets/reports.js?v=15"></script>
-<script src="assets/reports2.js?v=15"></script>
-<script src="assets/reports3.js?v=15"></script>
-<script src="assets/xlsx.js?v=15"></script>
-<script src="assets/dettes.js?v=15"></script>
-<script src="assets/caisse.js?v=15"></script>
-<script src="assets/reunion.js?v=15"></script>
-<script src="assets/install.js?v=15"></script>
-<script src="assets/sync.js?v=15"></script>
-<script src="assets/public.js?v=15"></script>
-<script src="assets/security.js?v=15"></script>
+<script src="assets/site.js?v=16"></script>
+<script src="assets/mg.js?v=16"></script>
+<script src="assets/lang.js?v=16"></script>
+<script src="assets/core.js?v=16"></script>
+<script src="assets/seed.js?v=16"></script>
+<script src="assets/ui.js?v=16"></script>
+<script src="assets/forms.js?v=16"></script>
+<script src="assets/chart.js?v=16"></script>
+<script src="assets/pages1.js?v=16"></script>
+<script src="assets/pages2.js?v=16"></script>
+<script src="assets/people.js?v=16"></script>
+<script src="assets/tree.js?v=16"></script>
+<script src="assets/recurring.js?v=16"></script>
+<script src="assets/rapide.js?v=16"></script>
+<script src="assets/reports.js?v=16"></script>
+<script src="assets/reports2.js?v=16"></script>
+<script src="assets/reports3.js?v=16"></script>
+<script src="assets/xlsx.js?v=16"></script>
+<script src="assets/dettes.js?v=16"></script>
+<script src="assets/caisse.js?v=16"></script>
+<script src="assets/reunion.js?v=16"></script>
+<script src="assets/media.js?v=16"></script>
+<script src="assets/actu.js?v=16"></script>
+<script src="assets/install.js?v=16"></script>
+<script src="assets/sync.js?v=16"></script>
+<script src="assets/public.js?v=16"></script>
+<script src="assets/security.js?v=16"></script>
 <script>
-  load(); langPage();
+  load(); langPage(); linkRead(); // lien reçu dans un message : réagir, ou réponse à publier
   if (!Pages[page]) page = 'dashboard';
   if (!location.hash) history.replaceState(null, '', '#' + page); // le bouton Retour ramène ici
-  render(); $('#splash').remove();
-  window.addEventListener('hashchange', () => { const p = location.hash.slice(1); if (p && p !== page && Pages[p]) { page = p; render(); } });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#modal').classList.contains('open')) dismiss(); });
+  render(); $('#splash').remove(); linkGo();
+  window.addEventListener('hashchange', () => { if (linkRead()) { render(); return linkGo(); } const p = location.hash.slice(1); if (p && p !== page && Pages[p]) { page = p; render(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && winOpen()) dismiss(); });
   keepData();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     const again = !!navigator.serviceWorker.controller; // l'application était déjà enregistrée sur cet appareil

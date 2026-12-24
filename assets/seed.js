@@ -20,7 +20,7 @@ function seedDemo() {
   const nicks = ['Dadabe Jean', 'Mère de Gabriel', '', 'Le mignon', '', 'Fanjasoa', 'Tonton Solo', 'Petit Tiana'];
   members.forEach((m, i) => { m.nick = nicks[i]; });
   const settings = Object.assign(defaultSettings(), { demo: true, demoVersion: DEMO_VERSION, president: 'Rakoto Jean', tresorier: 'Rasoa Marie', accountNo: '•••• 4821', phone: '034 00 000 00' });
-  S = { settings, members, tx, debts: [], collectes: [], events: [], recurring: [], counts: [] };
+  S = { settings, members, tx, debts: [], collectes: [], events: [], recurring: [], counts: [], posts: [], echos: [] };
 
   // Soldes d'ouverture
   push({ type: 'in', amount: 1800000, cat: 'Solde d\'ouverture', label: 'Solde d\'ouverture — Caisse d\'Épargne', date: `${L}-01-01`, account: 'banque', mode: 'Virement bancaire', opening: true });
@@ -138,5 +138,22 @@ function seedDemo() {
     { id: uid(), title: 'Assemblée générale annuelle', date: `${Y + 1}-02-14`, time: '09:00', place: 'Ambohimanarina', note: 'Bilan financier et élection du bureau' }
   );
   S.counts.push({ id: uid(), at: last + 'T13:10:00.000Z', date: last, acc: 'caisse', exp: balanceAt(last, 'caisse'), got: balanceAt(last, 'caisse'), by: 'Rasoa Marie', bills: demoBills(balanceAt(last, 'caisse')) });
+  seedPosts(now, members);
   return S;
+}
+// Actualités de l'exemple : une de chaque sorte, avec des dessins à la place des photos
+function seedPosts(now, M) {
+  const [jean, marie, paul, hery, lalao, fanja, solo, tiana] = M, at = (n, h = 8) => `${dayAdd(now, -n)}T${pad(h)}:00:00.000Z`;
+  const post = (n, o) => { const p = Object.assign({ id: uid(), date: dayAdd(now, -n), at: at(n), un: marie.name, see: 'famille' }, o); S.posts.push(p); return p; };
+  const echo = (p, k, t, L, n) => L.forEach((m, i) => S.echos.push({ id: k === 'c' ? `c.${p.id}.${uid()}` : `${k}.${p.id}.m${m.id}`, post: p.id, k, t, n: m.nick || m.name, mid: m.id, at: at(n, 9 + i) }));
+  const ev = S.events[1], a = post(1, { kind: 'event', title: ev.title, ev: ev.id, text: 'Répondez avant samedi, pour prévoir les places et le repas.' });
+  echo(a, 'v', 0, [jean, marie, solo, lalao], 1); echo(a, 'v', 1, [paul], 1); echo(a, 'v', 2, [fanja], 0); echo(a, 'c', 'J\'apporte le café et les gâteaux.', [lalao], 0);
+  const b = post(3, { kind: 'poll', title: 'Où fêter la nouvelle année ?', q: ['Chez Rakoto Jean', 'À Ambohimanarina', 'Au bord du lac'], until: dayAdd(now, 6), un: paul.name });
+  echo(b, 'v', 2, [fanja, lalao, tiana, hery], 2); echo(b, 'v', 0, [jean, solo], 1); echo(b, 'c', 'Au bord du lac, les enfants pourront jouer.', [fanja], 2);
+  const c = post(12, { kind: 'news', tone: 'joie', title: `Naissance chez ${fanja.name}`, text: 'Un petit garçon est né. La maman et le bébé vont bien.\nVous pouvez leur rendre visite le dimanche après-midi.' });
+  echo(c, 'r', 0, [jean, marie, lalao, hery], 11); echo(c, 'r', 3, [solo, paul], 11); echo(c, 'c', 'Bienvenue au petit ! Félicitations à toute la famille.', [marie], 11);
+  const d = post(20, { kind: 'moment', title: 'Une journée tous ensemble', text: 'Trois générations réunies : le repas, les jeux des enfants et les histoires des anciens.', ph: [{ art: 1 }, { art: 2 }, { art: 3 }], see: 'tous' });
+  echo(d, 'r', 0, [jean, fanja, tiana, lalao, paul], 19); echo(d, 'r', 4, [hery], 18); echo(d, 'c', 'Quelle belle journée ! À refaire bientôt.', [hery], 18);
+  const e = post(26, { kind: 'speech', title: 'Ce qui nous unit', speaker: solo.name, occ: 'Réunion mensuelle', text: 'Chers parents, chers enfants,\n\nJe demande pardon à mes aînés de prendre la parole devant eux.\n\nNos anciens nous ont laissé un nom et une terre, mais surtout une façon de vivre : personne n\'est seul, ni dans la joie, ni dans la peine.\n\nQuand l\'un de nous est malade, nous allons le voir. Quand un enfant naît, nous nous réjouissons ensemble. Quand un proche nous quitte, nous portons la peine à plusieurs.\n\nQue nos enfants gardent cette habitude, et qu\'ils la donnent à leurs enfants.\n\nMerci à tous, et bonne santé à chacun.' });
+  echo(e, 'r', 2, [jean, marie, paul], 25); echo(e, 'r', 3, [lalao, fanja], 25); echo(e, 'c', 'Merci Tonton, tes mots nous touchent.', [tiana], 25);
 }

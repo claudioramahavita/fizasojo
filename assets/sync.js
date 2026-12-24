@@ -31,23 +31,31 @@ function backupInfo(d) {
 function markBackup(how, ref) { S.settings.lastBackup = today(); logAdd('Sauvegarde', 'backup', ref || '', how); save(); renderNav(); }
 
 /* ---------- Fichier : télécharger, envoyer depuis le téléphone, restaurer (change d'appareil, d'ordinateur ou de serveur) ---------- */
-function exportBackup() { download(backupName(), backupJson(), 'application/json'); markBackup('Fichier de sauvegarde téléchargé sur cet appareil'); toast('Sauvegarde téléchargée : gardez ce fichier en lieu sûr'); }
+async function exportBackup() { download(backupName(), await backupFile('application/json')); markBackup('Fichier de sauvegarde téléchargé sur cet appareil'); toast('Sauvegarde téléchargée : gardez ce fichier en lieu sûr'); }
 async function shareBackup() {
   // Les téléphones n'acceptent pas toujours l'envoi d'un .json : on essaie, sinon on envoie le même contenu en .txt
-  const json = backupJson(), files = [new File([json], backupName(), { type: 'application/json' }), new File([json], backupName('txt'), { type: 'text/plain' })];
+  if (backPh && phRefs().length > 5) toast('Préparation de la sauvegarde…');
+  const b = await backupFile('application/json'), files = [new File([b], backupName(), { type: 'application/json' }), new File([b], backupName('txt'), { type: 'text/plain' })];
   const f = navigator.canShare ? files.find(x => { try { return navigator.canShare({ files: [x] }); } catch { return false; } }) : null;
   if (!f) { toast('Envoi direct impossible sur cet appareil : le fichier est téléchargé à la place'); return exportBackup(); }
-  try { await navigator.share({ files: [f], title: $t`Sauvegarde ${S.settings.name}`, text: $t`Sauvegarde de ${S.settings.name} : à ouvrir dans l'application avec « Restaurer »` }); markBackup('Fichier de sauvegarde envoyé depuis cet appareil'); toast('Fichier envoyé'); }
-  catch (e) { if (e.name !== 'AbortError') toast('Envoi impossible : utilisez « Télécharger »'); }
+  BACK = f; return sendBackup();
+}
+let BACK = null; // fichier prêt à partir
+async function sendBackup() {
+  try { await navigator.share({ files: [BACK], title: $t`Sauvegarde ${S.settings.name}`, text: $t`Sauvegarde de ${S.settings.name} : à ouvrir dans l'application avec « Restaurer »` }); BACK = null; closeModal(); markBackup('Fichier de sauvegarde envoyé depuis cet appareil'); toast('Fichier envoyé'); }
+  catch (e) {
+    if (e.name === 'NotAllowedError') return sheet('Votre sauvegarde est prête', $t`<p>Elle est complète, avec les photos (${mega(BACK.size)}). Touchez « Envoyer » pour choisir où l'envoyer.</p>`, $t`<button class="btn sec" onclick="closeModal()">Annuler</button><button class="btn pri" onclick="sendBackup()">${ic('share')} Envoyer</button>`); // préparation trop longue : le téléphone demande un nouveau toucher
+    if (e.name !== 'AbortError') toast('Envoi impossible : utilisez « Télécharger »');
+  }
 }
 function importBackup(inp) {
   const f = inp.files[0]; inp.value = ''; if (!f) return;
   f.text().then(t => { let d; try { d = JSON.parse(t); if (!d.members || !d.tx || !d.settings) throw 0; } catch { return toast('Ce fichier n\'est pas une sauvegarde valide'); } askRestore(d, `fichier « ${f.name} »`); });
 }
 function askRestore(d, from) {
-  window._restore = { d, from };
+  const medias = Array.isArray(d.medias) ? d.medias : []; delete d.medias; openPacks(d); window._restore = { d, from, medias }; // les photos ne restent jamais dans les données
   sheet('Restaurer une sauvegarde', $t`<div class="alert wa" style="margin-top:0">Les données de cet appareil vont être <b>remplacées</b> par celles de la sauvegarde${ST.mode === 'drive' ? ', puis envoyées sur Google Drive comme nouvelle copie centrale' : ''}. Une copie des données actuelles est gardée sur cet appareil : vous pourrez revenir en arrière.</div>
-    <div class="card" style="padding:12px;margin-bottom:10px"><div class="small muted">Sauvegarde (${esc(from)})</div><b>${esc(d.settings.name)}</b><div class="small">${backupInfo(d)}</div>${(d.users || []).some(u => u.active !== false) ? $t`<div class="small" style="margin-top:4px">Protégée par des comptes : il faudra entrer un code PIN de cette sauvegarde.</div>` : ''}</div>
+    <div class="card" style="padding:12px;margin-bottom:10px"><div class="small muted">Sauvegarde (${esc(from)})</div><b>${esc(d.settings.name)}</b><div class="small">${backupInfo(d)}${medias.length ? $t` · ${medias.length} photo(s)` : ''}</div>${(d.users || []).some(u => u.active !== false) ? $t`<div class="small" style="margin-top:4px">Protégée par des comptes : il faudra entrer un code PIN de cette sauvegarde.</div>` : ''}</div>
     <div class="card" style="padding:12px"><div class="small muted">Données actuelles de cet appareil</div><b>${esc(S.settings.name)}</b><div class="small">${backupInfo(S)}</div></div>`,
     $t`<button class="btn sec" onclick="closeModal()">Annuler</button><button class="btn pri" onclick="doRestore()">Remplacer par la sauvegarde</button>`);
 }
@@ -57,14 +65,14 @@ function safeCopy(who = (curUser() || {}).name || '') {
   catch { toast('Mémoire pleine : impossible de garder une copie des données actuelles. Téléchargez d\'abord une sauvegarde.'); return false; }
 }
 function doRestore() {
-  const { d, from } = window._restore || {}; if (!d) return;
+  const { d, from, medias } = window._restore || {}; if (!d) return;
   const who = (curUser() || {}).name || '';
   if (!safeCopy(who)) return;
   auditPause(() => { pubKeep(S.settings, d.settings); S = d; delete S.savedAt; delete S.savedBy; save(); load(); });
   logAdd('Restauration', 'backup', '', `Données remplacées par la sauvegarde (${from})`, (who ? 'Restauré par ' + who + ' · ' : '') + inFr(() => backupInfo(d)).replace(/<[^>]+>/g, ''));
   if (ST.mode === 'drive') { ST.baseRev = -1; stSave(); }
   if (page === 'bienvenue') { setEntry('membres'); page = 'dashboard'; location.hash = page; } // reprise faite depuis la page d'accueil : on entre dans l'application
-  persistLog(); window._restore = null; closeModal(); render(); toast('Données restaurées');
+  persistLog(); window._restore = null; closeModal(); render(); toast('Données restaurées'); if (medias && medias.length) mUnpack(medias);
 }
 function undoRestore() {
   let d; try { d = fromText(localStorage.getItem(SAFE_KEY)); } catch { d = null; }
@@ -131,7 +139,7 @@ async function gdFolder() {
 async function gdUpload(id, json, meta) {
   const body = new FormData();
   body.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
-  body.append('file', new Blob([json], { type: 'application/json' }));
+  body.append('file', json instanceof Blob ? json : new Blob([json], { type: 'application/json' }));
   return (await gdFetch(`${GD_UP}${id ? '/' + id : ''}?uploadType=multipart&fields=${FF}`, { method: id ? 'PATCH' : 'POST', body })).json();
 }
 
@@ -143,7 +151,7 @@ const dataRev = () => (S.meta || {}).rev || 0;
 const localDirty = () => dataRev() !== ST.baseRev;
 const dsId = () => ((S.meta ||= {}).uid ||= uid());
 const realData = d => !d.settings.demo && ((d.tx || []).length > 0 || (d.members || []).length > 0);
-const sameData = (a, b) => ['tx', 'debts', 'members', 'collectes', 'recurring', 'events', 'counts'].every(k => JSON.stringify(a[k] || []) === JSON.stringify(b[k] || []));
+const sameData = (a, b) => ['tx', 'debts', 'members', 'collectes', 'recurring', 'events', 'counts', 'posts', 'echos'].every(k => JSON.stringify(a[k] || []) === JSON.stringify(b[k] || []));
 const appProps = () => ({ famille: 'donnees', ds: dsId(), rev: String(dataRev()), par: ((curUser() || {}).name || '').slice(0, 40), appareil: devName() });
 const modalOpen = () => $('#modal').classList.contains('open');
 async function gdDataFile() {
@@ -157,9 +165,9 @@ async function gdDataFile() {
 async function gdDownload(f) {
   const d = await (await gdFetch(`${GD_API}/files/${f.id}?alt=media`)).json();
   if (!d || !d.members || !d.tx || !d.settings) throw new Error('La copie centrale sur Google Drive n\'est pas lisible');
-  return d;
+  return openPacks(d);
 }
-function stDone(f) { Object.assign(ST, { fileId: f.id, fileName: f.name || ST.fileName, sum: sumOf(f), baseRev: dataRev(), logH: lastLogH(), last: new Date().toISOString(), conflict: false, err: '' }); stSave(); baseSet(); }
+function stDone(f) { if (f.id !== ST.fileId) ST.ph = []; /* autre copie centrale : ses photos sont à renvoyer */ Object.assign(ST, { fileId: f.id, fileName: f.name || ST.fileName, sum: sumOf(f), baseRev: dataRev(), logH: lastLogH(), last: new Date().toISOString(), conflict: false, err: '' }); stSave(); baseSet(); }
 async function gdPush(f) {
   const meta = { appProperties: appProps() };
   if (!f) Object.assign(meta, { name: `donnees-${slug(S.settings.name)}.json`, parents: [await gdFolder()], mimeType: 'application/json', description: `Données de l'application « ${S.settings.name} ». Ne pas modifier à la main.` });
@@ -180,7 +188,7 @@ async function gdPull(f, d) {
 
 // Plusieurs appareils ont travaillé chacun de leur côté (même sans connexion) : on réunit leurs changements fiche par fiche.
 // Base = la dernière version que cet appareil et Google Drive avaient en commun.
-const BASE_KEY = 'asso-famille-base', MERGE_KEYS = ['tx', 'debts', 'members', 'collectes', 'recurring', 'events', 'counts', 'users', 'handovers'], PINF = ['salt', 'pin', 'len'];
+const BASE_KEY = 'asso-famille-base', MERGE_KEYS = ['tx', 'debts', 'members', 'collectes', 'recurring', 'events', 'counts', 'posts', 'echos', 'users', 'handovers'], PINF = ['salt', 'pin', 'len'];
 const QUIET = ['_at', 'lastLogin', 'lastBackup', 'gdrive', 'demoVersion', 'storage', 'publicPages', 'pubOnline', 'pubLive', 'pubFile', 'fam', 'famKids']; // champs techniques : jamais signalés
 function baseSet() { try { localStorage.setItem(BASE_KEY, toText(Object.assign({}, S, { log: undefined, savedAt: undefined, savedBy: undefined }))); } catch { localStorage.removeItem(BASE_KEY); } }
 function baseGet() { try { return fromText(localStorage.getItem(BASE_KEY)); } catch { return null; } }
@@ -190,7 +198,7 @@ const fieldVal = (f, x) => x === undefined || x === null || x === '' ? '—' : F
 const descOf = (k, x) => k === 'users' ? `compte de ${x.name}` : k === 'handovers' ? `passation à ${x.toName}` : audDesc(k, x);
 // Même fiche modifiée des deux côtés : chaque champ modifié est gardé ; si le même champ a changé des deux côtés, la modification la plus récente l'emporte
 function mergeRec(b, m, t) {
-  const newer = (m._at || '') > (t._at || '') ? m : t, o = {}, clash = new Set(), keys = new Set([...Object.keys(t), ...Object.keys(m), ...Object.keys(b || {})]);
+  const newer = (m._at || m.at || '') > (t._at || t.at || '') ? m : t, o = {}, clash = new Set(), keys = new Set([...Object.keys(t), ...Object.keys(m), ...Object.keys(b || {})]);
   const val = (r, f) => JSON.stringify(f === '#pin' ? PINF.map(x => (r || {})[x]) : (r || {})[f]);
   const fields = [...keys].filter(f => !PINF.includes(f)); if (PINF.some(f => keys.has(f))) fields.push('#pin');
   for (const f of fields) {
@@ -205,19 +213,21 @@ function mergeData(base, mine, theirs, union) {
   const data = Object.assign({}, theirs), notes = [], stats = { mine: 0, theirs: 0, both: 0 }, mineNew = new Set();
   delete data.savedAt; delete data.savedBy; data.meta = Object.assign({}, theirs.meta); data.log = (theirs.log || []).slice();
   for (const k of MERGE_KEYS) {
-    const map = d => new Map((d[k] || []).map(x => [x.id, x])), Bm = map(base), Mm = map(mine), Tm = map(theirs), res = [];
+    const say = k !== 'echos', map = d => new Map((d[k] || []).map(x => [x.id, x])), // une réaction changée deux fois n'encombre pas le journal
+      Bm = map(base), Mm = map(mine), Tm = map(theirs), res = [];
     for (const id of new Set([...Tm.keys(), ...Mm.keys(), ...Bm.keys()])) {
       const b = Bm.get(id), m = Mm.get(id), t = Tm.get(id), jb = mjs(b), jm = mjs(m), jt = mjs(t);
       let pick;
       if (jm === jt || jm === jb) { pick = t; if (jm !== jt) stats.theirs++; }
       else if (jt === jb) { pick = m; stats.mine++; if (m && !b && k === 'tx') mineNew.add(id); }
-      else if (!m || !t) { pick = m || t; stats.both++; notes.push({ k, id, desc: descOf(k, pick), why: 'Supprimée sur un appareil mais modifiée sur un autre : elle est gardée. Supprimez-la à nouveau si besoin.' }); }
-      else { const r = mergeRec(b, m, t); pick = r.o; stats.both++; if (r.clash.length && !union) notes.push({ k, id, desc: descOf(k, pick), why: `Modifiée sur deux appareils : la modification la plus récente est gardée. ${r.clash.join(' · ')}` }); }
+      else if (!m || !t) { pick = m || t; stats.both++; if (say) notes.push({ k, id, desc: descOf(k, pick), why: 'Supprimée sur un appareil mais modifiée sur un autre : elle est gardée. Supprimez-la à nouveau si besoin.' }); }
+      else { const r = mergeRec(b, m, t); pick = r.o; stats.both++; if (r.clash.length && !union && say) notes.push({ k, id, desc: descOf(k, pick), why: `Modifiée sur deux appareils : la modification la plus récente est gardée. ${r.clash.join(' · ')}` }); }
       if (pick && m && t && (m.lastLogin || t.lastLogin)) { const ll = [m.lastLogin, t.lastLogin].filter(Boolean).sort().pop(); if (pick.lastLogin !== ll) pick = Object.assign({}, pick, { lastLogin: ll }); }
       if (pick) res.push(pick);
     }
     data[k] = res;
   }
+  const live = new Set(data.posts.map(p => p.id)); data.echos = data.echos.filter(e => live.has(e.post)); // publication supprimée : ses réponses aussi
   // Un versement noté sur un appareil pour une dette supprimée sur l'autre : la fiche de la dette est gardée
   const kept = new Set(data.debts.map(d => d.id));
   for (const t of data.tx) if (t.debt && !kept.has(t.debt)) {
@@ -330,7 +340,7 @@ async function syncNow(manual) {
   } catch (e) { ST.err = e.message || 'Échec de la synchronisation'; stSave(); if (manual) toast(ST.err); }
   finally { SYNC.busy = false; chipRefresh(); }
   if (pulled || ['sauvegarde', 'publique'].includes(page)) render();
-  if (msg) toast(msg);
+  if (msg) toast(msg); if (!ST.err && !ST.conflict) mSync(); // les photos partent après les données
 }
 function conflictFound(f, d, first, manual) {
   window._conf = { f, d, first }; ST.conflict = true; stSave(); chipRefresh();
@@ -409,7 +419,7 @@ async function gdSwitchAccount() {
   if (S.settings.pubLive) { S.settings.pubOnline = false; try { await gdToken(); await pubSync(); } catch (e) { render(); return toast(e.message); } S.settings.pubFile = ''; }
   gdForget();
   try { await gdToken('select_account'); } catch (e) { return toast(e.message); }
-  Object.assign(ST, { email: '', fileId: '', fileName: '', sum: '', conflict: false, err: '' }); stSave(); gd().folderId = '';
+  Object.assign(ST, { email: '', fileId: '', fileName: '', sum: '', conflict: false, err: '', ph: [] }); stSave(); gd().folderId = '';
   logAdd('Stockage', 'storage', '', 'Compte Google changé pour la copie centrale'); persistLog();
   syncNow(true);
 }
@@ -500,8 +510,8 @@ Pages.sauvegarde = () => {
   ${phoneCard()}
   <div class="grid g2">
     <div class="card"><div class="card-h"><h3>Fichier : transfert et copie de sécurité</h3><span class="small muted">Dernière : ${S.settings.lastBackup ? fdate(S.settings.lastBackup) : 'jamais'}</span></div>
-      <p class="muted">Le fichier contient tout : membres, arbre familial, opérations, comptes utilisateurs et journal. Il sert à passer les données d'un appareil à l'autre, à changer d'ordinateur ou de serveur, ou simplement à les garder en lieu sûr.</p>
-      <div class="actions-row" style="margin:12px 0 16px"><button class="btn pri" onclick="exportBackup()">${ic('save')} Télécharger</button>${share ? $t`<button class="btn sec" onclick="shareBackup()">${ic('msg')} Envoyer (Drive, WhatsApp, Bluetooth…)</button>` : ''}</div>
+      <p class="muted">Le fichier contient tout : membres, arbre familial, opérations, actualités, comptes utilisateurs et journal. Il sert à passer les données d'un appareil à l'autre, à changer d'ordinateur ou de serveur, ou simplement à les garder en lieu sûr.</p>
+      ${phCheck()}<div class="actions-row" style="margin:12px 0 16px"><button class="btn pri" onclick="exportBackup()">${ic('save')} Télécharger</button>${share ? $t`<button class="btn sec" onclick="shareBackup()">${ic('msg')} Envoyer (Drive, WhatsApp, Bluetooth…)</button>` : ''}</div>
       <div class="steps"><b>Passer les données d'un appareil à l'autre (de l'ordinateur au téléphone, ou l'inverse)</b>
         <ol><li>Sur l'appareil qui a les données : « Télécharger », puis envoyez le fichier vers l'autre appareil (WhatsApp, Bluetooth, e-mail ou câble USB). Sur un téléphone, « Envoyer » fait les deux.</li>
         <li>Sur l'autre appareil : « Restaurer depuis un fichier » et choisissez le fichier reçu.</li>
