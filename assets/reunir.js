@@ -19,10 +19,17 @@ async function verMark() { // juste avant de fabriquer un fichier
   if (!m.ver || m.ver.rev !== rev) { m.ver = { id: (Date.now().toString(36) + uid()).slice(0, 13), rev }; m.seen = seenBoth(m, { seen: [m.ver.id] }); rawSave(); }
   await verKeep(S);
 }
-async function verBase(d) { // la plus récente version connue des deux appareils et gardée ici
-  const mine = new Set((S.meta || {}).seen || []);
-  for (const x of seenBoth(d.meta).filter(x => mine.has(x)).reverse()) { const m = await mGet('base:' + x).catch(() => null); if (m) try { const b = fromText(m.js); if (okData(b)) return b; } catch { /* abîmée : on prend la précédente */ } }
-  return null;
+// La dernière version connue des deux appareils et gardée ici. S'ils se sont envoyé leurs fichiers en même temps, il y en a deux, faites chacune de son côté :
+// on les réunit d'abord entre elles. Sinon, ce que l'un supprime ensuite reviendrait par l'autre
+async function verBase(a, b, deep = 0) { // a, b : ce que chacun connaît (meta)
+  const has = new Set((b || {}).seen || []), V = [];
+  for (const x of seenBoth(a).filter(x => has.has(x)).reverse()) {
+    if (V.some(v => ((v.meta || {}).seen || []).includes(x))) continue; // déjà comprise dans une version plus récente
+    const m = await mGet('base:' + x).catch(() => null); if (m) try { const d = fromText(m.js); if (okData(d)) V.push(d); } catch { /* abîmée : on prend la précédente */ }
+    if (V.length && deep > 5) break;
+  }
+  let r = V.pop() || null; while (V.length) { const v = V.pop(), w = await verBase(r.meta, v.meta, deep + 1); r = inFr(() => mergeData(w || {}, r, v, !w)).data; }
+  return r;
 }
 
 /* ---------- Comparer ---------- */
@@ -31,20 +38,22 @@ function sameRoot(d) {
   if (d.settings.demo || S.settings.demo) return false; const u = (d.meta || {}).uid; if (u && u === (S.meta || {}).uid) return true;
   const have = new Set([...S.members, ...S.tx].map(x => x.id)); return [...d.members, ...d.tx].some(x => have.has(x.id));
 }
-// Ce que le journal d'une version sait de chaque fiche : l'heure de ses changements, et si elle a été supprimée
+// Ce que le journal d'une version sait de chaque fiche : l'heure de ses changements, la dernière saisie faite par une personne (hand), et si elle a été supprimée
 function logFacts(d) {
   const M = new Map();
-  for (const e of d.log || []) if (AUD[e.o] || e.o === 'users') { const key = e.o + '|' + e.ref; let x = M.get(key); if (!x) M.set(key, x = { at: [], last: '', gone: false }); x.at.push(Date.parse(e.at)); if (e.at >= x.last) { x.last = e.at; x.gone = e.a === 'Suppression'; } }
+  for (const e of d.log || []) if (AUD[e.o] || e.o === 'users') { const key = e.o + '|' + e.ref; let x = M.get(key); if (!x) M.set(key, x = { at: [], last: '', hand: '', gone: false }); x.at.push(Date.parse(e.at));
+    if (e.a === 'Synchronisation') continue; // décidé par l'application, pas par une personne
+    if (e.at >= x.last) { x.last = e.at; x.gone = e.a === 'Suppression'; } if (e.a !== 'Suppression' && e.at > x.hand) x.hand = e.at; }
   return M;
 }
-const joinPlan = (d, base) => inFr(() => base ? mergeData(base, S, d) : mergeData({}, S, d, true, { mine: logFacts(S), theirs: logFacts(d) }));
-const JOIN_L = { tx: 'Opérations', debts: 'Dettes et prêts', members: 'Personnes', collectes: 'Collectes', recurring: 'Activités mensuelles', events: 'Rendez-vous', counts: 'Comptages', posts: 'Actualités', echos: 'Commentaires et réactions', users: 'Comptes', handovers: 'Passations' };
+const joinPlan = (d, base) => inFr(() => mergeData(base || {}, S, d, !base, { mine: logFacts(S), theirs: logFacts(d) }));
+const JOIN_L = { tx: 'Opérations', debts: 'Dettes et prêts', members: 'Personnes', collectes: 'Collectes', recurring: 'Activités mensuelles', events: 'Rendez-vous', counts: 'Comptages', posts: 'Actualités', echos: 'Commentaires et réactions', goals: 'Projets', puts: 'Argent mis de côté', users: 'Comptes', handovers: 'Passations' };
 const plainJs = x => JSON.stringify(x, (k, v) => QUIET.includes(k) ? undefined : v);
 function joinCount(a, b) { // de la version a à la version b : en plus, changées, supprimées
   const o = {}; let n = 0;
   for (const k of MERGE_KEYS) {
-    const A = new Map((a[k] || []).map(x => [x.id, plainJs(x)])), B = new Map((b[k] || []).map(x => [x.id, plainJs(x)])), r = { plus: 0, chg: 0, less: 0 };
-    for (const [id, js] of B) if (!A.has(id)) r.plus++; else if (A.get(id) !== js) r.chg++;
+    const A = new Map((a[k] || []).map(x => [x.id, x])), B = new Map((b[k] || []).map(x => [x.id, x])), r = { plus: 0, chg: 0, less: 0 };
+    for (const [id, y] of B) { const x = A.get(id); if (!x) r.plus++; else if (x !== y && JSON.stringify(x) !== JSON.stringify(y) && plainJs(x) !== plainJs(y)) r.chg++; }
     for (const id of A.keys()) if (!B.has(id)) r.less++;
     if (r.plus + r.chg + r.less) { o[k] = r; n += r.plus + r.chg + r.less; }
   }
@@ -64,8 +73,9 @@ function askRestore(d, from) {
 }
 const fileCard = (d, from, medias) => $t`<div class="card" style="padding:12px;margin-bottom:10px"><div class="small muted">Sauvegarde (${esc(from)})</div><b>${esc(d.settings.name)}</b><div class="small">${backupInfo(d)}${medias.length ? $t` · ${medias.length} photo(s)` : ''}</div></div>`;
 async function askJoin() {
-  const R = window._restore; if (!R) return; const { d, from, medias } = R, base = R.base = await verBase(d); if (window._restore !== R) return;
-  const r = joinPlan(d, base), me = joinCount(S, r.data), they = joinCount(d, r.data), tw = twinRefs(r.data) - twinRefs(S), us = joinUsers(S, r.data), adm = can('admin');
+  const R = window._restore; if (!R) return; const { d, from, medias } = R, base = R.base = await verBase(d.meta, S.meta); if (window._restore !== R) return;
+  const r = joinPlan(d, base), me = joinCount(S, r.data); R.plan = { r, s: S, rev: dataRev() };
+  const they = joinCount(d, r.data), tw = twinRefs(r.data) - twinRefs(S), us = joinUsers(S, r.data), adm = can('admin');
   const old = $t`<button class="btn sec" onclick="askReplace()">${me.n ? 'Remplacer…' : 'Revenir à cette version…'}</button>`;
   if (!me.n) return sheet('Rien de nouveau dans ce fichier', $t`${fileCard(d, from, medias)}<div class="alert ok" style="margin-top:0">Cet appareil a déjà tout ce qui est dans ce fichier.</div>${they.n ? $t`<p><b>L'autre appareil n'a pas encore vos dernières saisies</b> (${they.n} fiche(s)) : envoyez-lui votre fichier, il choisira « Réunir ».</p>` : 'Les deux appareils ont les mêmes données.'}`,
     $t`${adm ? old : ''}<button class="btn ${they.n ? 'sec' : 'pri'}" onclick="joinSame()">Fermer</button>${they.n ? joinSend() : ''}`);
@@ -86,15 +96,15 @@ function fixTwins() {
   for (const t of L) { t.refWas = t.ref; t.ref = nextRef(t.type, t.date); t._at = new Date().toISOString(); } return L;
 }
 function doJoin() {
-  const { d, from, medias, base } = window._restore || {}; if (!d || !safeCopy()) return; verKeep(d); // telle que reçue, avant tout changement de numéro
-  const was = S, mineLog = S.log || [], rev = Math.max(dataRev(), (d.meta || {}).rev || 0) + 1, me0 = dsId(), them = (d.meta || {}).uid, r = joinPlan(d, base), n = joinCount(was, r.data); let renum = [];
+  const { d, from, medias, base, plan } = window._restore || {}; if (!d || !safeCopy()) return; verKeep(d); // telle que reçue, avant tout changement de numéro
+  const was = S, mineLog = S.log || [], rev = Math.max(dataRev(), (d.meta || {}).rev || 0) + 1, me0 = dsId(), them = (d.meta || {}).uid, r = plan && plan.s === S && plan.rev === dataRev() ? plan.r : joinPlan(d, base), n = joinCount(was, r.data); let renum = [];
   auditPause(() => {
     S = r.data; tidy(); logMerge(mineLog); renum = fixTwins();
     S.meta = Object.assign({}, S.meta, { uid: ST.mode === 'drive' ? me0 : [me0, them].filter(Boolean).sort()[0], rev, changed: new Date().toISOString(), seen: seenBoth(was.meta, d.meta), ver: undefined });
+    inFr(() => { joinNotes(r.notes, renum); logAdd('Synchronisation', 'storage', '', 'Deux appareils réunis à partir d\'un fichier', `${from}${d.savedBy ? ' · ' + d.savedBy : ''}${d.savedAt ? ' · enregistré le ' + dt(d.savedAt) : ''}`); });
     save(); load();
   });
-  inFr(() => { joinNotes(r.notes, renum); logAdd('Synchronisation', 'storage', '', 'Deux appareils réunis à partir d\'un fichier', `${from}${d.savedBy ? ' · ' + d.savedBy : ''}${d.savedAt ? ' · enregistré le ' + dt(d.savedAt) : ''}`); });
-  ST.join = { at: new Date().toISOString(), by: String(d.savedBy || '').slice(0, 40) }; stSave(); persistLog(); window._restore = null; closeModal(); render(); if (medias && medias.length) mUnpack(medias);
+  ST.join = { at: new Date().toISOString(), by: String(d.savedBy || '').slice(0, 40) }; stSave(); syncSoon(); window._restore = null; closeModal(); render(); if (medias && medias.length) mUnpack(medias);
   if (isLocked()) return; const chk = r.notes.length + renum.length, dr = shutDrift(), left = joinCount(d, S).n;
   sheet('C\'est réuni', $t`<div class="alert ok" style="margin-top:0">Cet appareil a maintenant les saisies des deux.</div><div class="dt-l">${joinRows(n)}</div>
     ${chk ? $t`<h4 style="margin:14px 0 4px">À vérifier</h4>${[...r.notes.map(x => [x.desc, x.why]), ...renum.map(t => [`${t.refWas} → ${t.ref} · ${t.label}`, 'Ce numéro avait aussi été donné sur l\'autre appareil.'])].slice(0, 6).map(([a, b]) => $t`<div class="mv"><div><b>${esc($log(a))}</b><span class="small muted">${esc($log(b))}</span></div></div>`).join('')}${chk > 6 ? $t`<p class="small muted">Les autres points sont dans le journal des actions.</p>` : ''}` : ''}

@@ -23,17 +23,21 @@ function showEvent(id) {
     ${e.note ? $t`<p class="small muted" style="margin-bottom:10px">${esc($x(e.note))}</p>` : ''}
     ${todo.length ? $t`<h4>Ordre du jour</h4><ol class="ev-l">${todo.map(x => $t`<li>${esc($x(x))}</li>`).join('')}</ol>` : ''}
     ${dec.length ? $t`<h4>Décisions</h4><ol class="ev-l">${dec.map(x => $t`<li>${esc($x(x))}</li>`).join('')}</ol>` : ''}
+    ${(e.votes || []).length ? $t`<h4>Votes</h4><div class="pick" style="margin:0 0 6px">${e.votes.map(x => $t`<div class="prow tap vt" onclick="openBallot('${id}','${x.id}')"><span><b>${esc(x.q)}</b><small>${esc(voteLine(x))}</small></span><span class="p-end">${votePill(x)}</span></div>`).join('')}</div>` : ''}
     ${e.roll ? $t`<h4>Présences</h4><p class="ev-n"><b class="good">Présents (${n.p}) :</b> ${names('p') || '—'}</p>${n.x ? $t`<p class="ev-n"><b>Excusés (${n.x}) :</b> ${names('x')}</p>` : ''}${n.a ? $t`<p class="ev-n"><b class="bad">Absents (${n.a}) :</b> ${names('a')}</p>` : ''}` : ''}
-    <div style="margin-top:12px">${now ? '' : step(false, 'Inviter', 'Le jour, l\'heure, le lieu et l\'ordre du jour', `evInvite('${id}')`, 'Envoyer')}
+    <div style="margin-top:12px">${isAG(e) ? step(false, 'Préparer l\'assemblée', 'Bilan à l\'écran, votes, compte rendu', `closeModal();window.agy=${e.ag || +e.date.slice(0, 4) - (+e.date.slice(5, 7) <= 9 ? 1 : 0)};go('assemblee')`, 'Ouvrir') : ''}${now ? '' : step(false, 'Inviter', 'Le jour, l\'heure, le lieu et l\'ordre du jour', `evInvite('${id}')`, 'Envoyer')}
     ${evNews(e, step)}${step(!!e.roll, 'Noter les présents', now ? 'Cochez ceux qui sont là' : 'À faire le jour même', `openRoll('${id}')`, e.roll ? 'Changer' : 'Noter')}
     ${now ? $t`${e.roll && n.p ? step(false, 'Encaisser les présents', 'Cotisations et activités, en une fois', `openGroup('',evById('${id}').here)`, 'Encaisser') : ''}
+      ${step((e.votes || []).some(voteSum), 'Faire voter', 'Pour ou contre, ou choisir entre plusieurs', `openVotes('${id}')`, (e.votes || []).length ? 'Voir' : 'Voter')}
       ${step(dec.length > 0, 'Noter les décisions', 'Une décision par ligne', `openDec('${id}')`, dec.length ? 'Changer' : 'Noter')}
       ${e.roll && n.a ? (fine ? step(true, 'Amende d\'absence', $t`${ar(fine.amount)} par absent`, `openCollecteDetail('${fine.id}')`, 'Voir') : step(false, 'Amende d\'absence', 'Seulement si votre règlement le prévoit', `openFine('${id}')`, 'Demander')) : ''}
-      ${step(false, 'Prévoir la suivante', $t`Proposée : ${fdate(sameNext(e.date))}`, `evNext('${id}')`, 'Prévoir')}` : ''}</div>`,
+      ${step(false, 'Prévoir la suivante', $t`Proposée : ${fdate(evAfter(e))}`, `evNext('${id}')`, 'Prévoir')}` : ''}</div>`,
     $t`<button class="btn sec" style="margin-right:auto" onclick="openEvent('${id}')">${ic('edit')} Modifier</button>${now && (e.roll || dec.length) ? $t`<button class="btn sec" onclick="printHtml(evDoc(evById('${id}')))">${ic('print')} Imprimer</button><button class="btn pri" onclick="shareText(evText(evById('${id}')),'Compte rendu')">${ic('share')} Envoyer le compte rendu</button>`
       : $t`<button class="btn sec" onclick="printHtml(evSheet(evById('${id}')))">${ic('print')} Feuille de présence</button>`}`, 'stick');
 }
+let evAG = 0; // année du bilan, quand le rendez-vous vient de la page « Assemblée générale »
 function openEvent(id, pre) {
+  evAG = !id && pre && pre.ag || 0;
   const e = id ? evById(id) : Object.assign({ title: '', date: today(), place: '', note: '' }, pre);
   sheet(id ? 'Modifier le rendez-vous' : 'Nouveau rendez-vous', $t`
     <div class="field"><label for="e_t">Titre *</label><input class="input" id="e_t" value="${esc($x(e.title))}" placeholder="Ex : Réunion mensuelle"></div>
@@ -50,7 +54,7 @@ const evRead = (id, was) => { const old = new Map(evLines(was).map(x => [$x(x), 
 function saveEvent(id) {
   const was = id ? evById(id) : {}, o = { title: vt('e_t', was.title), date: v('e_d'), time: v('e_h') || undefined, place: vt('e_p', was.place), only: dv('e_w') || undefined, todo: evRead('e_o', was.todo), note: vt('e_n', was.note), prive: $('#e_prive').checked || undefined };
   if (!o.title) return toast('Le titre est obligatoire'); if (!o.date) return toast('Indiquez la date');
-  const nid = id || uid(); if (id) Object.assign(was, o); else S.events.push(Object.assign({ id: nid }, o));
+  const nid = id || uid(); if (id) Object.assign(was, o); else S.events.push(Object.assign({ id: nid }, evAG && { ag: evAG }, o));
   save(); render(); showEvent(nid); toast('Rendez-vous enregistré');
 }
 function delEvent(id) { if (confirm($x('Supprimer ce rendez-vous ?'))) withUndo('Rendez-vous supprimé', () => { S.events = S.events.filter(e => e.id !== id); }); }
@@ -59,7 +63,8 @@ function sameNext(iso) {
   const d = toDate(iso), y = d.getFullYear(), m = d.getMonth() + 1, k = Math.floor((d.getDate() - 1) / 7), first = new Date(y, m, 1), last = new Date(y, m + 1, 0).getDate(); let n = 1 + (d.getDay() - first.getDay() + 7) % 7 + k * 7; if (n > last) n -= 7;
   return `${first.getFullYear()}-${pad(first.getMonth() + 1)}-${pad(n)}`;
 }
-function evNext(id) { const { title, time, place, only, prive, date } = evById(id); let d = sameNext(date); while (d < today()) d = sameNext(d); openEvent('', { title, time, place, only, prive, date: d }); }
+const evAfter = e => isAG(e) ? yearLater(e.date) : sameNext(e.date); // une assemblée revient l'année suivante
+function evNext(id) { const e = evById(id), { title, time, place, only, prive } = e; let d = evAfter(e); while (d < today()) d = sameNext(d); openEvent('', { title, time, place, only, prive, date: d }); }
 
 /* ---------- L'appel : on touche ceux qui sont là ---------- */
 let ROLL = null; // { id, s : présent (p), excusé (x) ou absent (a) pour chaque personne }
@@ -104,7 +109,7 @@ const evMoney = e => S.tx.filter(t => t.date === e.date && t.type === 'in' && !t
 function evText(e) {
   const n = evCount(e), L = evLines(e.dec), T = evMoney(e), names = k => n.L.filter(m => evState(e, m.id) === k).map(callName).join(', ');
   return $t`*${S.settings.name}* — Compte rendu\n*${e.title}*\n${evDate(e)}` + (evWhere(e) ? '\n' + evWhere(e) : '') + (e.roll ? $t`\n\nPrésents (${n.p}) : ${names('p') || '—'}` + (n.x ? $t`\nExcusés (${n.x}) : ${names('x')}` : '') + (n.a ? $t`\nAbsents : ${n.a}` : '') : '')
-    + (L.length ? $t`\n\nDécisions :\n${L.map((x, i) => `${i + 1}. ${$x(x)}`).join('\n')}` : '') + (T.length ? $t`\n\nArgent reçu ce jour-là : *${ar(sum(T))}*` : '');
+    + (L.length ? $t`\n\nDécisions :\n${L.map((x, i) => `${i + 1}. ${$x(x)}`).join('\n')}` : '') + voteText((e.votes || []).filter(voteSum)) + (T.length ? $t`\n\nArgent reçu ce jour-là : *${ar(sum(T))}*` : '');
 }
 function evDoc(e) {
   const s = S.settings, n = evCount(e), todo = evLines(e.todo), dec = evLines(e.dec), T = evMoney(e), sec = members().find(m => m.role === 'Secrétaire' && memberActive(m, today()));
@@ -114,6 +119,7 @@ function evDoc(e) {
     ${todo.length ? $t`<h4>Ordre du jour</h4>${list(todo)}` : ''}
     ${e.roll ? $t`<h4>Présences</h4>${htbl(['', 'Nombre·', 'Noms'], [['Présents', n.p, names('p')], ['Excusés', n.x, names('x')], ['Absents', n.a, names('a')]])}` : ''}
     <h4>Décisions</h4>${dec.length ? list(dec) : $t`<p>………………………………………………………………………………………………………</p><p>………………………………………………………………………………………………………</p>`}
+    ${(e.votes || []).length ? $t`<h4>Votes</h4>${voteTable(e.votes)}` : ''}
     ${T.length ? $t`<h4>Argent reçu ce jour-là</h4><p>${T.length} paiement(s) : <b>${ar(sum(T))}</b></p>` : ''}
     <div class="sign" style="grid-template-columns:repeat(2,1fr)"><div>Le Secrétaire<br><b>${esc(sec ? sec.name : '')}</b></div><div>Le Président<br><b>${esc(s.president)}</b></div></div></div>`;
 }

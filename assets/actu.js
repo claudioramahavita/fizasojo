@@ -29,7 +29,7 @@ const postQ = p => p.kind === 'event' ? RSVP : p.kind === 'poll' ? p.q || [] : [
 const postEv = p => p.ev ? evById(p.ev) : null;
 const postEnd = p => p.kind === 'poll' && !!p.until && p.until < today() || p.kind === 'event' && !!postEv(p) && postEv(p).date < today(); // plus de réponse possible
 const postKind = p => p.kind === 'news' && p.tone && p.tone !== 'info' ? TONES[p.tone] || 'Nouvelle' : (POSTS[p.kind] || POSTS.news)[0];
-const postName = p => p.title || $x(postKind(p));
+const postName = p => p.title ? inDemo(p.title) : $x(postKind(p));
 const dayOf = iso => { const d = new Date(iso); return isNaN(d) ? today() : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const ago = d => { const n = dayDiff(d, today()); return n === 0 ? $x('Aujourd\'hui') : n === 1 ? $x('Hier') : n > 1 && n < 7 ? $t`Il y a ${n} jours` : fdateL(d); };
 const safeUrl = u => typeof u === 'string' && /^https:\/\/[^\s"'<>\\]{4,600}$/.test(u) ? u : '';
@@ -94,7 +94,7 @@ function pollHtml(p) {
     + $t`<p class="small muted">${T.n ? nRep(T.n) : 'Pas encore de réponse'}${end ? $t` · terminé` : p.until ? $t` · jusqu'au ${fdate(p.until)}` : ''}${p.anon ? $t` · choix cachés` : ''}</p>`;
 }
 const inDemo = v => S.settings.demo ? $x(v) : v, hereX = v => PUBS.from === 'ici' ? inDemo(v) : v; // seuls les textes de l'exemple sont traduits : ce qu'une personne écrit reste tel quel
-const comHtml = (e, all) => $t`<div class="po-c"><span class="av">${esc(initials(echoName(e)))}</span><div><b>${esc(echoName(e))}</b> <small>${ago(dayOf(e.at))}</small><div class="po-ct">${postText(inDemo(e.t))}</div></div>${all && echoMine(e) ? $t`<button class="icon-btn" onclick="delEcho('${esc(e.id)}')" title="Supprimer" aria-label="Supprimer">${ic('trash')}</button>` : ''}</div>`;
+const comHtml = (e, all) => $t`<div class="po-c"><span class="av">${esc(initials(echoName(e)))}${e.mid ? faceImg(mById(e.mid)) : ''}</span><div><b>${esc(echoName(e))}</b> <small>${ago(dayOf(e.at))}</small><div class="po-ct">${postText(inDemo(e.t))}</div></div>${all && echoMine(e) ? $t`<button class="icon-btn" onclick="delEcho('${esc(e.id)}')" title="Supprimer" aria-label="Supprimer">${ic('trash')}</button>` : ''}</div>`;
 function comsHtml(p, all) {
   const L = tally(p).c; if (all) return L.map(e => comHtml(e, true)).join('') || (p.noc ? '' : $t`<p class="small muted">Aucun commentaire pour le moment.</p>`);
   return (L.length > 2 ? $t`<button type="button" class="link" onclick="showPost('${p.id}')">Voir les ${L.length} commentaires</button>` : '') + L.slice(-2).map(e => comHtml(e)).join('');
@@ -131,14 +131,14 @@ const postHead = (p, edit) => { const see = SEES[p.see] || SEES.famille; return 
 const postCls = p => `post k-${POSTS[p.kind] ? p.kind : 'news'} ${p.tone === 'deuil' ? 'deuil' : p.tone === 'joie' ? 'joie' : ''}`;
 function postCard(p) {
   const T = tally(p), b = (act, i, l) => $t`<button type="button" onclick="${act}">${ic(i)}<span>${l}</span></button>`;
-  return $t`<article class="card ${postCls(p)}">${postHead(p, true)}<button type="button" class="po-t" onclick="showPost('${p.id}')">${esc($x(postName(p)))}</button>${postBody(p)}
+  return $t`<article class="card ${postCls(p)}">${postHead(p, true)}<button type="button" class="po-t" onclick="showPost('${p.id}')">${esc(postName(p))}</button>${postBody(p)}
     <div class="po-l" data-last="${p.id}">${comsHtml(p)}</div>
     <div class="po-a">${p.noc ? '' : b(`showPost('${p.id}',1)`, 'talk', T.c.length ? $t`Commenter (${T.c.length})` : 'Commenter')}${b(`openPostShare('${p.id}')`, 'share', 'Envoyer')}</div></article>`;
 }
 function showPost(id, talk) {
   const p = postById(id); if (!p || !postSees(p)) return; const T = tally(p), adm = can('activities'), w = me(), who = EMO.map((x, i) => T.r.has(i) ? `${x} ${T.r.get(i).map(e => esc(echoName(e))).join(', ')}` : '').filter(Boolean), Q = postQ(p);
   const act = members().filter(m => memberActive(m, today())), said = new Set(T.v.flat().map(e => e.mid)), quiet = Q.length && !postEnd(p) ? act.filter(m => !said.has(m.id)) : [];
-  sheet(esc($x(postName(p))), $t`<div class="${postCls(p)}">${postHead(p)}${postBody(p, true)}</div>
+  sheet(esc(postName(p)), $t`<div class="${postCls(p)}">${postHead(p)}${postBody(p, true)}</div>
     ${who.length ? $t`<p class="small muted po-who">${who.join(' &nbsp; ')}</p>` : ''}
     ${Q.length && T.n && !p.anon ? $t`<details class="steps" style="margin-top:10px"><summary><b>Qui a répondu quoi</b></summary>${Q.map((q, i) => T.v[i].length ? $t`<p class="ev-n"><b>${esc($x(q))} (${T.v[i].length}) :</b> ${T.v[i].map(e => esc(echoName(e))).join(', ')}</p>` : '').join('')}${quiet.length ? $t`<p class="ev-n muted"><b>Pas encore répondu (${quiet.length}) :</b> ${quiet.map(m => esc(callName(m))).join(', ')}</p>` : ''}</details>` : ''}
     <h4 style="margin:16px 0 8px">Commentaires</h4><div data-coms="${p.id}">${comsHtml(p, true)}</div>
@@ -209,10 +209,10 @@ function delPost(id) {
 const b64u = s => to64(utf8(s)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), un64u = s => new TextDecoder('utf-8', { fatal: true }).decode(of64(s.replace(/-/g, '+').replace(/_/g, '/')));
 const RT_KEY = 'asso-famille-reponses'; let SH = null; // envoi en cours : { id, files }
 // Le lien ouvre valio.html, une toute petite page qui a le même format : les deux changent ensemble
-const invite = (p, tel) => `${pubUrl()}valio.html#v=${b64u(JSON.stringify([1, p.id, $x(postName(p)).slice(0, 90), postQ(p).map(x => $x(x).slice(0, 60)), p.tone === 'deuil' ? 1 : 0, tel ? waNumber(tel) : '', p.until || (p.kind === 'event' && postEv(p) ? postEv(p).date : ''), p.noc ? 1 : 0]))}`;
+const invite = (p, tel) => `${pubUrl()}valio.html#v=${b64u(JSON.stringify([1, p.id, postName(p).slice(0, 90), postQ(p).map(x => $x(x).slice(0, 60)), p.tone === 'deuil' ? 1 : 0, tel ? waNumber(tel) : '', p.until || (p.kind === 'event' && postEv(p) ? postEv(p).date : ''), p.noc ? 1 : 0]))}`;
 function postMsg(p, tel, link) {
   const e = postEv(p), Q = postQ(p), text = inDemo(p.text || ''), url = safeUrl(p.url);
-  return [$t`*${S.settings.name}* — ${postKind(p)}`, `*${$x(postName(p))}*`, p.kind === 'speech' ? [p.speaker, p.occ].filter(Boolean).map($x).join(' · ') : '', e && p.kind === 'event' ? '📅 ' + [evDate(e), evWhere(e)].filter(Boolean).join(' · ') : '',
+  return [$t`*${S.settings.name}* — ${postKind(p)}`, `*${postName(p)}*`, p.kind === 'speech' ? [p.speaker, p.occ].filter(Boolean).map($x).join(' · ') : '', e && p.kind === 'event' ? '📅 ' + [evDate(e), evWhere(e)].filter(Boolean).join(' · ') : '',
     text ? '\n' + (text.length > 3000 ? text.slice(0, 3000) + '…' : text) : '', url ? '\n▶️ ' + url : '', Q.length && p.kind === 'poll' ? '\n' + Q.map((x, i) => `${i + 1}. ${$x(x)}`).join('\n') : '', link ? '\n' + $x(Q.length ? 'Pour répondre, touchez ce lien :' : 'Pour réagir ou commenter, touchez ce lien :') + '\n' + invite(p, tel) : ''].filter(Boolean).join('\n');
 }
 function openPostShare(id, fresh) {
@@ -293,7 +293,7 @@ function repDraw() {
   const box = $('#rp_l'); if (!box) return; const n = RL.filter(r => repState(r) === 'new').length, all = $('#rp_all'); all.hidden = n < 2; all.textContent = $t`Tout publier (${n})`;
   box.innerHTML = RL.length ? $t`<p class="small muted" style="margin:10px 0">Vérifiez que chaque message vient bien de la personne : n'importe qui peut écrire un nom.</p>` + RL.map((r, i) => {
     const p = r.post && postById(r.post), st = repState(r), w = repWho(r), q = p && postQ(p)[r.v];
-    return $t`<div class="rep ${st}"><div class="rep-h"><b>${given(r.n)}</b><small>${p ? esc($x(postName(p))) : r.post ? 'Publication inconnue sur cet appareil' : 'Propose une nouvelle'}</small></div>
+    return $t`<div class="rep ${st}"><div class="rep-h"><b>${given(r.n)}</b><small>${p ? esc(postName(p)) : r.post ? 'Publication inconnue sur cet appareil' : 'Propose une nouvelle'}</small></div>
       <p>${r.r >= 0 ? EMO[r.r] + ' ' : ''}${q ? $t`<b>${esc($x(q))}</b>` : ''}</p>${r.c ? $t`<div class="po-ct">${postText(r.c)}</div>` : ''}
       ${st === 'new' ? $t`<select class="select" onchange="repIs(${i},this.value)" aria-label="Qui est-ce ?"><option value="">Personne hors de la liste</option>${memberOptions(w.mid, S.members.filter(m => !deceased(m)))}</select><div class="actions-row"><button class="btn sec sm" onclick="repDrop(${i})">Refuser</button><button class="btn pri sm" onclick="repTake(${i})">${ic('check')} Publier</button></div>`
         : $t`<div class="actions-row"><span class="pill ${st === 'done' ? 'ok' : 'wa'}">${st === 'done' ? 'Publiée' : st === 'none' ? 'Rien à publier : la publication a changé' : 'Ouvrez l\'application qui contient cette publication'}</span><button class="btn ghost sm" onclick="repDrop(${i})">Retirer de la liste</button></div>`}</div>`; }).join('') : $t`<p class="small muted" style="margin-top:12px">Une réponse arrive dans un message WhatsApp qui se termine par un lien. Touchez ce lien, ou copiez un ou plusieurs messages et collez-les ici.</p>`;
@@ -350,7 +350,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && RD
 /* ---------- Imprimer une publication, ou le journal de la famille pour ceux qui n'ont pas de téléphone ---------- */
 function postPaper(p) {
   const e = postEv(p), T = tally(p), Q = postQ(p);
-  return $t`<div class="pp"><p class="pp-k">${postKind(p)} · ${fdateL(p.date)}</p><h3>${esc($x(postName(p)))}</h3>${p.speaker || p.occ ? $t`<p><b>${esc([p.speaker, p.occ].filter(Boolean).map($x).join(' · '))}</b></p>` : ''}${e && p.kind === 'event' ? $t`<p><b>${evDate(e)}${evWhere(e) ? ' · ' + esc(evWhere(e)) : ''}</b></p>` : ''}${postText(inDemo(p.text || ''))}
+  return $t`<div class="pp"><p class="pp-k">${postKind(p)} · ${fdateL(p.date)}</p><h3>${esc(postName(p))}</h3>${p.speaker || p.occ ? $t`<p><b>${esc([p.speaker, p.occ].filter(Boolean).map($x).join(' · '))}</b></p>` : ''}${e && p.kind === 'event' ? $t`<p><b>${evDate(e)}${evWhere(e) ? ' · ' + esc(evWhere(e)) : ''}</b></p>` : ''}${postText(inDemo(p.text || ''))}
     ${(p.ph || []).length ? `<div class="pp-g n${Math.min(3, p.ph.length)}">${p.ph.map(x => `<span>${phImg(x, true)}</span>`).join('')}</div>` : ''}${p.url ? `<p>${esc(p.url)}</p>` : ''}
     ${Q.length && T.n ? $t`<p>${Q.map((q, i) => `${esc($x(q))} : <b>${T.v[i].length}</b>`).join(' · ')}</p>` : ''}${T.c.length ? $t`<div class="pp-c">${T.c.map(c => `<p><b>${esc(echoName(c))} :</b> ${esc(inDemo(c.t))}</p>`).join('')}</div>` : ''}</div>`;
 }
@@ -386,7 +386,7 @@ const ago2 = d => { const n = dayDiff(today(), d); return n === 0 ? $x('Aujourd\
 function newsCard() {
   const L = postList().slice(0, 3), add = can('activities'); if (!L.length && !add) return '';
   return $t`<div class="card" style="margin-bottom:16px"><div class="card-h"><h3>Dernières nouvelles</h3><button class="btn ghost sm" onclick="go('actualites')">Tout voir</button></div>
-    ${L.map(p => { const T = tally(p), r = [...T.r.values()].reduce((s, x) => s + x.length, 0); return $t`<div class="ev" onclick="showPost('${p.id}')"><span class="po-i">${ic((POSTS[p.kind] || POSTS.news)[1])}</span><div><b>${esc($x(postName(p)))}</b><small>${[ago(p.date), r ? `❤️ ${r}` : '', T.c.length ? nCom(T.c.length) : '', T.n ? nRep(T.n) : ''].filter(Boolean).join(' · ')}</small></div></div>`; }).join('') || $t`<p class="small muted">Partagez une première nouvelle avec la famille : une naissance, une fête, un souvenir…</p>`}${add ? $t`<button class="btn sec sm block" style="margin-top:10px" onclick="openPost()">${ic('edit')} Quoi de neuf dans la famille ?</button>` : ''}</div>`;
+    ${L.map(p => { const T = tally(p), r = [...T.r.values()].reduce((s, x) => s + x.length, 0); return $t`<div class="ev" onclick="showPost('${p.id}')"><span class="po-i">${ic((POSTS[p.kind] || POSTS.news)[1])}</span><div><b>${esc(postName(p))}</b><small>${[ago(p.date), r ? `❤️ ${r}` : '', T.c.length ? nCom(T.c.length) : '', T.n ? nRep(T.n) : ''].filter(Boolean).join(' · ')}</small></div></div>`; }).join('') || $t`<p class="small muted">Partagez une première nouvelle avec la famille : une naissance, une fête, un souvenir…</p>`}${add ? $t`<button class="btn sec sm block" style="margin-top:10px" onclick="openPost()">${ic('edit')} Quoi de neuf dans la famille ?</button>` : ''}</div>`;
 }
 // Dans la fiche d'un rendez-vous : l'annoncer, voir qui vient, puis partager les moments
 const evPost = id => S.posts.find(p => p.kind === 'event' && p.ev === id);

@@ -61,7 +61,7 @@ Pages.operations = () => {
   if (F.type) list = list.filter(t => F.type === 'pret' ? isLoan(t) : F.type === 'sans' ? noProof(t) : t.type === F.type);
   if (F.acc) list = list.filter(t => (t.account === F.acc || t.to === F.acc) && !t.direct); // une somme avancée ne passe par aucune caisse
   if (F.month) list = list.filter(t => t.date.startsWith(F.month));
-  if (F.q.trim()) { const q = flat(F.q.trim()), who = new Map(S.members.map(m => [m.id, m])); list = list.filter(t => findText(t, t => `${t.ref} ${t.label} ${t.cat} ${t.mode} ${$x(t.label)} ${$x(t.cat)} ${$x(t.mode)} ${t.payee || ''} ${t.from || ''} ${t.note || ''} ${t.member && who.has(t.member) ? memberText(who.get(t.member)) : ''} ${t.amount} ${num(t.amount)}`).includes(q)); }
+  if (F.q.trim()) { const w = flat(F.q.trim()).split(/\s+/); list = list.filter(t => { const s = txText(t); return w.every(x => s.includes(x)); }); } // tous les mots, dans n'importe quel ordre (recherche.js)
   const A = F.acc, trs = list.filter(t => t.type === 'tr'), trIn = A ? sum(trs.filter(t => t.to === A)) : 0, trOut = A ? sum(trs.filter(t => t.account === A)) : 0;
   const ln = k => sum(list.filter(t => isLoan(t) && t.type === k)), lin = ln('in'), lout = ln('out');
   const tin = sum(list.filter(t => t.type === 'in' && !t.opening)) + trIn, tout = sum(list.filter(t => t.type === 'out')) + trOut, solde = A ? balanceAt(undefined, A) : tin - tout;

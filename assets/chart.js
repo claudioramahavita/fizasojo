@@ -15,8 +15,8 @@ function pickTab(b, id, k) { pickChip(b); $(`#${id}-v0`).style.display = k ? 'no
 const chartData = {};
 function drawChart(id, rows, series) {
   const el = document.getElementById(id); if (!el) return;
-  if (rows) chartData[id] = { rows, series }; ({ rows, series } = chartData[id]);
-  const W = Math.max(280, el.clientWidth), H = 230, L = 52, R = 6, T = 10, B = 28, ph = H - T - B, pw = W - L - R;
+  if (rows) chartData[id] = Object.assign(chartData[id] || {}, { rows, series }); ({ rows, series } = chartData[id]);
+  const W = Math.max(280, el.clientWidth), H = chartData[id].h || 230, L = 52, R = 6, T = 10, B = 28, ph = H - T - B, pw = W - L - R;
   const max = Math.max(1, ...rows.flatMap(r => r.v)), step = niceStep(max), top = Math.ceil(max / step) * step || step;
   const y = val => T + ph - val / top * ph, band = pw / rows.length, gap = 2;
   const bw = Math.max(4, Math.min(24, (band * 0.7 - gap * (series.length - 1)) / series.length)), grp = bw * series.length + gap * (series.length - 1);
@@ -32,7 +32,7 @@ function drawChart(id, rows, series) {
       g += $t`<path fill="${series[k].color}" d="M${x},${T + ph}V${yy + rr}Q${x},${yy} ${x + rr},${yy}H${x + bw - rr}Q${x + bw},${yy} ${x + bw},${yy + rr}V${T + ph}Z" pointer-events="none"/>`;
     });
     g += $t`</g>`;
-    if (i % every === 0 || i === rows.length - 1) g += $t`<text x="${L + band * i + band / 2}" y="${H - 8}" text-anchor="middle">${esc(r.label)}</text>`;
+    if ((rows.length - 1 - i) % every === 0) g += $t`<text x="${L + band * i + band / 2}" y="${H - 8}" text-anchor="middle">${esc(r.label)}</text>`;
   });
   g += $t`<line class="base" x1="${L}" x2="${W - R}" y1="${T + ph}" y2="${T + ph}"/>`;
   el.innerHTML = $t`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Entrées et sorties d'argent par mois">${g}</svg><div class="tip"></div>`;

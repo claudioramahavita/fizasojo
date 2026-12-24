@@ -2,7 +2,7 @@
 'use strict';
 const Pages = {};
 const head = (title, sub, actions = '') => $t`<div class="page-h"><div><h1>${title}</h1>${sub ? $t`<div class="sub">${sub}</div>` : ''}</div><div class="actions-row desk">${actions}</div></div>`;
-const avatar = m => $t`<div class="av" style="background:${['#142d52', '#7a5a14', '#1f6f50', '#5b3f9e', '#9a3b2f', '#2b6aa3', '#6b6f19'][(m.name.charCodeAt(0) + m.name.length) % 7]}">${esc(initials(callName(m)))}</div>`;
+const avatar = m => $t`<div class="av" style="background:${['#142d52', '#7a5a14', '#1f6f50', '#5b3f9e', '#9a3b2f', '#2b6aa3', '#6b6f19'][(m.name.charCodeAt(0) + m.name.length) % 7]}">${esc(initials(callName(m)))}${faceImg(m)}</div>`;
 const who = (m, sub) => $t`<div class="who">${avatar(m)}<div style="min-width:0"><b>${esc(callName(m))}</b><span>${esc(sub ?? (m.nick ? m.name : m.role))}</span></div></div>`;
 function statusPill(m, ob) {
   if (!memberActive(m, today())) return $t`<span class="pill ne">Sorti</span>`;
@@ -32,7 +32,7 @@ Pages.dashboard = () => {
   const openC = S.collectes.filter(c => !c.closed).slice(0, 3), ev = S.events.filter(e => e.date >= t).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
   const hour = new Date().getHours();
   return head(`${hour < 12 ? 'Bonjour' : hour < 18 ? 'Bon après-midi' : 'Bonsoir'}`, $t`Situation de ${esc(s.name)} au ${fdateL(t)}`,
-      $t`<button class="btn sec" onclick="go('rapports')">${ic('file')} Rapports</button><button class="btn pri" onclick="openNew()">${ic('plus')} Nouvelle opération</button>`) + stepsCard() + eventAlert() + countAlert() + debtAlert() + buAlert() + $t`
+      $t`<button class="btn sec" onclick="go('rapports')">${ic('file')} Rapports</button><button class="btn pri" onclick="openNew()">${ic('plus')} Nouvelle opération</button>`) + stepsCard() + eventAlert() + agAlert() + countAlert() + debtAlert() + foreAlert() + buAlert() + $t`
   <div class="grid g21" style="margin-bottom:16px">
     <div class="card hero"><div class="l">${ic('bank')} Trésorerie totale de l'association</div><div class="big">${ar(tot)}</div>
       <div class="accs">${accounts().map(a => $t`<div class="acc"><span>${esc(a.name)}</span><b>${ar(balanceAt(t, a.id))}</b></div>`).join('')}</div>${heroDebts()}
@@ -51,7 +51,7 @@ Pages.dashboard = () => {
   <div class="grid g21" style="margin-bottom:16px">
     ${chartCard('ch-dash', 'Entrées et sorties d\'argent', '12 derniers mois, hors mouvements entre caisses', monthlyRows(ymAdd(ym, -11), 12))}
     <div class="card"><div class="card-h"><h3>Activités en cours</h3><button class="btn ghost sm" onclick="go('collectes')">Tout voir</button></div>
-      ${(S.recurring || []).filter(recActive).map(recDashLine).join('')}${openC.map(c => { const st = collecteStatus(c); return $t`<div style="padding:9px 0;border-bottom:1px solid var(--line-2);cursor:pointer" onclick="openCollecteDetail('${c.id}')"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(c.title)}</b><span class="muted small nowrap">${st.payers}/${st.members.length} ont payé</span></div><div class="prog" style="margin:7px 0 4px"><i style="width:${st.rate * 100}%"></i></div><div class="small muted">${ar(st.received)} reçus sur ${ar(st.expected)} · échéance ${fdate(c.date)}</div></div>`; }).join('') || ((S.recurring || []).some(recActive) ? '' : $t`<div class="empty">Aucune activité en cours</div>`)}
+      ${gDash()}${(S.recurring || []).filter(recActive).map(recDashLine).join('')}${openC.map(c => { const st = collecteStatus(c); return $t`<div style="padding:9px 0;border-bottom:1px solid var(--line-2);cursor:pointer" onclick="openCollecteDetail('${c.id}')"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(c.title)}</b><span class="muted small nowrap">${st.payers}/${st.members.length} ont payé</span></div><div class="prog" style="margin:7px 0 4px"><i style="width:${st.rate * 100}%"></i></div><div class="small muted">${ar(st.received)} reçus sur ${ar(st.expected)} · échéance ${fdate(c.date)}</div></div>`; }).join('') || ((S.recurring || []).some(recActive) || openGoals().length ? '' : $t`<div class="empty">Aucune activité en cours</div>`)}
       <div class="card-h" style="margin:16px 0 6px"><h3>Prochains rendez-vous</h3></div>
       ${ev.map(e => $t`<div style="display:flex;gap:10px;padding:7px 0;cursor:pointer" onclick="showEvent('${e.id}')"><div class="pill go" style="min-width:64px;justify-content:center">${fdate(e.date).slice(0, 5)}</div><div><b>${esc(e.title)}</b><div class="small muted">${esc(evWhere(e))}</div></div></div>`).join('') || $t`<div class="muted small">Aucun événement prévu</div>`}
     </div>
@@ -100,8 +100,8 @@ Pages.membres = () => {
 function openMemberCard(id) {
   const m = mById(id), ob = obligations(m), cs = ob.cotis, pays = txOf('member', id).filter(t => t.type === 'in' && !isLoan(t)).sort(newest);
   const aides = aidesOf(id).sort((a, b) => b.date.localeCompare(a.date)), aideTot = aides.reduce((s, t) => s + t.amount, 0);
-  sheet(esc(callName(m)), $t`<div style="margin:-4px 0 14px">${who(m, $t`${m.nick ? m.name + ' · ' : ''}${m.role}${m.foyer ? $t` · ${m.foyer}` : ''}`)}</div>
-   <div class="actions-row" style="margin:-4px 0 14px"><button class="btn sec sm" onclick="openMember('${id}')">${ic('edit')} Modifier</button><button class="btn sec sm" onclick="seePage('${id}')">${ic('idcard')} Sa page à envoyer</button><button class="btn sec sm" onclick="closeModal();openReport('releve','${id}')">${ic('file')} Relevé imprimable</button></div>
+  sheet(esc(callName(m)), $t`<div style="margin:-4px 0 14px">${faceHead(m, $t`${m.nick ? m.name + ' · ' : ''}${m.role}${m.foyer ? $t` · ${m.foyer}` : ''}`)}</div>
+   <div class="actions-row" style="margin:-4px 0 14px"><button class="btn sec sm" onclick="openMember('${id}')">${ic('edit')} Modifier</button>${faceBtn(m)}${memberActive(m, today()) ? $t`<button class="btn sec sm" onclick="openCard('${id}')">${ic('idcard')} Sa carte</button>` : ''}<button class="btn sec sm" onclick="seePage('${id}')">${ic('send')} Sa page à envoyer</button><button class="btn sec sm" onclick="closeModal();openReport('releve','${id}')">${ic('file')} Relevé</button></div>
    <div class="grid g3" style="gap:10px;margin-bottom:14px">
     <div class="card tile" style="padding:12px"><div class="l">Inscrit le</div><div class="v" style="font-size:calc(16px*var(--fb))">${fdate(m.joined)}</div><div class="d">${m.exempt ? 'Exonéré de cotisation' : m.plan === 'annuel' ? 'Formule annuelle' : 'Formule mensuelle'}</div></div>
     <div class="card tile" style="padding:12px"><div class="l">Cotisations</div><div class="v" style="font-size:calc(16px*var(--fb))">${m.exempt ? '—' : cs.paidUntil ? $t`Payé jusqu'à ${ymLabel(cs.paidUntil)}` : 'Rien payé'}</div><div class="d">${paidBefore(m) ? $t`Jusqu'à ${ymLabel(m.paidTo)} : repris du cahier` : $t`${ar(cs.paid)} versés depuis l'inscription`}</div></div>

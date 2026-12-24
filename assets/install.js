@@ -28,6 +28,24 @@ function installBanner() {
   return $t`<div class="banner"><span>${ic('phone')} <b>Installez l'application sur ce téléphone :</b> elle aura son icône et s'ouvrira même sans connexion.</span><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn gold sm" onclick="openInstall()">Installer</button><button class="btn ghost sm" onclick="installLater()">Plus tard</button></span></div>`;
 }
 
+/* ---------- Ce qui est nouveau : annoncé une fois après une mise à jour, puis toujours dans « Plus » ---------- */
+const NEW_KEY = 'asso-famille-nouveau', NEW_V = 20; // NEW_V : à augmenter seulement quand la liste change
+const NEWS = [ // ce qui s'ouvre, icône, titre, ce que cela apporte
+  ["go('projets')", 'target', 'Projets et prévisions', 'Mettre de l\'argent de côté, et voir l\'argent des 12 prochains mois'], ["go('assemblee')", 'podium', 'Assemblée générale', 'Le bilan à l\'écran, les votes, le nouveau bureau'],
+  ['openKin()', 'link', 'Lien de parenté', 'Choisissez deux personnes : l\'application dit leur lien de famille'], ["openReport('cartes')", 'idcard', 'Cartes de membre', 'Une photo sur chaque fiche, et des cartes à imprimer'],
+  ['openSearch()', 'search', 'Rechercher', 'Un nom, un montant, un reçu : trouvé tout de suite'], ['openTour()', 'send', 'Une page pour chaque membre', 'Il voit ce qu\'il doit, et répond « J\'ai payé »'],
+  ['openInbox()', 'inbox', 'Lire un message Mobile Money', 'Copiez le message reçu : le paiement se remplit tout seul'], ["openReport('controle')", 'shield', 'Preuves et contrôle', 'Photo du reçu, signature au doigt, et ce qui reste à vérifier']
+];
+const newSeen = () => localStorage.setItem(NEW_KEY, String(NEW_V));
+function newBanner() {
+  if (!S.tx.some(t => !t.opening) || +localStorage.getItem(NEW_KEY) >= NEW_V) return '';
+  return $t`<div class="banner"><span>${ic('news')} <b>L'application a du nouveau :</b> projets, assemblée générale, liens de parenté, recherche…</span><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn gold sm" onclick="openNews()">Découvrir</button><button class="btn ghost sm" onclick="newSeen();render()">Fermer</button></span></div>`;
+}
+function openNews() {
+  const was = !!newBanner(); newSeen(); if (was && page === 'dashboard') render();
+  sheet('Ce qui est nouveau', `<div class="nw">${NEWS.map(([f, i, t, d]) => $t`<button type="button" class="sq-r" onclick="${f}"><span class="sq-i">${ic(i)}</span><span class="sq-t"><b>${t}</b><small>${d}</small></span></button>`).join('')}</div>`, $t`<button class="btn pri" onclick="closeModal()">Fermer</button>`);
+}
+
 /* ---------- « Prêt pour les déplacements » : ce qui est en place sur cet appareil ---------- */
 function phoneCard() {
   if (devName() !== 'téléphone') return '';

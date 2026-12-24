@@ -81,20 +81,22 @@ Rep.annuaire = p => {
 /* ---------- Page Rapports ---------- */
 let lastReport = null;
 function buildReport() { const p = period(); const r = Rep[RP.type](p); r.p = p; lastReport = r; return r; }
-const reportDoc = r => $t`<div class="doc">${docHead(r.title, r.sub)}${r.body}${r.sign ? docSign() : ''}<div class="foot">${esc(S.settings.name)} · document généré le ${fdate(today())}</div></div>`;
+const reportDoc = r => r.bare ? `<div class="doc">${r.body}</div>` : $t`<div class="doc">${docHead(r.title, r.sub)}${r.body}${r.sign ? docSign() : ''}<div class="foot">${esc(S.settings.name)} · document généré le ${fdate(today())}</div></div>`;
 Pages.rapports = () => {
-  const r = buildReport(), noPeriod = ['collecte', 'annuaire'].includes(RP.type);
+  const r = buildReport(), noPeriod = ['collecte', 'annuaire', 'annuel', 'previsions', 'cartes'].includes(RP.type);
   const extra = RP.type === 'journal' ? $t`<select class="select" onchange="RP.account=this.value;render()">${opt('', 'Tous les comptes')}${accounts().map(a => opt(a.id, a.name, RP.account === a.id)).join('')}</select>`
     : RP.type === 'releve' ? $t`<select class="select" onchange="RP.member=this.value;render()">${memberOptions(RP.member || (members()[0] || {}).id, members())}</select>`
     : RP.type === 'collecte' ? $t`<select class="select" onchange="RP.collecte=this.value;render()">${S.collectes.map(c => opt(c.id, c.title, RP.collecte === c.id)).join('')}</select>`
     : RP.type === 'mensuelles' ? $t`<select class="select" onchange="RP.recur=this.value;render()">${(S.recurring || []).map(r => opt(r.id, r.title, RP.recur === r.id)).join('')}</select>`
+    : RP.type === 'annuel' ? $t`<select class="select" onchange="window.agy=+this.value;render()">${agYears().map(y => opt(y, $t`Année ${y}`, y === agY())).join('')}</select><button class="btn sec" onclick="openDeck()">${ic('play')} Présenter à l'écran</button>`
+    : RP.type === 'cartes' ? cardTools()
     : RP.type === 'impayes' ? $t`<label class="check"><input type="checkbox" ${RP.foyer ? 'checked' : ''} onchange="RP.foyer=this.checked;render()"> Regrouper par foyer</label>` : '';
   return head('Rapports', 'Documents prêts à imprimer, à envoyer sur WhatsApp ou à ouvrir dans Excel', $t`<button class="btn sec" onclick="openBulletin()">${ic('send')} Bulletin pour la famille</button>`) + $t`
   <div class="actions-row mob"><button class="btn sec" onclick="openBulletin()">${ic('send')} Bulletin pour la famille</button></div>
   <div class="grid g4" style="margin-bottom:16px">${REPORTS.map(([k, l, d, i]) => $t`<button class="card" style="text-align:left;cursor:pointer;padding:14px;${RP.type === k ? 'border-color:var(--gold);box-shadow:0 0 0 3px rgba(200,160,74,.18)' : ''}" onclick="RP.type='${k}';render()"><div style="display:flex;gap:10px;align-items:center">${ic(i)}<b style="font-size:calc(13.5px*var(--fs))">${l}</b></div><div class="small muted" style="margin-top:4px">${d}</div></button>`).join('')}</div>
   <div class="filters">${noPeriod ? '' : $t`<select class="select" onchange="RP.preset=this.value;render()">${PRESETS.map(([k, l]) => opt(k, l, RP.preset === k)).join('')}</select>
     ${RP.preset === 'perso' ? $t`<input class="input" type="date" value="${r.p.from}" onchange="RP.from=this.value;render()"><input class="input" type="date" value="${r.p.to}" onchange="RP.to=this.value;render()">` : $t`<span class="muted small">${r.p.label}</span>`}`}${extra}
-    <div class="actions-row" style="margin-left:auto"><button class="btn sec" onclick="shareReport()">${ic('msg')} WhatsApp</button><button class="btn sec" onclick="excelReport()">${ic('xls')} Excel</button><button class="btn pri" onclick="printHtml(reportDoc(lastReport))">${ic('print')} Imprimer / PDF</button></div></div>
+    <div class="actions-row" style="margin-left:auto">${r.text ? $t`<button class="btn sec" onclick="shareReport()">${ic('msg')} WhatsApp</button>` : ''}<button class="btn sec" onclick="excelReport()">${ic('xls')} Excel</button><button class="btn pri" onclick="printHtml(reportDoc(lastReport))">${ic('print')} Imprimer / PDF</button></div></div>
   ${['synthese', 'transparence', 'controle'].includes(RP.type) ? shutCard() : ''}<div class="paper">${reportDoc(r)}</div>`;
 };
 function excelReport() { const r = lastReport; if (!r.sheets.length) return toast('Rien à exporter'); download(`${slug($x(r.title))}-${today()}.xlsx`, XL.blob(r.sheets)); toast('Fichier Excel téléchargé'); }

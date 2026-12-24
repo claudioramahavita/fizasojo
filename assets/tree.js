@@ -30,7 +30,7 @@ function treeLayout(rootId) {
 function tCard(q, x, y) {
   const mem = isMember(q) && q.joined && !memberEnd(q);
   return $t`<button class="tcard ${q.gender === 'F' ? 'f' : q.gender === 'M' ? 'm' : ''} ${deceased(q) ? 'dead' : ''} ${mem ? 'mem' : ''}" style="left:${x}px;top:${y}px;width:${TW}px;height:${TH}px" onclick="openPersonCard('${q.id}')" title="${esc(optName(q))}">
-    <span class="tav">${esc(initials(callName(q)))}</span><span class="tt"><b>${esc(callName(q))}${deceased(q) ? ' †' : ''}</b>${q.nick ? $t`<small>${esc(q.name)}</small>` : ''}<small>${esc(lifeSpan(q))}</small></span>${mem ? $t`<i class="tbadge">Membre</i>` : ''}</button>`;
+    <span class="tav">${esc(initials(callName(q)))}${faceImg(q)}</span><span class="tt"><b>${esc(callName(q))}${deceased(q) ? ' †' : ''}</b>${q.nick ? $t`<small>${esc(q.name)}</small>` : ''}<small>${esc(lifeSpan(q))}</small></span>${mem ? $t`<i class="tbadge">Membre</i>` : ''}</button>`;
 }
 function treeHtml(L, card = tCard) {
   let lines = '', cards = '';
@@ -60,7 +60,9 @@ Pages.arbre = () => {
   if (!mById(window.troot)) window.troot = (roots[0] || { p: all[0] }).p.id;
   const L = window.tL = treeLayout(window.troot);
   const nMem = all.filter(p => isMember(p) && p.joined && !memberEnd(p)).length, nDead = all.filter(deceased).length;
-  const top = head('Arbre familial', 'Les ancêtres, les vivants et les liens entre eux', $t`<button class="btn pri" onclick="openPerson()">${ic('plus')} Ajouter une personne</button>`) + $t`
+  const acts = $t`<button class="btn sec" onclick="openKin()">${ic('link')} Lien entre deux personnes</button><button class="btn pri" onclick="openPerson()">${ic('plus')} Ajouter une personne</button>`;
+  const top = head('Arbre familial', 'Les ancêtres, les vivants et les liens entre eux', acts) + $t`
+  <div class="actions-row mob">${acts}</div>
   <div class="grid g4" style="margin-bottom:16px">
     <div class="card tile"><div class="l">${ic('tree')} Personnes dans l'arbre</div><div class="v">${all.length}</div></div>
     <div class="card tile"><div class="l">${ic('users')} Membres de l'association</div><div class="v">${nMem}</div><div class="d">${all.length - nMem} sans obligation</div></div>

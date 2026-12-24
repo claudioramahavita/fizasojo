@@ -26,9 +26,10 @@ function openPerson(id, ctx = {}) {
       <div class="field"><label for="p_joined">Date d'inscription *</label><input class="input" type="date" id="p_joined" value="${p.joined || today()}" onchange="paidToFill('p_paid',this.value)"><div class="hint">Les obligations commencent ce mois-ci</div></div></div>
       <div class="f2"><div class="field"><label>Formule de cotisation (${ar(S.settings.fee)} / mois)</label><div class="chips" id="p_plan"><button type="button" class="${p.plan !== 'annuel' ? 'on' : ''}" onclick="pickChip(this)">Mensuelle</button><button type="button" class="${p.plan === 'annuel' ? 'on' : ''}" onclick="pickChip(this)">Annuelle</button></div></div>
       <div class="field"><label for="p_paid">Déjà payé avant l'application, jusqu'à</label><select class="select" id="p_paid">${paidToOptions(p.joined || today(), p.paidTo)}</select><div class="hint">Repris de votre cahier : cet argent n'est pas ajouté aux caisses</div></div></div>
-      <details class="fold" ${(p.role && p.role !== 'Membre') || p.exempt || p.exemptCollectes || p.left ? 'open' : ''}><summary>Rôle, exonération, sortie</summary>
+      <details class="fold" ${(p.role && p.role !== 'Membre') || p.exempt || p.exemptCollectes || p.left ? 'open' : ''}><summary>Rôle, numéro, exonération, sortie</summary>
         <div class="f2"><div class="field"><label for="p_role">Rôle</label><select class="select" id="p_role">${ROLES.map(r => opt(r, r, r === (p.role || 'Membre'))).join('')}</select></div>
-        <div class="field"><label for="p_left">Date de sortie de l'association</label><input class="input" type="date" id="p_left" value="${p.left || ''}"></div></div>
+        <div class="field"><label for="p_no">Numéro de membre</label><input class="input" id="p_no" inputmode="numeric" maxlength="6" value="${p.no || ''}" placeholder="${1 + Math.max(0, ...S.members.map(m => m.no || 0))}"><div class="hint">Écrit sur sa carte. Laissez vide si vous n'en donnez pas.</div></div></div>
+        <div class="field"><label for="p_left">Date de sortie de l'association</label><input class="input" type="date" id="p_left" value="${p.left || ''}"></div>
         <label class="check"><input type="checkbox" id="p_ex" ${p.exempt ? 'checked' : ''}> Exonéré de cotisation (étudiant, personne âgée…)</label>
         <label class="check"><input type="checkbox" id="p_exc" ${p.exemptCollectes ? 'checked' : ''}> Exonéré des contributions aux activités (ponctuelles et mensuelles)</label></details></div>
     <details class="fold" id="p_fam" ${ctx.member ? '' : 'open'}><summary>Famille, naissance, note</summary>
@@ -63,6 +64,7 @@ function savePerson() {
   if (isM) {
     Object.assign(o, { role: v('p_role'), joined: v('p_joined'), plan: chipVal('p_plan') === 'Annuelle' ? 'annuel' : 'mensuel', exempt: $('#p_ex').checked, exemptCollectes: $('#p_exc').checked, left: v('p_left'), paidTo: v('p_paid') || undefined });
     if (!o.joined) return toast('La date d\'inscription est obligatoire');
+    o.no = +v('p_no').replace(/\D/g, '') || undefined; const twin = o.no && S.members.find(m => m.id !== id && m.no === o.no); if (twin) return toast($t`Le numéro ${o.no} est déjà celui de ${callName(twin)}`);
   }
   let p, before = [];
   if (id) { p = mById(id); before = [...(p.spouses || [])]; Object.assign(p, o); } else { p = Object.assign({ id: uid(), role: 'Membre' }, o); S.members.push(p); }
@@ -94,13 +96,13 @@ function familyLinks(p) {
   const gp = [...new Set(parentsOf(p).flatMap(parentsOf))];
   const html = row('Parents', parentsOf(p)) + row('Grands-parents', gp) + row('Conjoint(s)', spousesOf(p)) + row('Enfants', childrenOf(p)) + row('Frères et sœurs', siblingsOf(p));
   return $t`<h4 style="margin:16px 0 6px">Famille</h4>${html || $t`<div class="muted small">Aucun lien familial enregistré</div>`}
-   <div class="actions-row" style="margin-top:10px"><button class="btn sec sm" onclick="openPerson(null,{childOf:'${p.id}'})">${ic('plus')} Enfant</button><button class="btn sec sm" onclick="openPerson(null,{spouseOf:'${p.id}'})">${ic('plus')} Conjoint</button>${parentsOf(p).length < 2 ? $t`<button class="btn sec sm" onclick="openPerson(null,{parentOf:'${p.id}'})">${ic('plus')} Parent</button>` : ''}<button class="btn ghost sm" onclick="closeModal();window.troot=rootOf('${p.id}');window.tview='arbre';go('arbre')">${ic('tree')} Voir dans l'arbre</button></div>`;
+   <div class="actions-row" style="margin-top:10px">${kinBtns(p.id)}</div><div class="actions-row" style="margin-top:8px"><button class="btn sec sm" onclick="openPerson(null,{childOf:'${p.id}'})">${ic('plus')} Enfant</button><button class="btn sec sm" onclick="openPerson(null,{spouseOf:'${p.id}'})">${ic('plus')} Conjoint</button>${parentsOf(p).length < 2 ? $t`<button class="btn sec sm" onclick="openPerson(null,{parentOf:'${p.id}'})">${ic('plus')} Parent</button>` : ''}<button class="btn ghost sm" onclick="closeModal();window.troot=rootOf('${p.id}');window.tview='arbre';go('arbre')">${ic('tree')} Voir dans l'arbre</button></div>`;
 }
 function openPersonCard(id) {
   const p = mById(id); if (!p) return;
   if (isMember(p) && p.joined) return openMemberCard(id);
-  sheet(esc(callName(p)), $t`<div style="margin:-4px 0 12px">${who(p, [p.nick ? p.name : '', lifeSpan(p), $x(p.foyer)].filter(Boolean).join(' · '))}</div>
-    <div class="actions-row" style="margin-bottom:6px">${deceased(p) ? $t`<span class="pill ne">${p.gender === 'F' ? 'Décédée' : 'Décédé'}${p.death ? ' · ' + esc(fmtLife(p.death)) : ''}</span>` : ''}<span class="pill ne">Non membre : aucune obligation</span></div>
+  sheet(esc(callName(p)), $t`<div style="margin:-4px 0 12px">${faceHead(p, [p.nick ? p.name : '', lifeSpan(p), $x(p.foyer)].filter(Boolean).join(' · '))}</div>
+    <div class="actions-row" style="margin-bottom:6px">${faceBtn(p)}${deceased(p) ? $t`<span class="pill ne">${p.gender === 'F' ? 'Décédée' : 'Décédé'}${p.death ? ' · ' + esc(fmtLife(p.death)) : ''}</span>` : ''}<span class="pill ne">Non membre : aucune obligation</span></div>
     ${p.birth ? $t`<p class="small muted">${p.gender === 'F' ? 'Née' : 'Né'} : ${esc(fmtLife(p.birth))}</p>` : ''}${p.note ? $t`<p class="small" style="margin-top:6px">${esc(p.note)}</p>` : ''}
     ${familyLinks(p)}`,
     $t`<button class="btn sec" onclick="openPerson('${id}')">${ic('edit')} Modifier</button>${!deceased(p) ? $t`<button class="btn pri" onclick="openPerson('${id}');setTimeout(()=>{const c=$('#p_mem');c.checked=true;c.onchange()},80)">Inscrire comme membre</button>` : ''}`, true);

@@ -32,7 +32,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <!-- « media=print » puis « all » : la police ne bloque jamais l'ouverture quand le réseau ne passe pas -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="assets/app.css?v=19">
+<link rel="stylesheet" href="assets/app.css?v=20">
 </head>
 <body>
 <!-- Affiché pendant le chargement ; l'aide n'apparaît que si le réseau est trop lent -->
@@ -40,12 +40,13 @@
 <div id="welcome" hidden></div>
 <header class="mtop">
   <div class="brand"><div class="logo">FZ</div><b class="org-name">FIZASOJO</b></div>
-  <div style="display:flex;gap:2px;align-items:center"><button class="lang-other" onclick="setLang()">FR</button><span id="mtop-sync"></span><button class="icon-btn" onclick="go('rapports')" data-al="Rapports"><svg class="i" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></button><button class="icon-btn" onclick="go('parametres')" data-al="Paramètres"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button><span id="mtop-user"></span></div>
+  <div style="display:flex;gap:2px;align-items:center"><button class="lang-other" onclick="setLang()">FR</button><span id="mtop-sync"></span><button class="icon-btn" id="mtop-find" onclick="openSearch()" data-al="Rechercher"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button><button class="icon-btn" onclick="go('parametres')" data-al="Paramètres"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button><span id="mtop-user"></span></div>
 </header>
 <div class="app">
   <aside class="side">
     <div class="brand"><div class="logo">FZ</div><div><b class="org-name">FIZASOJO</b><small class="org-full">Fikambanan'i Zafin'i Soga sy Joro</small></div></div>
     <div class="side-lang"></div>
+    <button class="side-find" id="side-find" onclick="openSearch()" data-al="Rechercher"></button>
     <nav id="sidenav" data-al="Navigation principale"></nav>
     <div class="side-foot"><div id="user-box"></div><div id="backup-info"></div><div id="side-btns" style="display:flex;gap:6px;margin-top:10px"></div></div>
   </aside>
@@ -60,36 +61,41 @@
 <div class="lock" id="lock" hidden></div>
 <input type="file" id="imp" accept=".json,.txt,application/json,text/plain" hidden onchange="importBackup(this)">
 
-<script src="assets/site.js?v=19"></script>
-<script src="assets/mg.js?v=19"></script>
-<script src="assets/lang.js?v=19"></script>
-<script src="assets/core.js?v=19"></script>
-<script src="assets/seed.js?v=19"></script>
-<script src="assets/ui.js?v=19"></script>
-<script src="assets/forms.js?v=19"></script>
-<script src="assets/chart.js?v=19"></script>
-<script src="assets/pages1.js?v=19"></script>
-<script src="assets/pages2.js?v=19"></script>
-<script src="assets/people.js?v=19"></script>
-<script src="assets/tree.js?v=19"></script>
-<script src="assets/recurring.js?v=19"></script>
-<script src="assets/rapide.js?v=19"></script>
-<script src="assets/reports.js?v=19"></script>
-<script src="assets/reports2.js?v=19"></script>
-<script src="assets/reports3.js?v=19"></script>
-<script src="assets/xlsx.js?v=19"></script>
-<script src="assets/dettes.js?v=19"></script>
-<script src="assets/caisse.js?v=19"></script>
-<script src="assets/reunion.js?v=19"></script>
-<script src="assets/media.js?v=19"></script>
-<script src="assets/actu.js?v=19"></script>
-<script src="assets/membre.js?v=19"></script>
-<script src="assets/preuve.js?v=19"></script>
-<script src="assets/install.js?v=19"></script>
-<script src="assets/sync.js?v=19"></script>
-<script src="assets/reunir.js?v=19"></script>
-<script src="assets/public.js?v=19"></script>
-<script src="assets/security.js?v=19"></script>
+<script src="assets/site.js?v=20"></script>
+<script src="assets/mg.js?v=20"></script>
+<script src="assets/lang.js?v=20"></script>
+<script src="assets/core.js?v=20"></script>
+<script src="assets/seed.js?v=20"></script>
+<script src="assets/ui.js?v=20"></script>
+<script src="assets/forms.js?v=20"></script>
+<script src="assets/chart.js?v=20"></script>
+<script src="assets/pages1.js?v=20"></script>
+<script src="assets/pages2.js?v=20"></script>
+<script src="assets/people.js?v=20"></script>
+<script src="assets/tree.js?v=20"></script>
+<script src="assets/recurring.js?v=20"></script>
+<script src="assets/rapide.js?v=20"></script>
+<script src="assets/reports.js?v=20"></script>
+<script src="assets/reports2.js?v=20"></script>
+<script src="assets/reports3.js?v=20"></script>
+<script src="assets/xlsx.js?v=20"></script>
+<script src="assets/dettes.js?v=20"></script>
+<script src="assets/projets.js?v=20"></script>
+<script src="assets/caisse.js?v=20"></script>
+<script src="assets/reunion.js?v=20"></script>
+<script src="assets/assemblee.js?v=20"></script>
+<script src="assets/media.js?v=20"></script>
+<script src="assets/actu.js?v=20"></script>
+<script src="assets/membre.js?v=20"></script>
+<script src="assets/preuve.js?v=20"></script>
+<script src="assets/portraits.js?v=20"></script>
+<script src="assets/liens.js?v=20"></script>
+<script src="assets/recherche.js?v=20"></script>
+<script src="assets/install.js?v=20"></script>
+<script src="assets/sync.js?v=20"></script>
+<script src="assets/reunir.js?v=20"></script>
+<script src="assets/public.js?v=20"></script>
+<script src="assets/security.js?v=20"></script>
 <script>
   load(); langPage(); linkRead(); // lien reçu dans un message : réagir, ou réponse à publier
   if (!Pages[page]) page = 'dashboard';
@@ -100,7 +106,7 @@
   keepData();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     const again = !!navigator.serviceWorker.controller; // l'application était déjà enregistrée sur cet appareil
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (page !== 'bienvenue') toast(again ? 'Nouvelle version téléchargée : elle sera utilisée à la prochaine ouverture' : 'C\'est prêt : l\'application s\'ouvre maintenant même sans connexion'); phoneCheck(); });
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (page !== 'bienvenue') toastNext(again ? 'Nouvelle version téléchargée : elle sera utilisée à la prochaine ouverture' : 'C\'est prêt : l\'application s\'ouvre maintenant même sans connexion'); phoneCheck(); });
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 </script>

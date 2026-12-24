@@ -44,6 +44,7 @@ function renderNav() {
   $('#sidenav').innerHTML = PAGES.map(([id, l, i, sec]) => (sec ? $t`<div class="nav-sec">${sec}</div>` : '') +
     $t`<button class="nav ${page === id ? 'on' : ''}" onclick="go('${id}')">${ic(i)}<span>${l}</span>${id === 'membres' && late ? $t`<span class="badge" title="Membres avec impayés">${late}</span>` : id === 'dettes' && owe ? $t`<span class="badge" title="Dettes ou prêts en retard">${owe}</span>` : id === 'actualites' && news ? $t`<span class="badge new" title="Nouvelles publications">${news}</span>` : ''}</button>`).join('');
   $('#tabnav').innerHTML = TABS.map(([id, l, i]) => [id, isMg() && id === 'operations' ? 'Vola' : l, i]).map(([id, l, i]) => $t`<button class="nav ${page === id || (id === '_more' && !TABS.some(t => t[0] === page)) ? 'on' : ''}" onclick="${id === '_more' ? 'openMore()' : `go('${id}')`}">${ic(i)}<span>${l}</span></button>`).join('');
+  $('#side-find').innerHTML = $t`${ic('search')}<span>Rechercher…</span><kbd>Ctrl K</kbd>`;
   const org = (sel, txt) => document.querySelectorAll(sel).forEach(e => { e.textContent = txt; });
   org('.org-name', S.settings.name); org('.org-full', S.settings.fullName || 'Association familiale'); org('.brand .logo', orgInitials());
   $('#backup-info').innerHTML = S.settings.lastBackup ? $t`Dernière sauvegarde : <b>${fdate(S.settings.lastBackup)}</b>` : $t`<b style="color:#f3b8b8">Aucune sauvegarde</b> — pensez à sauvegarder`;
@@ -63,11 +64,11 @@ function seekDraw(el) {
 // Listes : sur téléphone, toute la ligne s'ouvre ; sur ordinateur, la première case
 const tapRow = e => !e.target.closest('button,a,select,input') && (matchMedia('(max-width:860px)').matches || !!e.target.closest('.main-cell'));
 let afterHooks = [];
-function afterRender() { afterHooks.forEach(f => f()); afterHooks = []; }
+function afterRender() { afterHooks.forEach(f => f()); afterHooks = []; mFill($('#main')); }
 function demoBanner() { return $t`<div class="banner"><span>${ic('alert')} Vous consultez des <b>données de démonstration</b>. Quand vous êtes prêt, démarrez avec les vraies données de votre association.</span><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn gold sm" onclick="openSetup()">Démarrer avec nos données</button><button class="btn ghost sm" onclick="leaveExample()">Quitter l'exemple</button></span></div>`; }
 function openMore() {
   sheet('Plus', $t`<div class="grid" style="gap:6px">${PAGES.filter(p => !TABS.some(t => t[0] === p[0])).map(([id, l, i]) => $t`<button class="btn sec block" style="justify-content:flex-start;padding:13px" onclick="go('${id}')">${ic(i)} ${l}</button>`).join('')}
-  <button class="btn sec block" style="justify-content:flex-start;padding:13px" onclick="exportBackup()">${ic('save')} Sauvegarder les données</button></div>
+  <button class="btn sec block" style="justify-content:flex-start;padding:13px" onclick="exportBackup()">${ic('save')} Sauvegarder les données</button><button class="btn sec block" style="justify-content:flex-start;padding:13px" onclick="openNews()">${ic('news')} Ce qui est nouveau</button></div>
   <div class="small muted" style="margin:16px 0 6px">Taille du texte</div>${sizeChoice()}<div class="small muted" style="margin:16px 0 6px">Langue</div>${langChoice()}`, '');
 }
 
@@ -88,7 +89,7 @@ function sheet(title, body, foot, wide) {
   backMark(); sheetDirty = false; $('#sheet').scrollTop = 0;
   $('#sheet').className = `sheet${wide ? ' wide' : ''}${wide === 'stick' ? ' stick' : ''}`;
   $('#sheet').innerHTML = $t`<div class="sheet-h"><h2>${title}</h2><button class="icon-btn" onclick="closeModal()" aria-label="Fermer">${ic('x')}</button></div><div class="sheet-b">${body}</div>${foot ? $t`<div class="sheet-f">${foot}</div>` : ''}`;
-  $('#modal').classList.add('open');
+  $('#modal').classList.add('open'); mFill($('#sheet'));
   setTimeout(() => { const f = $('#sheet .sheet-b input:not([type=checkbox]):not([type=date]), #sheet .sheet-b select'); if (f && matchMedia('(min-width:861px)').matches) f.focus(); }, 60);
 }
 function closeModal() { $('#modal').classList.remove('open'); sheetDirty = false; if (drawLater) { drawLater = false; render(); } else if (LINK) setTimeout(linkGo, 60); } // LINK : lien ouvert pendant une saisie (actu.js)
@@ -112,6 +113,8 @@ function toast(t, undo) {
   if (undo) { const b = document.createElement('button'); b.type = 'button'; b.textContent = isMg() ? 'Averina' : 'Annuler'; b.onclick = () => { hide(); undo(); }; e.append(b); }
   e.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(hide, undo ? 10000 : 2600);
 }
+// Message venu tout seul (mise à jour, synchronisation) : il attend son tour, pour ne pas effacer le précédent ni son bouton « Annuler »
+const toastNext = t => $('#toast').classList.contains('show') ? setTimeout(toastNext, 500, t) : toast(t);
 const opt = (v, l, sel) => $t`<option value="${esc(v)}" ${sel ? 'selected' : ''}>${esc(l)}</option>`;
 const memberOptions = (sel, list = S.members) => list.slice().sort((a, b) => callName(a).localeCompare(callName(b))).map(m => opt(m.id, optName(m), m.id === sel)).join('');
 const amountField = (id, val, label = 'Montant (Ar)', hint = 'Saisissez le montant en ariary') => $t`<div class="field"><label for="${id}">${label}</label><input class="input amount-in" id="${id}" inputmode="numeric" autocomplete="off" value="${val ? num(val) : ''}" placeholder="0" oninput="fmtAmt(this)"><div class="hint" id="${id}_w" data-h="${esc(hint)}">${val ? arLettres(val) : esc(hint)}</div></div>`;
@@ -224,7 +227,7 @@ function aideCheck(same) {
   const m = mById(v('a_mem')), amt = parseAmt(v('a_amt')), e = eligibility(m, amt, v('a_date') || today()), bal = balanceAt(undefined, v('f_acc')), forced = same === true && ($('#a_force') || {}).checked;
   const D = debtsOf(m.id), owes = sum(D.filter(isLent), d => debtRest(d)), prom = D.find(d => d.kind === 'aide' && d.aide === v('a_type'));
   const warnFunds = (prom ? $t`<div class="alert wa">Cette aide lui est déjà promise : ${ar(debtRest(prom))}. <button type="button" class="link" onclick="openRepay('${prom.id}')">Verser l'aide promise</button></div>` : '') + (owes ? $t`<div class="alert wa">Cette personne doit encore rendre ${ar(owes)} à l'association.</div>` : '') +
-    (way() === 'now' && amt + sendFee() > bal ? $t`<div class="alert wa">Il manque ${ar(amt + sendFee() - bal)} dans cette caisse. Continuez : l'application propose des solutions.</div>` : '');
+    (way() === 'now' && amt + sendFee() > bal ? $t`<div class="alert wa">Il manque ${ar(amt + sendFee() - bal)} dans cette caisse. Continuez : l'application propose des solutions.</div>` : '') + (way() === 'now' ? asideNote(amt + sendFee()) : '');
   $('#a_elig').innerHTML = (e.ok ? $t`<div class="alert ok">Membre éligible selon les statuts${e.already ? $t` · déjà ${ar(e.already)} d'aides reçues ou promises cette année` : ''}.</div>`
     : $t`<div class="alert ko"><b>Conditions des statuts non remplies :</b><ul>${e.notes.map(n => $t`<li>${esc(n)}</li>`).join('')}</ul></div>
        <label class="check"><input type="checkbox" id="a_force" ${forced ? 'checked' : ''}> Accorder quand même (décision du bureau)</label>`) + warnFunds;
@@ -295,7 +298,7 @@ function openTx(type = 'in', id, pre = {}) {
   const cat0 = t ? t.cat : (pre && pre.preset === 'participation') ? 'Participation de l\'association' : '';
   const from0 = t ? t.account : (pre && pre.from) || 'mobile', to0 = t ? t.to : (pre && pre.to) || 'caisse', key0 = from0 + '>' + to0;
   const help = { in: 'Entrée : de l\'argent arrive dans une caisse de l\'association.', out: 'Sortie : de l\'argent quitte l\'association. Indiquez à qui et pourquoi.', tr: 'Mouvement : l\'argent change seulement de caisse. Une caisse baisse, l\'autre augmente d\'autant : le total de l\'association ne change pas.' };
-  const links = $t`<option value="">— Aucune —</option>${S.collectes.map(c => opt(c.id, c.title, t && t.collecte === c.id)).join('')}${(S.recurring || []).map(r => opt('r:' + r.id, $t`${r.title} (mensuelle)`, t && t.recur === r.id)).join('')}`;
+  const links = $t`<option value="">— Aucune —</option>${S.collectes.map(c => opt(c.id, c.title, t && t.collecte === c.id)).join('')}${(S.recurring || []).map(r => opt('r:' + r.id, $t`${r.title} (mensuelle)`, t && t.recur === r.id)).join('')}${goalOpts(t && t.goal)}`;
   sheet(t ? $t`Modifier l'opération ${t.ref}` : L[txType], $t`
     ${t || txPend || pre.msg ? '' : $t`<div class="seg">${[['in', 'Entrée'], ['out', 'Sortie'], ['tr', 'Mouvement']].map(([k, l]) => $t`<button type="button" class="${k === txType ? 'on' : ''}" onclick="openTx('${k}')">${l}</button>`).join('')}</div>`}
     <div class="alert ${txType === 'in' ? 'ok' : txType === 'out' && !up ? 'ko' : 'wa'}" style="margin-top:0">${txPend ? $t`Pour payer : <b>${esc(SHORT.t.label)}</b>. L'argent change de caisse, puis la somme est payée.` : up ? $t`Dépense avancée par <b>${esc(txPerson(up))}</b> : l'emprunt change avec elle, et aucune caisse ne bouge.` : help[txType]}</div>
@@ -340,14 +343,14 @@ function txPreview() {
     ls = Object.entries(d).map(([a, x]) => line(a, x));
     extra = $t`<div class="small muted" style="margin-top:6px">${tf ? $t`Dont frais : − ${ar(tf)}, enregistrés comme sorties. Total de l'association : ${ar(balanceAt())} → <b>${ar(balanceAt() - tf)}</b>.` : $t`Total de l'association inchangé : ${ar(balanceAt())}.`}${all > 0 ? $t` <button type="button" class="link" onclick="trAll()">Tout transférer (${ar(all)})</button>` : ''}</div>`;
   } else ls = [line(v('f_acc'), txType === 'in' ? amt : -amt - sendFee())];
-  box.innerHTML = $t`<div class="l">Effet sur les caisses</div>${ls.map(x => x.h).join('')}${extra}${ls.some(x => x.neg) ? $t`<div class="alert ko" style="margin:8px 0 0">${neu ? $t`Il manque ${ar(amt + sendFee() - bal(v('f_acc')))} dans cette caisse. Continuez : l'application propose des solutions.` : 'Le solde deviendrait négatif : vérifiez le montant ou la caisse choisie.'}</div>` : ''}${!t && txType === 'tr' && payStop({ account: v('t_from'), date: v('t_date') || today() }) ? $t`<div class="alert ko" style="margin:8px 0 0">${stopText(signState())}</div>` : ''}`;
+  box.innerHTML = $t`<div class="l">Effet sur les caisses</div>${ls.map(x => x.h).join('')}${extra}${ls.some(x => x.neg) ? $t`<div class="alert ko" style="margin:8px 0 0">${neu ? $t`Il manque ${ar(amt + sendFee() - bal(v('f_acc')))} dans cette caisse. Continuez : l'application propose des solutions.` : 'Le solde deviendrait négatif : vérifiez le montant ou la caisse choisie.'}</div>` : ''}${!t && txType === 'out' ? asideNote(amt + sendFee(), (v('t_col') || '').startsWith('g:') && v('t_col').slice(2)) : ''}${!t && txType === 'tr' && payStop({ account: v('t_from'), date: v('t_date') || today() }) ? $t`<div class="alert ko" style="margin:8px 0 0">${stopText(signState())}</div>` : ''}`;
 }
 function trAll() { const e = $('#t_amt'); e.value = Math.max(0, trMax()); fmtAmt(e); }
 function saveTx(id) {
   const amt = parseAmt(v('t_amt')), was = id && S.tx.find(x => x.id === id); if (!amt) return toast('Saisissez un montant');
   const o = { amount: amt, mode: chipVal('f_mode'), date: v('t_date') || today(), note: vt('t_note', was && was.note) };
   if (txType === 'tr') { Object.assign(o, { cat: 'Mouvement entre caisses', account: v('t_from'), to: v('t_to') }); if (o.account === o.to) return toast('Choisissez deux caisses différentes'); }
-  else { const col = v('t_col') || ''; Object.assign(o, { cat: v('t_cat'), member: v('t_mem'), account: v('f_acc'), collecte: col && !col.startsWith('r:') ? col : undefined, recur: col.startsWith('r:') ? col.slice(2) : undefined }); if (txType === 'out') o.payee = vt('t_payee', was && was.payee); }
+  else { const col = v('t_col') || ''; Object.assign(o, { cat: v('t_cat'), member: v('t_mem'), account: v('f_acc'), collecte: col && !/^[rg]:/.test(col) ? col : undefined, recur: col.startsWith('r:') ? col.slice(2) : undefined, goal: col.startsWith('g:') ? col.slice(2) : undefined }); if (txType === 'out') o.payee = vt('t_payee', was && was.payee); }
   const up = was && was.direct && S.tx.find(x => x.id === was.link), d0 = up && dById(up.debt); if (up) Object.assign(o, { account: was.account, mode: was.mode }); if (d0 && !debtFits(d0, up, amt)) return;
   const lab = v('t_lab').trim();
   o.label = (was && lab === $x(was.label) ? was.label : $fr(lab)) || (txType === 'tr' ? `${accName(o.account)} → ${accName(o.to)}` : o.cat + (o.payee ? ' — ' + o.payee : o.member ? ' — ' + inFr(() => callName(mById(o.member))) : ''));
@@ -386,7 +389,7 @@ const SENS = { in: 'Entrée d\'argent', out: 'Sortie d\'argent', tr: 'Mouvement 
 const docTitle = t => t.type === 'out' ? 'Bon de sortie' : t.type === 'tr' ? 'Pièce de mouvement' : t.member || t.from ? 'Reçu' : 'Pièce d\'entrée';
 const docName = t => isMg() && docTitle(t) === 'Reçu' ? 'Rosia' : $x(docTitle(t)); // en malgache, « Reçu » a deux sens : la pièce (rosia) et l'argent reçu (voaray)
 const payeeOf = t => t.payee || (t.member ? offName(mById(t.member)) : '');
-const actOf = t => ((t.collecte && cById(t.collecte)) || (t.recur && rById(t.recur)) || {}).title || '';
+const actOf = t => ((t.collecte && cById(t.collecte)) || (t.recur && rById(t.recur)) || (t.goal && gById(t.goal)) || {}).title || '';
 function receiptHtml(t) {
   const m = mById(t.member), s = S.settings, act = actOf(t), fl = txOf('link', t.id), lk = t.link && S.tx.find(x => x.id === t.link), from = t.from || (m ? offName(m) : ''), d = t.debt && dById(t.debt), K = d && DEBT[d.kind];
   const row = (l, val) => val ? $t`<tr><td>${l}</td><td>${val}</td></tr>` : '';
@@ -430,4 +433,8 @@ function shareReceipt(id) {
       : [from && $t`Reçu de : ${from}`, $t`Montant : *${ar(t.amount)}* (${arLettres(t.amount)})`, $t`Objet : ${t.label}`, act && $t`Activité : ${act}`, t.direct ? $t`Date : ${fdate(t.date)}` : $t`Date : ${fdate(t.date)} · ${t.mode || ''}`, left, d ? 'Merci pour votre soutien à la famille !' : m && 'Merci pour votre contribution !'];
   shareText($t`*${S.settings.name}* — ${docName(t)} N° ${t.ref}\n${SENS[t.type]}\n` + lines.filter(Boolean).join('\n') + (t.type === 'in' && !d ? pageLine(m) : ''), docName(t) + ' ' + t.ref, d ? debtTel(d) : m && m.phone);
 }
-function printHtml(html) { $('#print').innerHTML = $t`<div class="paper">${html}</div>`; setTimeout(() => window.print(), 50); }
+async function printHtml(html) {
+  const p = $('#print'); p.innerHTML = $t`<div class="paper">${html}</div>`;
+  if (p.querySelector('img[data-m]')) { toast('Préparation de l\'impression…'); await Promise.race([mFill(p), new Promise(r => setTimeout(r, 8000))]); } // les photos d'abord
+  setTimeout(() => window.print(), 50);
+}

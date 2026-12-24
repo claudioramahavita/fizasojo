@@ -51,7 +51,7 @@ const pinError = (p1, p2) => !/^\d{4,6}$/.test(p1 || '') ? 'Le code doit avoir 4
 const dv = id => (($(`#${id} button.on`) || {}).dataset || {}).v;
 
 /* ---------- Journal des actions (traçabilité) ---------- */
-const LOG_MAX = 5000, AUD = { tx: 'Opération', debts: 'Dette', members: 'Personne', collectes: 'Collecte', recurring: 'Activité mensuelle', events: 'Rendez-vous', counts: 'Comptage', posts: 'Publication', echos: 'Commentaire' };
+const LOG_MAX = 5000, AUD = { tx: 'Opération', debts: 'Dette', members: 'Personne', collectes: 'Collecte', recurring: 'Activité mensuelle', events: 'Rendez-vous', counts: 'Comptage', posts: 'Publication', echos: 'Commentaire', goals: 'Projet', puts: 'Argent mis de côté' };
 const logSig = (prev, e) => sha256(prev + JSON.stringify([e.at, e.u, e.un, e.a, e.o, e.ref, e.t, e.d])).slice(0, 20);
 function logAdd(a, o, ref, t, d) {
   const u = curUser(), L = (S.log ||= []);
@@ -72,12 +72,12 @@ const yn = b => b ? 'oui' : 'non';
 const evShort = x => { const l = String(x).split('\n').join(', '); return l.length > 160 ? l.slice(0, 157) + '…' : l; };
 const FL = {
   amount: ['Montant', ar], date: ['Date', fdate], label: ['Libellé'], account: ['Caisse', accName], to: ['Vers', accName], cat: ['Nature'], payee: ['Payé à'], mode: ['Mode'], note: ['Note'], ref: ['N° de pièce'],
-  name: ['Nom'], nick: ['Surnom'], phone: ['Téléphone'], role: ['Rôle'], joined: ['Inscription', fdate], left: ['Sortie', fdate], birth: ['Naissance'], death: ['Décès'], plan: ['Formule'], foyer: ['Foyer'], gender: ['Sexe'],
+  name: ['Nom'], nick: ['Surnom'], photo: ['Photo', () => 'ajoutée'], no: ['Numéro de membre'], phone: ['Téléphone'], role: ['Rôle'], joined: ['Inscription', fdate], left: ['Sortie', fdate], birth: ['Naissance'], death: ['Décès'], plan: ['Formule'], foyer: ['Foyer'], gender: ['Sexe'],
   exempt: ['Exonéré de cotisation', yn], paidTo: ['Déjà payé avant l\'application, jusqu\'à', x => ymLabel(x, true)], exemptCollectes: ['Exonéré des activités', yn], deceased: ['Décédé', yn], title: ['Titre'], start: ['Début'], end: ['Fin'], place: ['Lieu'], time: ['Heure'], only: ['Personnes attendues', x => x === 'bureau' ? 'Le bureau seulement' : 'Tous les membres'], todo: ['Ordre du jour', evShort], dec: ['Décisions', evShort], here: ['Présents', x => String(x.length)], exc: ['Excusés', x => String(x.length)], closed: ['Clôturée', yn], scope: ['Personnes concernées'],
   fullName: ['Nom complet'], siege: ['Siège'], bank: ['Banque'], accountNo: ['N° de compte'], fee: ['Cotisation mensuelle', ar], rates: ['Anciens montants', x => ratesText({ rates: x })], president: ['Président'], tresorier: ['Trésorier'], rules: ['Règles des aides', () => '…'], aides: ['Barème des aides', () => '…'], lockMin: ['Verrouillage automatique (minutes)'], demo: ['Démonstration', yn], prive: ['Caché aux visiteurs', yn],
   text: ['Texte', evShort], see: ['Qui peut voir', x => (SEES[x] || [x])[0]], tone: ['Nature de la nouvelle', x => TONES[x] || x], speaker: ['Orateur'], occ: ['Occasion'], url: ['Lien'], ph: ['Photos', x => String(x.length)], vid: ['Vidéo', () => 'ajoutée'], q: ['Réponses possibles', x => evShort(x.join(', '))], until: ['Réponses jusqu\'au', fdate], pin: ['En haut de la page', yn], noc: ['Commentaires fermés', yn], anon: ['Choix cachés', yn],
   kind: ['Nature', x => DEBT[x] ? DEBT[x].l : (POSTS[x] || [x])[0]], who: ['Personne extérieure'], from: ['Reçu de'], due: ['Date prévue', fdate], signers: ['Mandataires du compte', signText], signMin: ['Signatures demandées'], fix: ['Explication de l\'écart', x => x && x.note || ''],
-  pics: ['Photos du reçu', x => String(x.length)], sig: ['Signature', x => x.n], shut: ['Comptes clos jusqu\'au', x => fdate(x.to)],
+  done: ['Réalisé le', fdate], word: ['Mot du bureau', evShort], votes: ['Votes', L => evShort((L || []).map(x => `${x.q} : ${voteRes(x)[1]}`).join(', '))], pics: ['Photos du reçu', x => String(x.length)], sig: ['Signature', x => x.n], shut: ['Comptes clos jusqu\'au', x => fdate(x.to)],
   payMv: ['Numéro MVola où payer'], payOm: ['Numéro Orange Money où payer'], payAm: ['Numéro Airtel Money où payer'], payName: ['Nom des comptes Mobile Money'],
   pubMg: ['Présentation en malgache', () => '…'], pubFr: ['Présentation en français', () => '…'], pubWho: ['Personne à contacter'], pubTel: ['Téléphone montré aux visiteurs'], pubLink: ['Lien montré aux visiteurs'], pubNames: ['Noms montrés dans l\'arbre', x => (PUB_NAMES.find(p => p[0] === x) || PUB_NAMES[0])[1]]
 };
@@ -87,7 +87,7 @@ function audChanges(k, a, b) {
     if (JSON.stringify(a[f]) === JSON.stringify(b[f]) || (a[f] ?? '') === '' && (b[f] ?? '') === '') continue; // rien écrit avant, rien écrit après
     if (['father', 'mother', 'spouses'].includes(f)) { out.add('liens familiaux'); continue; }
     const L = f === 'member' ? (k === 'members' ? ['Membre de l\'association', x => x === false ? 'non' : 'oui'] : ['Personne', x => callName(mById(x))]) : FL[f];
-    if (!L) { if (['collecte', 'recur'].includes(f)) out.add('activité liée'); continue; }
+    if (!L) { if (['collecte', 'recur', 'goal'].includes(f)) out.add('activité liée'); continue; }
     const fmt = x => x === undefined || x === null || x === '' ? '—' : L[1] ? L[1](x) : String(x), x = fmt(a[f]), y = fmt(b[f]);
     out.add(x === y ? `${L[0]} modifié` : `${L[0]} : ${x} → ${y}`);
   }
@@ -97,6 +97,8 @@ const audDesc = (k, x) => k === 'tx' ? `${docTitle(x)} ${x.ref || ''} — ${x.la
   : k === 'debts' ? `${DEBT[x.kind].l} — ${x.who || offName(mById(x.member))} — ${x.label}${x.amount ? ` — ${ar(x.amount)}` : ''}`
   : k === 'posts' ? `${postKind(x)} « ${postName(x)} »`
   : k === 'echos' ? `Commentaire de ${x.n} sur « ${postName(postById(x.post) || {})} » : ${evShort(x.t)}`
+  : k === 'goals' ? `Projet « ${x.title} » — ${ar(x.amount)}`
+  : k === 'puts' ? `${x.a > 0 ? 'Mis de côté' : 'Repris'} : ${ar(Math.abs(x.a))} — ${(gById(x.goal) || {}).title || 'projet supprimé'}`
   : k === 'counts' ? `Comptage : ${accName(x.acc)} — compté ${ar(x.got)}, attendu ${ar(x.exp)}`
   : k === 'members' ? `${x.member === false ? 'Personne de la famille' : 'Membre'} : ${offName(x)}`
   : k === 'collectes' ? `Collecte « ${x.title} » (${ar(x.amount)} par membre)`
@@ -130,6 +132,7 @@ window.save = function () {
   rawSave(); if (!changed || S !== s) SNAP = snapOf(); else SNAP = changed; // une seule photo des données par enregistrement
   if (changed && typeof syncSoon === 'function') syncSoon();
 };
+const snapNow = () => { SNAP = snapOf(); }; // données relues telles quelles : point de départ du journal
 function auditPause(fn) { AUDIT_ON = false; try { fn(); } finally { AUDIT_ON = true; SNAP = snapOf(); } }
 
 /* ---------- Écran de connexion (code PIN) ---------- */
@@ -398,7 +401,7 @@ Pages.comptes = () => {
       ${L.length > F.lim ? $t`<button class="btn sec block" style="margin-top:12px" onclick="window.jf.lim+=200;render()">Afficher plus (${L.length - F.lim} restantes)</button>` : ''}` : $t`<div class="empty">Aucune action pour ces critères</div>`}
   </div>`;
 };
-PAGES.splice(PAGES.findIndex(p => p[0] === 'rapports') + 1, 0, ['comptes', 'Comptes & journal', 'shield']);
+PAGES.splice(PAGES.findIndex(p => p[0] === 'agenda') + 1, 0, ['comptes', 'Comptes & journal', 'shield']);
 
 /* ---------- Démarrage avec les vraies données : journal neuf, puis création du compte administrateur ---------- */
 const _doSetup = doSetup;
@@ -418,12 +421,12 @@ for (const [n, how] of [['excelReport', 'exporté en Excel'], ['shareReport', 'p
 
 /* ---------- Droits : chaque action vérifie le rôle de la personne connectée ---------- */
 const GUARDS = {
-  money: ['openNew', 'openPay', 'savePay', 'delTxs', 'openCount', 'saveCount', 'fixCount', 'delCount', 'openGroup', 'saveGroup', 'groupDone', 'openPaidTo', 'savePaidTo', 'openCotis', 'saveCotis', 'openContrib', 'saveContrib', 'openAide', 'saveAide', 'openTx', 'saveTx', 'delTx', 'openLoan', 'openLend', 'saveLoan', 'openPayDebt', 'openRepay', 'saveRepay', 'openDebtEdit', 'saveDebtEdit', 'delDebt', 'openClose', 'closeDebt', 'reopenDebt', 'openDebtTx', 'saveDebtTx', 'openShort', 'payDone', 'shortBack', 'shortFrom', 'shortMove', 'shortLoan', 'shortAdv', 'shortLater', 'shortSave', 'openSigners', 'saveSigners', 'shareDebt', 'openRecurPay', 'saveRecurPay', 'remind', 'seePage', 'sharePage', 'pageCopy', 'openTour', 'tourSend', 'openInbox', 'ibPaste', 'ibRead', 'ibIs', 'ibDecl', 'ibPay', 'ibAide', 'ibTx', 'declGo', 'openBulletin', 'buSee', 'buSend', 'buCopy', 'buSkip', 'pfAdd', 'pfDel', 'openPhotoFor', 'pfPick', 'openSign', 'saveSign', 'sigDel', 'gdSave'],
+  money: ['openGoal', 'saveGoal', 'delGoal', 'openPut', 'savePut', 'goalPay', 'openGoalEnd', 'saveGoalEnd', 'goalAgain', 'openNew', 'openPay', 'savePay', 'delTxs', 'openCount', 'saveCount', 'fixCount', 'delCount', 'openGroup', 'saveGroup', 'groupDone', 'openPaidTo', 'savePaidTo', 'openCotis', 'saveCotis', 'openContrib', 'saveContrib', 'openAide', 'saveAide', 'openTx', 'saveTx', 'delTx', 'openLoan', 'openLend', 'saveLoan', 'openPayDebt', 'openRepay', 'saveRepay', 'openDebtEdit', 'saveDebtEdit', 'delDebt', 'openClose', 'closeDebt', 'reopenDebt', 'openDebtTx', 'saveDebtTx', 'openShort', 'payDone', 'shortBack', 'shortFrom', 'shortMove', 'shortLoan', 'shortAdv', 'shortLater', 'shortSave', 'openSigners', 'saveSigners', 'shareDebt', 'openRecurPay', 'saveRecurPay', 'remind', 'seePage', 'sharePage', 'pageCopy', 'openTour', 'tourSend', 'openInbox', 'ibPaste', 'ibRead', 'ibIs', 'ibDecl', 'ibPay', 'ibAide', 'ibTx', 'declGo', 'openBulletin', 'buSee', 'buSend', 'buCopy', 'buSkip', 'pfAdd', 'pfDel', 'openPhotoFor', 'pfPick', 'openSign', 'saveSign', 'sigDel', 'gdSave'],
   join: ['openFile', 'importBackup', 'askRestore', 'askJoin', 'doJoin', 'joinSame', 'exportBackup', 'shareBackup'],
-  people: ['openPerson', 'savePerson', 'delPerson', 'openMany', 'manyContacts', 'saveMany'],
-  activities: ['openRecurring', 'saveRecurring', 'delRecurring', 'openCollecte', 'saveCollecte', 'delCollecte', 'openEvent', 'saveEvent', 'delEvent', 'openRoll', 'saveRoll', 'openDec', 'saveDec', 'openFine', 'evNext', 'openPost', 'savePost', 'delPost', 'postFiles', 'postVideo', 'openReplies', 'repPaste', 'repRead', 'repTake', 'repAll', 'repDone', 'repPut', 'repDrop', 'repIs'],
+  people: ['openFace', 'faceLoad', 'saveFace', 'delFace', 'numberAll', 'openPerson', 'savePerson', 'delPerson', 'openMany', 'manyContacts', 'saveMany'],
+  activities: ['goalAsk', 'agDate', 'openWord', 'saveWord', 'openVotes', 'openVote', 'saveVote', 'delVote', 'openBallot', 'saveBallot', 'openRecurring', 'saveRecurring', 'delRecurring', 'openCollecte', 'saveCollecte', 'delCollecte', 'openEvent', 'saveEvent', 'delEvent', 'openRoll', 'saveRoll', 'openDec', 'saveDec', 'openFine', 'evNext', 'openPost', 'savePost', 'delPost', 'postFiles', 'postVideo', 'openReplies', 'repPaste', 'repRead', 'repTake', 'repAll', 'repDone', 'repPut', 'repDrop', 'repIs'],
   echo: ['react', 'vote', 'saveComment', 'delEcho', 'askMe', 'saveMe'],
-  admin: ['savePub', 'famNew', 'setFamKids', 'famShare', 'pubCloseAll', 'setPubNames', 'pubAsk', 'pubGo', 'pubCut', 'saveSettings', 'addAideRow', 'openSetup', 'doSetup', 'askReplace', 'doRestore', 'undoRestore', 'gdRestore', 'gdPick', 'saveGdId', 'setStorage', 'gdSwitchAccount', 'stepsHide', 'openClosing', 'saveClosing', 'openReopen', 'saveReopen']
+  admin: ['openBoard', 'saveBoard', 'agShut', 'savePub', 'famNew', 'setFamKids', 'famShare', 'pubCloseAll', 'setPubNames', 'pubAsk', 'pubGo', 'pubCut', 'saveSettings', 'addAideRow', 'openSetup', 'doSetup', 'askReplace', 'doRestore', 'undoRestore', 'gdRestore', 'gdPick', 'saveGdId', 'setStorage', 'gdSwitchAccount', 'stepsHide', 'openClosing', 'saveClosing', 'openReopen', 'saveReopen']
 };
 for (const [p, fns] of Object.entries(GUARDS)) for (const n of fns) {
   const f = window[n]; if (typeof f !== 'function') continue;

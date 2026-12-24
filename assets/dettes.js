@@ -121,8 +121,8 @@ function debtAlert() {
     (back ? $t`<div class="banner"><span>${ic('bank')} <b>Le retrait à la banque est de nouveau possible.</b> L'association doit ${ar(owedTotal())}.</span><button class="btn gold sm" onclick="openPayDebt()">Payer</button></div>` : '');
 }
 function heroDebts() {
-  const due = owedTotal(), c = (l, n, k) => $t`<div class="acc" onclick="dtab('${k}')"><span>${l}</span><b>${n}</b></div>`;
-  return $t`<div class="accs owe">${c('L\'association doit', (due ? '− ' : '') + ar(due), 'doit')}${c('Reste vraiment', ar(balanceAt(today()) - due), 'doit')}${c('Prêté, à récupérer', ar(lentTotal()), 'prete')}</div>`;
+  const due = owedTotal(), aside = asideTotal(), c = (l, n, k) => $t`<div class="acc" onclick="dtab('${k}')"><span>${l}</span><b>${n}</b></div>`;
+  return $t`<div class="accs owe">${c('L\'association doit', (due ? '− ' : '') + ar(due), 'doit')}${aside ? $t`<div class="acc" onclick="go('projets')"><span>Mis de côté</span><b>− ${ar(aside)}</b></div><div class="acc" onclick="go('projets')"><span>Argent libre</span><b>${ar(freeMoney())}</b></div>` : c('Reste vraiment', ar(balanceAt(today()) - due), 'doit')}${c('Prêté, à récupérer', ar(lentTotal()), 'prete')}</div>`;
 }
 const debtRow = (d, fn = 'openDebt') => $t`<div class="prow tap" onclick="${fn}('${d.id}')"><span><b>${esc(debtWho(d))}</b><small>${$x(DEBT[d.kind].l)} · ${esc($x(debtWhat(d)))}</small></span><span class="p-end"><b class="num">${ar(debtRest(d))}</b>${debtPill(d)}</span></div>`;
 function debtDates() {
@@ -177,8 +177,10 @@ function personField(id, label, d = {}) {
 }
 function personDraw(id) { const x = v(id) === 'x'; $(`#${id}_x`).hidden = !x; if (x) $(`#${id}_n`).focus(); if ($('#n_prev')) loanDraw(); }
 function personGet(id) { const k = v(id), who = k === 'x' ? v(id + '_n').trim() : ''; return who ? { member: '', who, phone: v(id + '_t').trim() } : k && k !== 'x' ? { member: k, who: '', phone: '' } : null; }
-const actField = (id, d = {}) => S.collectes.length || S.recurring.length ? $t`<div class="field"><label for="${id}">Activité liée</label><select class="select" id="${id}"><option value="">— Aucune —</option>${S.collectes.filter(c => !c.closed || c.id === d.collecte).map(c => opt(c.id, c.title, d.collecte === c.id)).join('')}${S.recurring.map(r => opt('r:' + r.id, $t`${r.title} (mensuelle)`, d.recur === r.id)).join('')}</select></div>` : '';
-const actGet = id => { const x = v(id) || ''; return { collecte: x && !x.startsWith('r:') ? x : undefined, recur: x.startsWith('r:') ? x.slice(2) : undefined }; };
+const goalOpts = id => S.goals.filter(g => !g.done || g.id === id).map(g => opt('g:' + g.id, $t`${inDemo(g.title)} (projet)`, g.id === id)).join('');
+const linkOf = t => ({ collecte: t.collecte, recur: t.recur, goal: t.goal }); // activité ou projet lié
+const actField = (id, d = {}) => S.collectes.length || S.recurring.length || S.goals.length ? $t`<div class="field"><label for="${id}">Activité liée</label><select class="select" id="${id}"><option value="">— Aucune —</option>${S.collectes.filter(c => !c.closed || c.id === d.collecte).map(c => opt(c.id, c.title, d.collecte === c.id)).join('')}${S.recurring.map(r => opt('r:' + r.id, $t`${r.title} (mensuelle)`, d.recur === r.id)).join('')}${goalOpts(d.goal)}</select></div>` : '';
+const actGet = id => { const x = v(id) || ''; return { collecte: x && !/^[rg]:/.test(x) ? x : undefined, recur: x.startsWith('r:') ? x.slice(2) : undefined, goal: x.startsWith('g:') ? x.slice(2) : undefined }; };
 const dueInput = (id, val, label) => $t`<div class="field" id="${id}f"><label for="${id}" id="${id}l">${label}</label><input class="input" type="date" id="${id}" value="${val || ''}"><div class="hint">Passé cette date, l'accueil vous le rappelle</div></div>`;
 const dueBad = (due, date) => !!due && due < date && (toast('La date prévue doit venir après la date de l\'opération'), true);
 const accLine = (a, x) => { const b = balanceAt(undefined, a); return $t`<div class="mv"><div><b>${esc(accName(a))}</b><span class="small muted">${ar(b)} → <b class="${b + x < 0 ? 'bad' : ''}">${ar(b + x)}</b></span></div><span class="num ${x > 0 ? 'good' : 'bad'}">${x > 0 ? '+' : '−'} ${ar(Math.abs(x))}</span></div>`; };
@@ -213,7 +215,7 @@ function loanDraw() {
 function saveLoan() {
   if (!$('#n_who')) return; const wait = SHORT, p = personGet('n_who'), amount = parseAmt(v('n_amt')), label = wait ? vt('n_lab', wait.t.label) : $fr(v('n_lab').trim()), date = v('n_date') || today(), due = v('n_due') || '', old = dv('n_how') === 'old', acc = v('f_acc');
   if (!p) return toast(LEND ? 'Indiquez qui emprunte' : 'Indiquez qui prête l\'argent'); if (!amount) return toast('Saisissez un montant'); if (!label) return toast('Indiquez à quoi sert cet argent'); if (dueBad(due, date)) return;
-  const d = Object.assign({ id: uid(), kind: LEND ? 'pret' : 'emprunt' }, p, { amount: old ? amount : 0, date, due, label, note: v('n_note').trim() }, wait ? { collecte: wait.t.collecte, recur: wait.t.recur } : actGet('n_col')), t = loanTx(d, amount, { date, mode: chipVal('f_mode'), account: acc });
+  const d = Object.assign({ id: uid(), kind: LEND ? 'pret' : 'emprunt' }, p, { amount: old ? amount : 0, date, due, label, note: v('n_note').trim() }, wait ? linkOf(wait.t) : actGet('n_col')), t = loanTx(d, amount, { date, mode: chipVal('f_mode'), account: acc });
   if (LEND && !old) return payOut(t, { debt: d, msg: 'Prêt enregistré', done: () => openDebt(d.id) });
   S.debts.push(d); if (old) save(); else addTx(t);
   if (wait) { // la caisse qui vient de recevoir l'argent paie la sortie en attente, si elle a assez
@@ -241,12 +243,12 @@ function outSave(t, o) {
 }
 // À payer plus tard : aucune opération tant que rien n'est versé, seulement une dette
 function owe(t, due, p) {
-  const aide = t.cat === 'Aide de solidarité' && !!t.member && !t.payee, d = Object.assign({ id: uid(), kind: aide ? 'aide' : 'payer' }, p || { member: t.member || '', who: t.payee || '', phone: '' }, { amount: t.amount, date: t.date, due, label: t.label, note: t.note || '' }, aide ? { aide: t.aide } : { cat: t.cat, collecte: t.collecte, recur: t.recur });
+  const aide = t.cat === 'Aide de solidarité' && !!t.member && !t.payee, d = Object.assign({ id: uid(), kind: aide ? 'aide' : 'payer' }, p || { member: t.member || '', who: t.payee || '', phone: '' }, { amount: t.amount, date: t.date, due, label: t.label, note: t.note || '' }, aide ? { aide: t.aide } : { cat: t.cat, ...linkOf(t) });
   SHORT = null; S.debts.push(d); save(); closeModal(); render(); openDebt(d.id); toast(aide ? 'Aide promise notée' : 'Somme à payer notée');
 }
 // Quelqu'un a payé à notre place : l'emprunt entre et la dépense sort en même temps, aucune caisse ne change
 function advance(t, p, due) {
-  const d = Object.assign({ id: uid(), kind: 'emprunt' }, p, { amount: 0, date: t.date, due, label: t.label, note: '', collecte: t.collecte, recur: t.recur }), at = { account: 'caisse', mode: 'Espèces', direct: true, date: t.date }, up = loanTx(d, t.amount, Object.assign({ id: uid() }, at));
+  const d = Object.assign({ id: uid(), kind: 'emprunt' }, p, { amount: 0, date: t.date, due, label: t.label, note: '', ...linkOf(t) }), at = { account: 'caisse', mode: 'Espèces', direct: true, date: t.date }, up = loanTx(d, t.amount, Object.assign({ id: uid() }, at));
   SHORT = null; S.debts.push(d); addTxs([up, Object.assign({}, t, at, { link: up.id })]); closeModal(); render(); openDebt(d.id); toast('Dépense et emprunt enregistrés');
 }
 
@@ -313,7 +315,7 @@ function openPayDebt(lent) {
   sheet(lent ? 'Qui rend de l\'argent ?' : 'Qui voulez-vous payer ?', $t`<div class="pick">${L.map(d => debtRow(d, 'openRepay')).join('')}</div>`, '');
 }
 const bestAcc = n => ['caisse', 'mobile', 'banque'].find(a => balanceAt(undefined, a) >= n && !(a === 'banque' && signState().stop)) || 'caisse';
-const payTx = (d, o) => Object.assign({ member: d.member || '', debt: d.id }, isLent(d) ? { type: 'in', cat: LENT_IN, label: `Remboursement — ${d.label}`, from: d.who || undefined } : { type: 'out', payee: d.who || '' }, d.kind === 'emprunt' ? { cat: LOAN_OUT, label: `Remboursement — ${d.label}` } : d.kind === 'aide' ? { cat: 'Aide de solidarité', aide: d.aide, label: d.label } : d.kind === 'payer' ? { cat: d.cat || 'Autre dépense', label: d.label, collecte: d.collecte, recur: d.recur } : {}, o);
+const payTx = (d, o) => Object.assign({ member: d.member || '', debt: d.id }, isLent(d) ? { type: 'in', cat: LENT_IN, label: `Remboursement — ${d.label}`, from: d.who || undefined } : { type: 'out', payee: d.who || '' }, d.kind === 'emprunt' ? { cat: LOAN_OUT, label: `Remboursement — ${d.label}` } : d.kind === 'aide' ? { cat: 'Aide de solidarité', aide: d.aide, label: d.label } : d.kind === 'payer' ? { cat: d.cat || 'Autre dépense', label: d.label, ...linkOf(d) } : {}, o);
 // Ce que la personne doit elle-même (cotisations, activités) peut être gardé sur la somme que l'association lui verse
 const duesOf = d => { const m = !isLent(d) && !d.who && mById(d.member); return m && memberActive(m, today()) ? obligations(m).total : 0; };
 function duesTx(m, max, date) {
@@ -372,7 +374,7 @@ function saveDebtEdit(id) {
   Object.assign(d, p, { amount, label, date, due, note: vt('e_note', d.note) }, $('#e_col') ? actGet('e_col') : {});
   // Les pièces déjà faites suivent : même personne, même libellé, même activité
   for (const t of txOf('debt', id)) {
-    t.member = d.member || ''; if (t.type === 'in') t.from = d.who || undefined; else t.payee = d.who || ''; if (d.kind === 'payer') Object.assign(t, { collecte: d.collecte, recur: d.recur });
+    t.member = d.member || ''; if (t.type === 'in') t.from = d.who || undefined; else t.payee = d.who || ''; if (d.kind === 'payer') Object.assign(t, { ...linkOf(d) });
     if (t.label.endsWith(was)) t.label = t.label.slice(0, t.label.length - was.length) + label;
   }
   save(); render(); openDebt(id); toast('Enregistré');

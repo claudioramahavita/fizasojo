@@ -151,7 +151,7 @@ const dataRev = () => (S.meta || {}).rev || 0;
 const localDirty = () => dataRev() !== ST.baseRev;
 const dsId = () => ((S.meta ||= {}).uid ||= uid());
 const realData = d => !d.settings.demo && ((d.tx || []).length > 0 || (d.members || []).length > 0);
-const sameData = (a, b) => ['tx', 'debts', 'members', 'collectes', 'recurring', 'events', 'counts', 'posts', 'echos'].every(k => JSON.stringify(a[k] || []) === JSON.stringify(b[k] || []));
+const sameData = (a, b) => ['tx', 'debts', 'members', 'collectes', 'recurring', 'events', 'counts', 'posts', 'echos', 'goals', 'puts'].every(k => JSON.stringify(a[k] || []) === JSON.stringify(b[k] || []));
 const appProps = () => ({ famille: 'donnees', ds: dsId(), rev: String(dataRev()), par: ((curUser() || {}).name || '').slice(0, 40), appareil: devName() });
 const modalOpen = () => $('#modal').classList.contains('open');
 async function gdDataFile() {
@@ -188,28 +188,36 @@ async function gdPull(f, d) {
 
 // Plusieurs appareils ont travaillé chacun de leur côté (même sans connexion) : on réunit leurs changements fiche par fiche.
 // Base = la dernière version que cet appareil et Google Drive avaient en commun.
-const BASE_KEY = 'asso-famille-base', MERGE_KEYS = ['tx', 'debts', 'members', 'collectes', 'recurring', 'events', 'counts', 'posts', 'echos', 'users', 'handovers'], PINF = ['salt', 'pin', 'len'];
+const BASE_KEY = 'asso-famille-base', MERGE_KEYS = ['tx', 'debts', 'members', 'collectes', 'recurring', 'events', 'counts', 'posts', 'echos', 'goals', 'puts', 'users', 'handovers'], PINF = ['salt', 'pin', 'len'];
 const QUIET = ['_at', 'lastLogin', 'lastBackup', 'gdrive', 'demoVersion', 'storage', 'publicPages', 'pubOnline', 'pubLive', 'pubFile', 'fam', 'famKids']; // champs techniques : jamais signalés
 function baseSet() { try { localStorage.setItem(BASE_KEY, toText(Object.assign({}, S, { log: undefined, savedAt: undefined, savedBy: undefined }))); } catch { localStorage.removeItem(BASE_KEY); } }
 function baseGet() { try { return fromText(localStorage.getItem(BASE_KEY)); } catch { return null; } }
-const mjs = x => x === undefined ? '' : JSON.stringify(x, (k, v) => k === 'lastLogin' ? undefined : v);
+const mjs = x => x === undefined ? '' : !x || typeof x !== 'object' ? JSON.stringify(x) : JSON.stringify(Object.keys(x).filter(k => k !== 'lastLogin' && x[k] !== undefined).sort().map(k => [k, x[k]])); // l'ordre des champs ne compte pas : il change selon l'appareil qui a réuni
+const byHand = x => mjs(Object.assign({}, x, { ref: undefined, refWas: undefined, _at: undefined })); // sans le numéro de pièce, que l'application change seule quand deux appareils ont donné le même
 const fieldName = f => f === '#pin' ? 'code PIN' : ['father', 'mother', 'spouses'].includes(f) ? 'liens familiaux' : f === 'member' ? 'membre' : FL[f] ? FL[f][0] : f;
 const fieldVal = (f, x) => x === undefined || x === null || x === '' ? '—' : FL[f] && FL[f][1] ? FL[f][1](x) : typeof x === 'object' ? '…' : String(x);
 const descOf = (k, x) => k === 'users' ? `compte de ${x.name}` : k === 'handovers' ? `passation à ${x.toName}` : audDesc(k, x);
 // Même fiche modifiée des deux côtés : chaque champ modifié est gardé ; si le même champ a changé des deux côtés, la modification la plus récente l'emporte
+// Votes d'une assemblée comptés sur deux appareils : réunis question par question, dans le même ordre des deux côtés
+function mergeVotes(b, m, t, newer) {
+  const at = (L, id) => (L || []).find(x => x.id === id), J = JSON.stringify, rank = id => { const i = (b || []).findIndex(x => x.id === id); return i < 0 ? 1e6 : i; };
+  return [...new Set([...(m || []), ...(t || [])].map(x => x.id))].sort((x, y) => rank(x) - rank(y) || cmp(x, y)).map(id => { const B = at(b, id), M = at(m, id), T = at(t, id); if (!M || !T) return B && J(B) === J(M || T) ? null : M || T; return J(M) === J(B) ? T : J(T) === J(B) ? M : at(newer, id) || T; }).filter(Boolean);
+}
 function mergeRec(b, m, t) {
   const am = m._at || m.at || '', at = t._at || t.at || '', newer = am === at ? (JSON.stringify(m) > JSON.stringify(t) ? m : t) : am > at ? m : t, o = {}, clash = new Set(), keys = new Set([...Object.keys(t), ...Object.keys(m), ...Object.keys(b || {})]);
   const val = (r, f) => f !== '#pin' && !b && (r || {})[f] === '' ? undefined : JSON.stringify(f === '#pin' ? PINF.map(x => (r || {})[x]) : (r || {})[f]); // sans version commune, un champ rempli d'un seul côté est gardé
   const fields = [...keys].filter(f => !PINF.includes(f)); if (PINF.some(f => keys.has(f))) fields.push('#pin');
   for (const f of fields) {
     const jb = val(b, f), jm = val(m, f), jt = val(t, f), src = jm === jt || jm === jb ? t : jt === jb ? m : newer;
+    if (f === 'votes' && jm !== jt && jm !== jb && jt !== jb) { o.votes = mergeVotes((b || {}).votes, m.votes, t.votes, newer.votes); continue; }
     if (jm !== jt && jm !== jb && jt !== jb && !QUIET.includes(f)) clash.add(f === '#pin' || !FL[f] ? fieldName(f) : `${fieldName(f)} : « ${fieldVal(f, src[f])} » gardé, « ${fieldVal(f, (src === m ? t : m)[f])} » écarté`);
     if (f === '#pin') PINF.forEach(x => { if (src[x] !== undefined) o[x] = src[x]; }); else if (src[f] !== undefined) o[f] = src[f];
   }
   return { o, clash: [...clash] };
 }
 // union = pas de version commune connue (deux appareils jamais synchronisés) : tout ce qui existe d'un côté ou de l'autre est gardé
-// facts = ce que disent les deux journaux (reunir.js) : une fiche supprimée ne revient pas, et on sait si une modification suit l'autre
+// facts = ce que disent les deux journaux (reunir.js) : une fiche supprimée ne revient pas, même si la version commune est trop ancienne pour la connaître, et on sait si une modification suit l'autre
+const GONE_KEPT = 'Supprimée sur un appareil mais modifiée sur un autre : elle est gardée. Supprimez-la à nouveau si besoin.';
 function mergeData(base, mine, theirs, union, facts) {
   const data = Object.assign({}, theirs), notes = [], stats = { mine: 0, theirs: 0, both: 0 }, mineNew = new Set();
   delete data.savedAt; delete data.savedBy; data.meta = Object.assign({}, theirs.meta, { seen: seenBoth(mine.meta, theirs.meta) }); data.log = (theirs.log || []).slice();
@@ -217,14 +225,22 @@ function mergeData(base, mine, theirs, union, facts) {
     const say = k !== 'echos', map = d => new Map((d[k] || []).map(x => [x.id, x])), // une réaction changée deux fois n'encombre pas le journal
       Bm = map(base), Mm = map(mine), Tm = map(theirs), res = [];
     for (const id of new Set([...Tm.keys(), ...Mm.keys(), ...Bm.keys()])) {
-      const b = Bm.get(id), m = Mm.get(id), t = Tm.get(id), jb = mjs(b), jm = mjs(m), jt = mjs(t);
+      const b = Bm.get(id), m = Mm.get(id), t = Tm.get(id); if (m && t && JSON.stringify(m) === JSON.stringify(t)) { res.push(t); continue; } // pareille des deux côtés : presque toutes
+      const jb = mjs(b), jm = mjs(m), jt = mjs(t);
       let pick; const fm = facts && (facts.mine.get(k + '|' + id) || {}), ft = facts && (facts.theirs.get(k + '|' + id) || {}), am = m && (m._at || m.at || (fm || {}).last) || '', at = t && (t._at || t.at || (ft || {}).last) || '';
-      if (facts && !t && ft.gone && ft.last > am) { stats.theirs++; continue; } if (facts && !m && fm.gone && fm.last > at) { stats.mine++; continue; } // supprimée ensuite sur l'autre appareil, ou ici
+      if (facts && !b && !m !== !t) { // d'un seul côté, et inconnue de la version commune : nouvelle, ou supprimée par l'autre ?
+        const [f, o, x] = m ? [ft, fm, m] : [fm, ft, t];
+        if (f.gone && !(o.at || []).includes(Date.parse(f.last))) { // l'autre ne l'a jamais su ; s'il l'a su, il l'a gardée exprès
+          if (o.hand ? f.at.includes(Date.parse(o.hand)) : f.last > (x._at || x.at || '')) { stats[m ? 'theirs' : 'mine']++; continue; } // supprimée en connaissant la dernière saisie
+          if (say) notes.push({ k, id, desc: descOf(k, x), why: GONE_KEPT });
+        }
+      }
       const knew = (f, w) => !w || (f.at || []).some(x => Math.abs(x - Date.parse(w)) < 2000); // la version la plus récente a-t-elle été faite en connaissant l'autre ?
-      if (facts && m && t && jm !== jt && am !== at && knew(am > at ? fm : ft, am > at ? at : am)) { pick = am > at ? m : t; stats[am > at ? 'mine' : 'theirs']++; }
+      if (union && facts && m && t && jm !== jt && am !== at && knew(am > at ? fm : ft, am > at ? at : am)) { pick = am > at ? m : t; stats[am > at ? 'mine' : 'theirs']++; }
       else if (jm === jt || jm === jb) { pick = t; if (jm !== jt) stats.theirs++; }
       else if (jt === jb) { pick = m; stats.mine++; if (m && !b && k === 'tx') mineNew.add(id); }
-      else if (!m || !t) { pick = m || t; stats.both++; if (say) notes.push({ k, id, desc: descOf(k, pick), why: 'Supprimée sur un appareil mais modifiée sur un autre : elle est gardée. Supprimez-la à nouveau si besoin.' }); }
+      else if (b && (!m || !t) && byHand(m || t) === byHand(b)) stats[m ? 'theirs' : 'mine']++; // supprimée d'un côté, seulement renumérotée de l'autre : elle reste supprimée
+      else if (!m || !t) { pick = m || t; stats.both++; if (say) notes.push({ k, id, desc: descOf(k, pick), why: GONE_KEPT }); }
       else { const r = mergeRec(b, m, t); pick = r.o; stats.both++; if (r.clash.length && (!union || facts) && say) notes.push({ k, id, desc: descOf(k, pick), why: `Modifiée sur deux appareils : la modification la plus récente est gardée. ${r.clash.join(' · ')}` }); }
       if (pick && m && t && (m.lastLogin || t.lastLogin)) { const ll = [m.lastLogin, t.lastLogin].filter(Boolean).sort().pop(); if (pick.lastLogin !== ll) pick = Object.assign({}, pick, { lastLogin: ll }); }
       if (pick) res.push(pick);
@@ -344,7 +360,7 @@ async function syncNow(manual) {
   } catch (e) { ST.err = e.message || 'Échec de la synchronisation'; stSave(); if (manual) toast(ST.err); }
   finally { SYNC.busy = false; chipRefresh(); }
   if (pulled || ['sauvegarde', 'publique'].includes(page)) render();
-  if (msg) toast(msg); if (!ST.err && !ST.conflict) mSync(); // les photos partent après les données
+  if (msg) (manual ? toast : toastNext)(msg); if (!ST.err && !ST.conflict) mSync(); // les photos partent après les données
 }
 function conflictFound(f, d, first, manual) {
   window._conf = { f, d, first }; ST.conflict = true; stSave(); chipRefresh();
@@ -550,6 +566,7 @@ function dashAlerts() {
     else if (s === 'recheck') out.push($t`<div class="banner"><span>${ic('cloud')} <b>Connexion disponible :</b> mettez cet appareil à jour avec Google Drive pour voir les changements faits sur les autres appareils.</span><button class="btn gold sm" onclick="syncClick()">Synchroniser</button></div>`);
     else if (s === 'error') out.push($t`<div class="banner"><span>${ic('alert')} Synchronisation Google Drive impossible : ${esc(ST.err)}</span><button class="btn gold sm" onclick="syncClick()">Réessayer</button></div>`);
   } else if (!first && !inst && (days < 0 || days > 7)) out.push($t`<div class="banner"><span>${ic('save')} ${days < 0 ? 'Aucune sauvegarde pour le moment.' : $t`Dernière sauvegarde il y a ${days} jours.`} Une sauvegarde protège vos données si le téléphone est perdu ou abîmé.</span><button class="btn gold sm" onclick="go('sauvegarde')">Sauvegarder</button></div>`);
+  if (!inst) out.push(newBanner()); // une association qui démarre ne le voit pas (doSetup)
   return inst + out.join('');
 }
 const _dashboard = Pages.dashboard;
@@ -558,7 +575,7 @@ Pages.dashboard = () => $t`<div id="dash-alerts">${dashAlerts()}</div>` + _dashb
 /* ---------- Connexion qui revient, vérification régulière, démarrage ---------- */
 window.addEventListener('online', () => {
   chipRefresh(); if (isLocked()) return;
-  if (ST.mode === 'drive') { gdLoad().catch(() => {}); if (tokenOk()) syncNow(false); else if (localDirty()) toast('Connexion revenue : touchez « Synchroniser » pour envoyer vos changements sur Google Drive'); }
+  if (ST.mode === 'drive') { gdLoad().catch(() => {}); if (tokenOk()) syncNow(false); else if (localDirty()) toastNext('Connexion revenue : touchez « Synchroniser » pour envoyer vos changements sur Google Drive'); }
   if (['dashboard', 'sauvegarde'].includes(page) && !modalOpen()) render();
 });
 window.addEventListener('offline', () => { chipRefresh(); if (!isLocked() && page === 'sauvegarde' && !modalOpen()) render(); });

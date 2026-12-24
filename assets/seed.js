@@ -15,12 +15,12 @@ function seedDemo() {
     ['Rakotobe Tiana', 'Membre', `${L}-09-01`, 'mensuel', 0, 'Foyer Rakoto', '', true]
   ];
   const members = M.map(([name, role, joined, plan, late, foyer, phone, exempt], i) => ({
-    id: uid(), name, role, joined, plan, foyer, phone, exempt: !!exempt, note: exempt ? 'Étudiant : exonéré de cotisation' : '', _late: late, _mode: MODES[i % 3]
+    id: uid(), no: i + 1, name, role, joined, plan, foyer, phone, exempt: !!exempt, note: exempt ? 'Étudiant : exonéré de cotisation' : '', _late: late, _mode: MODES[i % 3]
   }));
   const nicks = ['Dadabe Jean', 'Mère de Gabriel', '', 'Le mignon', '', 'Fanjasoa', 'Tonton Solo', 'Petit Tiana'];
   members.forEach((m, i) => { m.nick = nicks[i]; });
   const settings = Object.assign(defaultSettings(), { demo: true, demoVersion: DEMO_VERSION, president: 'Rakoto Jean', tresorier: 'Rasoa Marie', accountNo: '•••• 4821', phone: '034 00 000 00' });
-  S = { settings, members, tx, debts: [], collectes: [], events: [], recurring: [], counts: [], posts: [], echos: [] };
+  S = { settings, members, tx, debts: [], collectes: [], events: [], recurring: [], counts: [], posts: [], echos: [], goals: [], puts: [] };
 
   // Soldes d'ouverture
   push({ type: 'in', amount: 1800000, cat: 'Solde d\'ouverture', label: 'Solde d\'ouverture — Caisse d\'Épargne', date: `${L}-01-01`, account: 'banque', mode: 'Virement bancaire', opening: true });
@@ -140,6 +140,9 @@ function seedDemo() {
     { id: uid(), title: 'Assemblée générale annuelle', date: `${Y + 1}-02-14`, time: '09:00', place: 'Ambohimanarina', note: 'Bilan financier et élection du bureau' }
   );
   S.counts.push({ id: uid(), at: last + 'T13:10:00.000Z', date: last, acc: 'caisse', exp: balanceAt(last, 'caisse'), got: balanceAt(last, 'caisse'), by: 'Rasoa Marie', bills: demoBills(balanceAt(last, 'caisse')) });
+  // Projets : le tombeau avance pas à pas, une réserve reste pour les aides
+  const g1 = { id: uid(), at: `${Y}-10-01`, title: 'Agrandir le tombeau familial', amount: 3000000, date: `${Y + 1}-08-31`, note: 'Décision de la réunion d\'octobre' }, g2 = { id: uid(), at: `${Y}-10-01`, title: 'Réserve pour les aides', amount: 500000, date: '', note: 'De l\'argent qu\'on ne touche pas, pour pouvoir toujours aider' };
+  S.goals.push(g1, g2); S.puts.push({ id: uid(), goal: g1.id, date: d(Y, 10, 4), a: 400000, by: 'Rasoa Marie' }, { id: uid(), goal: g1.id, date: d(Y, 11, 1), a: 150000, by: 'Rasoa Marie' }, { id: uid(), goal: g2.id, date: d(Y, 10, 4), a: 300000, by: 'Rasoa Marie' });
   seedPosts(now, members);
   return S;
 }

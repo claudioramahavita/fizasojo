@@ -12,7 +12,7 @@ const NF = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
 const num = n => NF.format(Math.round(n || 0));
 const ar = n => num(n) + '\u00a0Ar';
 const arS = n => (n > 0 ? '+' : n < 0 ? '−' : '') + ar(Math.abs(n));
-const compact = n => Math.abs(n) >= 1e6 ? (n / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + '\u00a0M' : Math.abs(n) >= 1e3 ? Math.round(n / 1e3) + '\u00a0k' : num(n);
+const compact = n => n < 0 ? '−' + compact(-n) : n >= 1e6 ? (n / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + '\u00a0M' : n >= 1e3 ? Math.round(n / 1e3) + '\u00a0k' : num(n);
 const parseAmt = v => parseInt(String(v).replace(/\D/g, ''), 10) || 0;
 const toDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d || 1); };
 const fdate = s => !s ? '' : s.length === 10 ? `${s.slice(8)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : toDate(s).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -20,7 +20,8 @@ const fdateL = s => s ? dloc(toDate(s), { day: 'numeric', month: 'long', year: '
 const ymOf = s => s.slice(0, 7);
 const ymAdd = (ym, k) => { const n = +ym.slice(0, 4) * 12 + +ym.slice(5, 7) - 1 + k; return `${Math.floor(n / 12)}-${pad(n % 12 + 1)}`; };
 const ymDiff = (a, b) => (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + +b.slice(5, 7) - +a.slice(5, 7);
-const ymLabel = (ym, long) => dloc(toDate(ym + '-01'), { month: long ? 'long' : 'short', year: 'numeric' });
+const YML = new Map(); // mois déjà écrits, par langue : la mise en forme du navigateur est lente (une seconde pour 5000 opérations)
+const ymLabel = (ym, long) => { const k = LANG + ym + (long ? 'l' : ''); let s = YML.get(k); if (s === undefined) YML.set(k, s = dloc(toDate(ym + '-01'), { month: long ? 'long' : 'short', year: 'numeric' })); return s; };
 const ymFr = (ym, long) => toDate(ym + '-01').toLocaleDateString('fr-FR', { month: long ? 'long' : 'short', year: 'numeric' }); // pour les libellés enregistrés, toujours en français
 const monthEnd = ym => { const [y, m] = ym.split('-').map(Number); return `${ym}-${pad(new Date(y, m, 0).getDate())}`; };
 const initials = n => n.trim().split(/\s+/).map(x => x[0]).join('').slice(0, 2).toUpperCase();
@@ -113,17 +114,22 @@ const otherSaved = () => { const js = localStorage.getItem(KEY); return !!js && 
 const fromOldApp = js => !!js && !js.endsWith('"packed":1}');
 function oldWindows() { const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (c && !document.hidden) c.postMessage('anciennes-fenetres'); }
 function readStore() { const js = localStorage.getItem(KEY); if (!js) return null; const d = fromText(js); if (fromOldApp(js)) oldWindows(); if (!okData(d)) throw new Error('données incomplètes'); lastJs = js; return d; }
-const tidy = () => { S.settings = Object.assign(defaultSettings(), S.settings); S.collectes ||= []; S.events ||= []; S.recurring ||= []; S.debts ||= []; S.counts ||= []; S.posts ||= []; S.echos ||= []; openPacks(S); };
+const tidy = () => { S.settings = Object.assign(defaultSettings(), S.settings); S.collectes ||= []; S.events ||= []; S.recurring ||= []; S.debts ||= []; S.counts ||= []; S.posts ||= []; S.echos ||= []; S.goals ||= []; S.puts ||= []; openPacks(S); };
+let saveKo = false; // dernier enregistrement refusé par l'appareil : ce qui est à l'écran est plus récent que ce qui est rangé
+const shape = () => Object.keys(S).length + Object.keys(S.settings).length;
 function load() {
-  try { S = readStore(); }
+  if (saveKo && S) return; // on ne revient jamais à la version d'avant (sauvegarde reprise ou appareils réunis, mémoire pleine)
+  let kept = false; // déjà rangées sous la forme d'aujourd'hui : rien à réécrire, l'ouverture est plus rapide
+  try { S = readStore(); kept = !!S && !fromOldApp(lastJs); }
   catch { // jamais effacées : elles sont mises à part avant de continuer
     S = null; const js = localStorage.getItem(KEY); lastJs = js;
     try { localStorage.setItem(BAD_KEY, js); } catch { frozen = true; }
     setTimeout(() => alert($x('Les données de cet appareil n\'ont pas pu être lues. Elles sont gardées à part, rien n\'est effacé. Restaurez votre dernière sauvegarde, ou demandez de l\'aide avant de continuer.')), 300);
   }
   // Nouvelle version de la démo : on la régénère, sauf si quelqu'un y a déjà saisi quelque chose (les vraies données ne sont jamais touchées)
-  if (!S || (S.settings.demo && (S.settings.demoVersion || 0) < DEMO_VERSION && !(S.log || []).length)) S = seedDemo();
-  tidy(); save();
+  if (!S || (S.settings.demo && (S.settings.demoVersion || 0) < DEMO_VERSION && !(S.log || []).length)) { S = seedDemo(); kept = false; }
+  const n = shape(); tidy(); if (!kept || n !== shape()) return save();
+  langReset(); idxReset(); FIND.l = ''; snapNow();
 }
 function save() {
   langReset(); idxReset(); FIND.l = ''; if (frozen) return saveBar(true);
@@ -134,6 +140,7 @@ function save() {
 }
 // Un enregistrement refusé par l'appareil (mémoire pleine ou bloquée) ne passe jamais inaperçu
 function saveBar(bad) {
+  saveKo = !!bad;
   let b = $('#save-bar'); if (!bad) { if (b) b.remove(); return; }
   if (!b) { b = document.createElement('div'); b.id = 'save-bar'; b.setAttribute('role', 'alert'); document.body.appendChild(b); }
   b.innerHTML = $t`<span><b>Vos derniers changements ne sont pas enregistrés :</b> la mémoire de cet appareil est pleine ou bloquée. Envoyez une copie avant de fermer.</span><button class="btn gold sm" onclick="shareBackup()">Envoyer une copie</button>`;

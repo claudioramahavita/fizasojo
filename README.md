@@ -10,7 +10,7 @@ Aucune donnée de l'association n'est enregistrée ici. Elles restent sur les ap
 
 ## Page publique
 
-Toute personne qui ouvre l'adresse voit la page d'accueil : la présentation de l'association, et rien d'autre tant que l'administrateur n'a rien ouvert. Dans l'application, « Pejy ho an'ny daholobe » (Page publique) ouvre ou ferme chaque rubrique : actualités et arbre familial (ceux de la famille, ceux de tout le monde), chiffres, rendez-vous, activités, finances en bref, rapport complet.
+Toute personne qui ouvre l'adresse voit la page d'accueil : la présentation de l'association, et rien d'autre tant que l'administrateur n'a rien ouvert. Dans l'application, « Pejy ho an'ny daholobe » (Page publique) ouvre ou ferme chaque rubrique : actualités et arbre familial (ceux de la famille, ceux de tout le monde), chiffres, rendez-vous, activités, projets, finances en bref, rapport complet.
 
 - **Sur l'appareil de l'association**, un visiteur voit les rubriques ouvertes, sans code.
 - **À distance**, il voit seulement la présentation, tant que l'administrateur n'a pas mis la page en ligne avec Google Drive. L'application tient alors à jour un petit fichier public (lecture seule) dans le Drive de l'association. Son identifiant est à inscrire une fois dans `assets/site.js` (`publicFile`). Couper la page vide ce fichier et retire l'accès.
@@ -75,11 +75,25 @@ La page « Vaovao » (Actualités) réunit les nouvelles, les événements, les 
 - **Rapport de contrôle** (`Rep.controle`) : chaque sortie et sa preuve, les opérations changées ou supprimées après coup, les comptages, et l'état du journal.
 - **Clôture** (`S.settings.shut`) : ce qui est daté d'avant la clôture ne peut plus être changé. `shutFix()` le remet comme avant à chaque enregistrement, quel que soit l'écran utilisé. On peut encore ajouter une preuve, pas en retirer. Si une réunion de deux appareils change un solde clos, l'application le dit (`shutDrift`).
 
+## Projets, prévisions et assemblée générale
+
+- **Projets** (`assets/projets.js`) : `S.goals` garde chaque projet (somme, date), `S.puts` l'argent mis de côté ou repris. Mettre de côté ne change aucune caisse : la somme est seulement retirée de « l'argent libre » (caisses, moins les dettes, moins ce qui est mis de côté). Une activité (`c.goal`) ou une dépense (`t.goal`) peut être liée à un projet.
+- **Prévisions** (`forecast`) : douze mois, à partir de ce qui est déjà su (cotisations à venir selon la part vraiment payée, activités ouvertes, projets datés, dettes et prêts), puis de la moyenne des douze derniers mois pour le reste. C'est une estimation. « Et si… » essaie une idée sans rien enregistrer.
+- **Assemblée générale** (`assets/assemblee.js`) : une page pour avant, pendant et après. Les votes sont rangés avec le rendez-vous (`e.votes`). Le bilan à l'écran (`deckList`) et le bilan à imprimer (`Rep.annuel`) sont faits à partir des mêmes chiffres (`yearData`).
+- Rien de tout cela n'est public, sauf la rubrique « Projets » si l'administrateur l'ouvre : nom, somme, date et avancement seulement.
+
+## Parenté, photos, cartes et recherche
+
+- **Lien de parenté** (`assets/liens.js`) : le chemin le plus court par les parents, les enfants et les mariages, dit en mots dans la langue choisie. Les mots malgaches changent selon que l'on parle d'un homme ou d'une femme : sans le sexe sur les fiches, l'application emploie un mot neutre.
+- **Photo d'une personne** (`assets/portraits.js`) : réduite sur l'appareil, puis gardée comme les autres photos. Elle n'est jamais sur la page publique, ni dans l'arbre ouvert avec le code famille.
+- **Cartes de membre** (`Rep.cartes`) : au format d'une carte bancaire, à imprimer et à découper. Le numéro de membre (`m.no`) ne change plus une fois donné.
+- **Recherche** (`assets/recherche.js`) : loupe en haut de l'écran, ou Ctrl + K. Un nouveau type de fiche s'ajoute dans `findAll`.
+
 ## Plusieurs fenêtres et plusieurs appareils
 
-**Sans Google** (`assets/reunir.js`) : un fichier de sauvegarde venu d'un autre appareil de l'association est réuni avec les saisies d'ici, au lieu de les remplacer. Chaque fichier porte le nom de sa version (`meta.ver`, `meta.seen`) et l'appareil garde une copie des versions envoyées (`base:…`, dans la mémoire des photos) : on sait ainsi ce que chacun a changé. Sans version commune, le journal des actions dit ce qui a été supprimé et quelle modification est la plus récente. Le résultat ne dépend pas de l'appareil qui réunit.
+**Sans Google** (`assets/reunir.js`) : un fichier de sauvegarde venu d'un autre appareil de l'association est réuni avec les saisies d'ici, au lieu de les remplacer. Chaque fichier porte le nom de sa version (`meta.ver`, `meta.seen`) et l'appareil garde une copie des versions envoyées (`base:…`, dans la mémoire des photos) : on sait ainsi ce que chacun a changé. Si deux appareils se sont envoyé leurs fichiers en même temps, il y a deux versions communes : elles sont d'abord réunies entre elles (`verBase`), sinon une fiche supprimée ensuite reviendrait. Sans version commune, le journal des actions dit ce qui a été supprimé et quelle modification est la plus récente. Le résultat ne dépend pas de l'appareil qui réunit.
 
-**Avec Google Drive, ou deux fenêtres.** Deux fenêtres ouvertes sur le même appareil, ou deux appareils reliés au même Drive, ne s'écrasent jamais : leurs saisies sont réunies (`mergeData` dans `assets/sync.js`). Sur l'appareil, les données sont rangées sous une forme plus petite (`toText`, `fromText`) ; les fichiers de sauvegarde gardent la forme complète.
+**Avec Google Drive, ou deux fenêtres.** Deux fenêtres ouvertes sur le même appareil, ou deux appareils reliés au même Drive, ne s'écrasent jamais : leurs saisies sont réunies (`mergeData` dans `assets/sync.js`). Sur l'appareil, les données sont rangées sous une forme plus petite (`toText`, `fromText`) ; les fichiers de sauvegarde gardent la forme complète. À l'ouverture, rien n'est réécrit si rien n'a changé. Si la mémoire du téléphone est pleine, ce qui est à l'écran est gardé (`saveKo`), un bandeau le dit, et tout est enregistré dès que c'est possible.
 
 ## Langues
 
@@ -91,4 +105,5 @@ Le français est écrit dans le code. Le malgache est dans `assets/mg.js`, un te
 
 1. Modifier les fichiers. Un nouveau fichier s'ajoute à la fois dans `index.html` et dans la liste `FILES` de `sw.js`.
 2. Augmenter le numéro `V` dans `sw.js` et tous les `?v=` de `index.html` (le même numéro partout). Sans cela, les téléphones gardent l'ancienne version.
-3. Envoyer sur la branche `main` : l'adresse est mise à jour en quelques minutes. Les téléphones prennent la nouvelle version à la deuxième ouverture avec internet.
+3. Pour annoncer des nouveautés, changer la liste `NEWS` de `assets/install.js` et augmenter `NEW_V` : chaque appareil qui a de vraies données l'annonce une seule fois sur l'accueil, puis la liste reste dans « Plus ».
+4. Envoyer sur la branche `main` : l'adresse est mise à jour en quelques minutes. Les téléphones prennent la nouvelle version à la deuxième ouverture avec internet.

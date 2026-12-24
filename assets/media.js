@@ -23,8 +23,8 @@ function mOpen() {
 }
 const mDo = (mode, fn) => mOpen().then(db => new Promise((ok, ko) => { const t = db.transaction('m', mode), q = fn(t.objectStore('m')); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => ko(new Error('Mémoire de l\'appareil pleine : la photo ou la vidéo n\'a pas été gardée')); }));
 const mGet = id => mDo('readonly', s => s.get(id)), mPut = o => mDo('readwrite', s => s.put(o)), mDel = id => mDo('readwrite', s => s.delete(id)), mKeys = () => mDo('readonly', s => s.getAllKeys());
-// Photos et vidéos citées par les actualités, photos des reçus
-function mRefs(d = S) { const out = new Map(), add = L => (L || []).forEach(x => x.id && !x.art && out.set(x.id, x)); for (const t of Array.isArray(d.tx) ? d.tx : []) if (t.pics) add(t.pics); for (const p of d.posts || []) { add(p.ph); if (p.vid && p.vid.id) out.set(p.vid.id, Object.assign({ video: true }, p.vid)); } return out; }
+// Photos et vidéos citées par les actualités, photos des reçus, photos des personnes
+function mRefs(d = S) { const out = new Map(), add = L => (L || []).forEach(x => x.id && !x.art && out.set(x.id, x)); for (const t of Array.isArray(d.tx) ? d.tx : []) if (t.pics) add(t.pics); for (const m of d.members || []) if (m.photo) add([m.photo]); for (const p of d.posts || []) { add(p.ph); if (p.vid && p.vid.id) out.set(p.vid.id, Object.assign({ video: true }, p.vid)); } return out; }
 const phRefs = d => [...mRefs(d).values()].filter(x => !x.video);
 
 /* ---------- Ajouter ---------- */
@@ -37,7 +37,7 @@ async function phAdd(file, id = uid(), ready = false) { // ready : photo déjà 
   const url = URL.createObjectURL(file), im = new Image();
   try {
     await new Promise((ok, ko) => { im.onload = ok; im.onerror = () => ko(new Error($t`Photo illisible : ${file.name || ''}`)); im.src = url; });
-    const c = mDraw(im, im.naturalWidth, im.naturalHeight, PH_BIG), b = ready && file.size < 3e6 ? file : await toJpeg(c, .8), m = mDraw(c, c.width, c.height, PH_MINI), s = await toJpeg(m, .74), o = { id, w: c.width, h: c.height, z: b.size };
+    const c = mDraw(im, im.naturalWidth, im.naturalHeight, PH_BIG), b = ready && file.size < 3e6 ? file : await toJpeg(c, .8), m = mDraw(c, c.width, c.height, ready && S.members.some(p => p.photo && p.photo.id === id) ? FACE_S : PH_MINI), s = await toJpeg(m, .74), o = { id, w: c.width, h: c.height, z: b.size };
     c.width = m.width = 0; await mPut({ id, k: 'photo', b, s, z: b.size }); return o; // toile vidée tout de suite : les vieux téléphones ont peu de mémoire
   } finally { URL.revokeObjectURL(url); }
 }
@@ -65,9 +65,11 @@ async function mUrl(id, big) {
 }
 // x : { id, w, h } gardée ici, { d } image de la page en ligne, ou { art } dessin de l'exemple
 const phImg = (x, big, alt = '') => x.art ? phArt(x.art) : x.d ? `<img src="${esc(x.d)}" alt="${esc(alt)}">` : `<img data-m="${esc(x.id)}" ${big ? 'data-big="1"' : ''} alt="${esc(alt)}">`;
+let faceLine = Promise.resolve(); // photos des personnes absentes de l'appareil : demandées une par une au Google Drive, pour ne pas bloquer un réseau faible
+const faceUrl = async (id, big) => mUrls.has('s' + id) || await mGet(id).catch(() => null) ? mUrl(id, big) : drvOn() ? (faceLine = faceLine.then(() => mUrl(id, big), () => '')) : '';
 const mFill = (root = document) => Promise.all([...root.querySelectorAll('img[data-m]')].map(async im => {
-  const id = im.dataset.m, vid = im.dataset.v; im.removeAttribute('data-m'); const u = await mUrl(id, !!im.dataset.big); if (u) { im.src = u; return im.decode().catch(() => {}); }
-  if (!im.parentNode) return; if (vid && await mRead(id)) return im.remove();
+  const id = im.dataset.m, vid = im.dataset.v, face = im.dataset.f; im.removeAttribute('data-m'); const u = await (face ? faceUrl : mUrl)(id, !!im.dataset.big); if (u) { im.src = u; return im.decode().catch(() => {}); }
+  if (!im.parentNode) return; if (face || (vid && await mRead(id))) return im.remove(); // visage : les initiales restent
   const n = document.createElement('span'); n.className = 'ph-lost'; n.innerHTML = ic(vid ? 'play' : 'photo') + `<span>${$x(vid ? 'Vidéo restée sur un autre appareil' : ST.mode === 'drive' ? 'Photo à charger avec internet' : 'Photo restée sur un autre appareil')}</span>`; im.replaceWith(n);
 }));
 // Dessins de l'exemple : aucune vraie photo dans l'application

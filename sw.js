@@ -1,9 +1,9 @@
 /* Service worker : l'application s'ouvre tout de suite depuis l'appareil, même sans connexion ou avec un réseau qui ne passe pas.
    Une nouvelle version mise en ligne est téléchargée en entier en arrière-plan, puis utilisée à l'ouverture suivante. */
-const V = '19', CACHE = 'fizasojo-v' + V; // à augmenter à chaque mise à jour, en même temps que les « ?v= » de index.html
+const V = '20', CACHE = 'fizasojo-v' + V; // à augmenter à chaque mise à jour, en même temps que les « ?v= » de index.html
 const FILES = ['./', 'valio.html', 'kaonty.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/qr.svg',
   ...['app.css', 'site.js', 'mg.js', 'lang.js', 'core.js', 'seed.js', 'ui.js', 'forms.js', 'chart.js', 'pages1.js', 'pages2.js', 'people.js', 'tree.js', 'recurring.js', 'rapide.js',
-    'reports.js', 'reports2.js', 'reports3.js', 'xlsx.js', 'dettes.js', 'caisse.js', 'reunion.js', 'media.js', 'actu.js', 'membre.js', 'preuve.js', 'install.js', 'sync.js', 'reunir.js', 'public.js', 'security.js'].map(f => `assets/${f}?v=${V}`)];
+    'reports.js', 'reports2.js', 'reports3.js', 'xlsx.js', 'dettes.js', 'projets.js', 'caisse.js', 'reunion.js', 'assemblee.js', 'media.js', 'actu.js', 'membre.js', 'preuve.js', 'portraits.js', 'liens.js', 'recherche.js', 'install.js', 'sync.js', 'reunir.js', 'public.js', 'security.js'].map(f => `assets/${f}?v=${V}`)];
 const DEV = ['localhost', '127.0.0.1'].includes(location.hostname); // adresse d'essai sur l'ordinateur : toujours les derniers fichiers du serveur
 // Tout ou rien : si un fichier manque (connexion coupée pendant le téléchargement), l'ancienne version reste en place
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'no-cache' })))).then(() => self.skipWaiting())); });

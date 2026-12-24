@@ -20,6 +20,7 @@ const PUBLIC = [
   ['chiffres', 'La famille en chiffres', 'users', 'Nombre de membres, de foyers et de générations'],
   ['agenda', 'Prochains rendez-vous', 'cal', 'Titre, date et lieu des événements à venir'],
   ['collectes', 'Activités en cours', 'flag', 'Montant demandé, total reçu et avancement. Jamais qui a payé ou pas'],
+  ['projets', 'Projets de l\'association', 'target', 'Nom du projet, montant prévu et avancement. Jamais qui a donné'],
   ['comptes', 'Finances en bref', 'coins', 'Totaux seulement : argent disponible, entrées, sorties et aides de l\'année'],
   ['actusfam', 'Actualités de la famille', 'lock', 'Nouvelles, photos et commentaires. S\'ouvre seulement avec le code famille'],
   ['famille', 'Arbre familial des membres', 'lock', 'Noms et liens de toute la famille. S\'ouvre seulement avec le code famille'],
@@ -55,6 +56,7 @@ function pubData() {
   if (on.has('collectes')) d.acts = [
     ...S.collectes.filter(c => !c.closed && !c.prive).sort((a, b) => a.date.localeCompare(b.date)).map(c => { const st = collecteStatus(c); return { k: 'c', t: c.title, a: c.amount, d: c.date, n: st.payers, of: st.members.length, got: st.received, goal: st.expected }; }),
     ...(S.recurring || []).filter(r => recActive(r) && r.start <= ymOf(t) && !r.prive).map(r => { const mo = recMonth(r); return { k: 'm', t: r.title, a: r.amount, n: mo.ok, of: mo.ms.length }; })];
+  if (on.has('projets')) d.goals = openGoals().map(g => ({ t: g.title, a: g.amount, d: g.date || '', got: gState(g).reach }));
   if (on.has('comptes')) {
     const tx = S.tx.filter(x => x.date.startsWith(y) && x.date <= t && !x.opening && !isLoan(x)), aid = tx.filter(x => x.type === 'out' && x.cat === 'Aide de solidarité');
     d.money = { year: y, total: balanceAt(t), in: sum(tx.filter(x => x.type === 'in')), out: sum(tx.filter(x => x.type === 'out')), aid: sum(aid), aids: aid.length };
@@ -76,6 +78,7 @@ function pubClean(r) {
   if (r.stats) d.stats = { members: n(r.stats.members), homes: n(r.stats.homes), gens: n(r.stats.gens), people: n(r.stats.people) };
   if (r.agenda) d.agenda = (arr(r.agenda, 12) || []).map(e => ({ t: s(e.t), d: day(e.d), p: s(e.p) })).filter(e => e.t && e.d);
   if (r.acts) d.acts = (arr(r.acts, 40) || []).map(a => ({ k: a.k === 'm' ? 'm' : 'c', t: s(a.t), a: n(a.a), d: day(a.d), n: n(a.n), of: n(a.of), got: n(a.got), goal: n(a.goal) })).filter(a => a.t);
+  if (r.goals) d.goals = (arr(r.goals, 20) || []).map(g => ({ t: s(g.t), a: n(g.a), d: day(g.d), got: n(g.got) })).filter(g => g.t);
   if (r.money) d.money = { year: s(r.money.year, 4), total: n(r.money.total), in: n(r.money.in), out: n(r.money.out), aid: n(r.money.aid), aids: n(r.money.aids) };
   if (r.tree) d.tree = pubTreeClean(r.tree); if (r.posts) d.posts = postsClean(r.posts);
   const L = r.lock; if (L && /^[0-9a-f]{16,64}$/.test(L.s) && Number.isInteger(L.n) && L.n >= 1e5 && L.n <= 2e6 && /^[A-Za-z0-9+/]{16}$/.test(L.iv) && typeof L.d === 'string' && L.d.length < 4e6 && /^[A-Za-z0-9+/]+=*$/.test(L.d)) d.lock = { s: L.s, n: L.n, iv: L.iv, d: L.d, t: L.t === 0 ? 0 : 1, p: L.p ? 1 : 0 };
@@ -196,7 +199,7 @@ function pubPerson(id) {
     const p = mById(id); if (!p) return;
     const chip = x => $t`<button class="fchip ${deceased(x) ? 'dead' : ''}" onclick="pubPerson('${x.id}')">${esc(pubName(x))}${deceased(x) ? ' †' : ''}</button>`, row = (l, list) => list.length ? $t`<div class="frow"><span>${l}</span><div>${list.map(chip).join('')}</div></div>` : '';
     const links = row('Parents', parentsOf(p)) + row('Conjoint(s)', spousesOf(p)) + row('Enfants', childrenOf(p)) + row('Frères et sœurs', siblingsOf(p));
-    sheet(esc($x(pubName(p))), $t`${p.nick ? $t`<p class="muted" style="margin:-4px 0 8px">${esc(p.name)}</p>` : ''}${deceased(p) ? $t`<p style="margin-bottom:8px"><span class="pill ne">${p.gender === 'F' ? 'Décédée' : 'Décédé'}${p.birth || p.death ? ` · ${esc(lifeSpan(p))}` : ''}</span></p>` : ''}${links || $t`<div class="muted small">Aucun lien familial enregistré</div>`}`, '');
+    sheet(esc($x(pubName(p))), $t`${p.nick ? $t`<p class="muted" style="margin:-4px 0 8px">${esc(p.name)}</p>` : ''}${deceased(p) ? $t`<p style="margin-bottom:8px"><span class="pill ne">${p.gender === 'F' ? 'Décédée' : 'Décédé'}${p.birth || p.death ? ` · ${esc(lifeSpan(p))}` : ''}</span></p>` : ''}${links || $t`<div class="muted small">Aucun lien familial enregistré</div>`}${!p.anon && links ? $t`<div class="actions-row" style="margin-top:14px">${kinBtns(id, true)}</div>` : ''}`, '');
   });
 }
 
@@ -212,13 +215,14 @@ const pubHost = u => { try { const h = new URL(u).hostname.replace(/^(www|m)\./,
 const wGo = id => { const e = $('#w-' + id); if (e) e.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
 function pubHtml(d, c) {
   const text = d[LANG] || d[isMg() ? 'fr' : 'mg'], t = today(), wa = waNumber(d.tel), contact = d.who || d.tel || d.link, tree = !!(d.tree && d.tree.length), lock = d.lock || {}, news = d.posts || lock.p;
-  const nav = [['news', 'Actualités', 'news', news], ['agenda', 'Rendez-vous', 'cal', d.agenda], ['acts', 'Activités', 'flag', d.acts], ['money', 'Finances', 'coins', d.money], ['tree', 'Arbre familial', tree ? 'tree' : 'lock', tree || lock.t]].filter(x => x[3]);
+  const nav = [['news', 'Actualités', 'news', news], ['agenda', 'Rendez-vous', 'cal', d.agenda], ['acts', 'Activités', 'flag', d.acts], ['goals', 'Projets', 'target', d.goals && d.goals.length], ['money', 'Finances', 'coins', d.money], ['tree', 'Arbre familial', tree ? 'tree' : 'lock', tree || lock.t]].filter(x => x[3]);
   const sec = (id, title, body, sub = '', cls = '') => $t`<section class="w-sec ${cls}" id="w-${id}"><div class="w-in"><h2>${title}</h2>${sub ? $t`<p class="w-sub">${sub}</p>` : ''}${body}</div></section>`;
   const values = [['heart', 'Entraide', 'Deuil, maladie, accident, mariage, baptême, soutenance : la famille est présente et participe.'], ['coins', 'Cotisation', 'Une petite somme par mois ou pour toute l\'année, pour être prêts quand un proche a besoin de nous.'], ['cal', 'Activités', 'Chaque mois, une occasion de se retrouver et de garder les liens vivants.'],
     ['tree', 'Mémoire de la famille', 'L\'arbre familial garde le nom des anciens et les liens entre nous.'], ['shield', 'Transparence', 'Chaque entrée et chaque sortie d\'argent est notée, et les membres reçoivent des rapports clairs.'], ['users', 'Ouvert à toute la famille', 'Chacun a sa place dans l\'arbre familial. Seuls les membres inscrits cotisent.']];
   const event = e => { const x = toDate(e.d); return $t`<li class="w-ev"><div class="w-date"><b>${x.getDate()}</b><span>${dloc(x, { month: 'short' })}</span></div><div class="w-evt"><h3>${esc(e.t)}</h3><p>${cap(dloc(x, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</p>${e.p ? $t`<p class="w-place">${ic('pin')} ${esc(e.p.split(' · ').map($x).join(' · '))}</p>` : ''}</div><span class="w-when">${pubWhen(e.d)}</span></li>`; };
   const act = a => { const pc = Math.round(100 * Math.min(1, a.k === 'm' ? (a.of ? a.n / a.of : 0) : a.goal ? a.got / a.goal : 0)); return $t`<li class="w-actv"><div class="w-row"><h3>${esc(a.t)}</h3><b class="w-pc">${pc} %</b></div><p>${a.k === 'm' ? $t`Chaque mois · ${ar(a.a)} par membre` : a.d >= t ? $t`Avant le ${fdate(a.d)} · ${ar(a.a)} par membre` : $t`Encore ouverte · ${ar(a.a)} par membre`}</p>
     <div class="w-bar" role="img" aria-label="${pc} %"><i style="width:${pc}%"></i></div><p class="w-fine">${a.k === 'm' ? $t`<b>${a.n}</b> sur ${a.of} ont participé ce mois-ci` : $t`<b>${ar(a.got)}</b> reçus sur ${ar(a.goal)}`}</p></li>`; };
+  const goal = g => { const pc = g.a ? Math.min(100, Math.floor(100 * g.got / g.a)) : 0; return $t`<li class="w-actv"><div class="w-row"><h3>${esc(g.t)}</h3><b class="w-pc">${pc} %</b></div>${g.d ? $t`<p>Pour le ${fdateL(g.d)}</p>` : ''}<div class="w-bar" role="img" aria-label="${pc} %"><i style="width:${pc}%"></i></div><p class="w-fine">${$t`<b>${ar(g.got)}</b> réunis sur ${ar(g.a)}`}</p></li>`; };
   const ev = (d.agenda || []).filter(e => e.d >= t), fig = (l, v, s, big) => $t`<div class="${big ? 'w-big' : ''}"><span>${l}</span><b>${v}</b>${s ? $t`<small>${s}</small>` : ''}</div>`;
   const agenda = d.agenda ? $t`<div id="w-agenda"><h2>Prochains rendez-vous</h2><ul class="w-list">${ev.map(event).join('') || $t`<li class="w-none">Aucun rendez-vous annoncé pour le moment.</li>`}</ul></div>` : '';
   const acts = d.acts ? $t`<div id="w-acts"><h2>Activités en cours</h2><ul class="w-list">${d.acts.map(act).join('') || $t`<li class="w-none">Aucune activité en cours pour le moment.</li>`}</ul></div>` : '';
@@ -232,6 +236,7 @@ function pubHtml(d, c) {
   ${d.stats ? $t`<div class="w-in"><div class="w-stats">${[[d.stats.members, 'Membres'], [d.stats.homes, 'Foyers'], [d.stats.gens, 'Générations'], [d.stats.people, 'Personnes dans l\'arbre familial']].filter(x => x[0]).map(([n, l]) => $t`<div><b>${num(n)}</b><span>${l}</span></div>`).join('')}</div></div>` : ''}
   ${news ? sec('news', 'Actualités', famHtml(d, c, 'p', d.posts ? wNews(d, c) : '') + (c.from === 'ligne' ? $t`<p class="w-prop"><button class="btn sec" onclick="wReact(-1)">${ic('edit')} Partager une nouvelle</button></p>` : '')) : ''}
   ${agenda || acts ? $t`<section class="w-sec"><div class="w-in ${agenda && acts ? 'w-two' : ''}">${agenda}${acts}</div></section>` : ''}
+  ${d.goals && d.goals.length ? sec('goals', 'Nos projets', $t`<ul class="w-list w-goals">${d.goals.map(goal).join('')}</ul>`, 'Ce que nous préparons ensemble, et où nous en sommes.') : ''}
   ${d.money ? sec('money', 'Les finances en bref', $t`<div class="w-figs">${fig('Argent disponible', ar(d.money.total), 'toutes caisses confondues', true)}${fig($t`Entrées ${d.money.year}`, ar(d.money.in), 'cotisations, activités, dons')}${fig($t`Sorties ${d.money.year}`, ar(d.money.out), 'aides, activités et frais')}${fig($t`Aides versées en ${d.money.year}`, ar(d.money.aid), $t`${d.money.aids} aide${d.money.aids > 1 ? 's' : ''}`)}</div>`, '', 'w-navy') : ''}
   ${tree || lock.t ? sec('tree', 'Notre arbre familial', famHtml(d, c, 't', tree ? pubTreeHtml() : ''), tree ? 'Touchez une personne pour voir ses liens de famille.' : '') : ''}
   ${c.report ? $t`<div class="w-in"><div class="w-rep">${ic('file')}<div><b>Rapport complet avec les noms</b><span>Entrées, sorties et participation de chaque membre. Visible seulement sur cet appareil.</span></div><button class="btn sec" onclick="pubReport()">Consulter</button></div></div>` : ''}
