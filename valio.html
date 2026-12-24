@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="mg" translate="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1f3a">
+<title>FIZASOJO — Valio ny fianakaviana</title>
+<meta name="description" content="Tsindrio raha hamaly na hanoratra hevitra. Tsy mila kaonty.">
+<!-- Aperçu montré par WhatsApp sous le message envoyé à la famille -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="FIZASOJO">
+<meta property="og:title" content="Valio ny fianakaviana">
+<meta property="og:description" content="Tsindrio raha hamaly na hanoratra hevitra. Tsy mila kaonty.">
+<meta property="og:url" content="https://claudioramahavita.github.io/fizasojo/valio.html">
+<meta property="og:image" content="https://claudioramahavita.github.io/fizasojo/icons/icon-192.png">
+<meta property="og:image:width" content="192">
+<meta property="og:image:height" content="192">
+<meta name="robots" content="noindex">
+<meta name="google" content="notranslate">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#f4f5f7;color:#0f1b2d;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.5;overflow-wrap:anywhere}
+header{display:flex;align-items:center;gap:11px;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;background:#0b1f3a;color:#fff}
+header>div{flex:1;min-width:0;line-height:1.25}header b{display:block;font-size:17px}header small{color:#c9d3e3;font-size:12px}
+.logo{flex:none!important;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(135deg,#c8a04a,#e6cf94);color:#0b1f3a;font-weight:800}
+header button{min-width:44px;min-height:40px;border:1px solid #3c5273;border-radius:99px;background:none;color:#fff;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer}
+main{max-width:560px;margin:0 auto;padding:18px 16px calc(28px + env(safe-area-inset-bottom))}
+.card{background:#fff;border:1px solid #e4e7ec;border-radius:16px;padding:20px 18px;box-shadow:0 1px 2px rgba(15,27,45,.05)}
+.eye{margin:0 0 4px;color:#7a5c14;font-size:.8rem;font-weight:600}
+h1{margin:0 0 16px;font-size:1.3rem;line-height:1.3}h1:focus{outline:none}
+.emo{display:flex;gap:6px}.emo button{flex:1 1 0;min-width:0;min-height:52px;padding:0;border:1px solid #dfe3e9;border-radius:99px;background:#fff;font-size:25px;line-height:1;cursor:pointer}
+.emo .on{background:#f7f0de;border-color:#c8a04a;box-shadow:0 0 0 1px #c8a04a}
+.pick{display:grid;gap:8px;margin-top:14px}.pick button{min-height:48px;padding:10px 15px;border:1px solid #dfe3e9;border-radius:11px;background:#fff;color:inherit;text-align:left;font:inherit;cursor:pointer}
+.pick .on{border-color:#2f6cc0;background:#e8effa;font-weight:600;box-shadow:0 0 0 1px #2f6cc0}
+label{display:block;margin:18px 0 6px;font-weight:600;font-size:.92rem;color:#3c4a60}
+textarea,input{display:block;width:100%;padding:11px 13px;border:1px solid #cfd5de;border-radius:11px;background:#fff;color:inherit;font:inherit;font-size:max(16px,1rem)}textarea{min-height:5.6em;resize:vertical}
+.note{margin:7px 0 0;color:#5b677a;font-size:.88rem}
+.err{margin:14px 0 0;color:#b42318;font-weight:600}.err:empty{display:none}
+.act{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.btn{display:inline-flex;align-items:center;justify-content:center;flex:1 1 auto;min-height:50px;padding:11px 18px;border:1px solid #cfd5de;border-radius:12px;background:#fff;color:#0f1b2d;font:inherit;font-weight:600;text-align:center;text-decoration:none;cursor:pointer}
+.btn.pri{flex-grow:3;background:#0b1f3a;border-color:#0b1f3a;color:#fff}
+button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid #2f6cc0;outline-offset:2px}
+@media (max-width:350px){header small{display:none}main{padding-left:10px;padding-right:10px}.card{padding:18px 14px}.emo{gap:5px}}
+</style>
+</head>
+<body>
+<header><div class="logo">FZ</div><div><b>FIZASOJO</b><small>Fikambanan'i Zafin'i Soga sy Joro</small></div><button type="button" id="az">A+</button><button type="button" id="lg">FR</button></header>
+<main id="m"></main>
+<noscript><main><div class="card">Avelao hiasa ny JavaScript, dia sokafy indray ity pejy ity.</div></main></noscript>
+<script>
+/* Répondre à une nouvelle de la famille, sans compte : ce que le lien #v= d'un message ouvre sur le téléphone d'un membre.
+   Tout est dans ce seul fichier, pour s'ouvrir vite même avec un réseau très faible. Rien n'est enregistré en ligne : la réponse part dans un message.
+   Même format que l'application (invite, openReact et reSend dans assets/actu.js) : les deux changent ensemble. */
+(function () {
+  'use strict';
+  const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* mémoire refusée : redemandé la prochaine fois */ } };
+  // Appareil qui a les données de l'association, ou lien d'une réponse reçue : l'application s'en occupe
+  const own = () => { const js = get('asso-famille-v2'); if (!js) return false; try { return !JSON.parse(js).settings.demo; } catch (e) { return true; } };
+  if (!/^#v=/.test(location.hash) || own()) { location.replace('./' + location.hash); return; }
+
+  const T = {
+    mg: { eye: 'Vaovao avy amin\'ny fianakaviana', com: 'Hevitra (tsy voatery)', news: 'Ny vaovaonao', name: 'Ny anaranao *', hint: 'Ilay fantatry ny fianakaviana.',
+      note: 'Alefa amin\'ny hafatra WhatsApp ny valinteninao. Hiseho ao amin\'ny application izy rehefa nampidirin\'ny olona mitantana azy.',
+      end: 'Efa nihidy ny valiny nanomboka ny ', share: 'Hizara vaovao', sharep: 'Zaza teraka, diplaoma, fahatsiarovana : soraty eto. Ny olona mitantana ny application no hamoaka azy.',
+      empty: 'Tsindrio ny fo na valiny iray, na manorata hevitra', emptyn: 'Soraty aloha ny vaovaonao', noname: 'Soraty ny anaranao', copy: 'Adika', send: 'Alefa', again: 'Alefa indray',
+      link: 'Rohy ho an\'ny olona mitantana ny application :', copied: 'Voadika ny valiny : apetaho ao amin\'ny WhatsApp na Messenger', thanks: 'Misaotra !',
+      ready: 'Efa vonona ao amin\'ny hafatra ny valinteninao : ny mandefa azy sisa.', later: 'Hampidirin\'ny olona mitantana ny application izany avy eo.',
+      page: 'Hijery ny pejin\'ny fikambanana', bad: 'Tsy feno ity rohy ity : angataho halefa indray', size: 'Haben\'ny soratra', emo: ['Tiako', 'Ekeko', 'Misaotra', 'Arahaba', 'Faly', 'Malahelo'] },
+    fr: { eye: 'Nouvelle de la famille', com: 'Commentaire (facultatif)', news: 'Votre nouvelle', name: 'Votre nom *', hint: 'Celui que la famille connaît.',
+      note: 'Votre réponse part dans un message WhatsApp. Elle apparaît dans l\'application quand la personne qui la gère l\'a ajoutée.',
+      end: 'Les réponses sont closes depuis le ', share: 'Partager une nouvelle', sharep: 'Une naissance, un diplôme, un souvenir : écrivez-le ici. La personne qui gère l\'application le publiera.',
+      empty: 'Touchez un cœur, une réponse, ou écrivez un commentaire', emptyn: 'Écrivez d\'abord votre nouvelle', noname: 'Écrivez votre nom', copy: 'Copier', send: 'Envoyer', again: 'Envoyer encore',
+      link: 'Lien pour la personne qui gère l\'application :', copied: 'Réponse copiée : collez-la dans WhatsApp ou Messenger', thanks: 'Merci !',
+      ready: 'Votre réponse est prête dans le message : il reste à l\'envoyer.', later: 'La personne qui gère l\'application l\'ajoutera ensuite.',
+      page: 'Voir la page de l\'association', bad: 'Ce lien est incomplet : demandez qu\'on vous le renvoie', size: 'Taille du texte', emo: ['J\'aime', 'D\'accord', 'Merci', 'Bravo', 'Joie', 'Tristesse'] }
+  };
+  const EMO = ['❤️', '👍', '🙏', '👏', '😄', '😢'], EMO_D = [0, 2, 5]; // les réactions de l'application ; celles d'un deuil
+  const SAME = [['Je viens', 'Ho avy aho'], ['Peut-être', 'Mety ho avy'], ['Je ne peux pas', 'Tsy afaka aho'], ['Oui', 'Eny'], ['Non', 'Tsia']]; // réponses toutes prêtes : montrées dans la langue de la personne qui lit
+
+  const two = n => String(n).padStart(2, '0'), D = new Date(), today = D.getFullYear() + '-' + two(D.getMonth() + 1) + '-' + two(D.getDate());
+  const clean = (x, n) => typeof x === 'string' ? x.replace(/[\u0000-\u0008\u000b-\u001f\u200b\u200c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, n).replace(/[\ud800-\udbff]$/, '') : '';
+  const enc = s => btoa(String.fromCharCode.apply(null, new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const dec = s => new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
+  function read() {
+    try {
+      const a = JSON.parse(dec(/^#v=([\w-]{8,8000})/.exec(location.hash)[1])); if (!Array.isArray(a) || a[0] !== 1 || typeof a[1] !== 'string' || !/^[\w-]{1,24}$/.test(a[1]) || !clean(a[2], 90)) return null;
+      return { id: a[1], t: clean(a[2], 90), q: (Array.isArray(a[3]) ? a[3] : []).slice(0, 8).map(x => clean(x, 60)).filter(Boolean), sad: !!a[4], tel: /^\d{8,15}$/.test(a[5]) ? a[5] : '', end: /^\d{4}-\d{2}-\d{2}$/.test(a[6]) ? a[6] : '', noc: !!a[7] };
+    } catch (e) { return null; }
+  }
+
+  let O = read(), L = get('asso-famille-langue') === 'fr' ? 'fr' : 'mg', Z = Math.min(2, +get('asso-famille-taille') || 0), R = -1, V = -1, com = '', name = get('asso-famille-mon-nom') || '', sent = null; // sent : { msg, copied }
+  const $ = id => document.getElementById(id), M = $('m'), HERE = location.protocol === 'https:' ? location.origin + location.pathname.replace(/[^/]*$/, '') : 'https://claudioramahavita.github.io/fizasojo/';
+  // Tout texte reçu passe par ici : ajouté comme texte, jamais comme du code
+  const h = (tag, at, ...kids) => { const e = document.createElement(tag); for (const k in at) if (k === 'on') e.addEventListener('click', at.on); else if (at[k] !== false) e.setAttribute(k, at[k]); kids.forEach(x => x && e.append(x)); return e; };
+  const say = q => { const s = SAME.find(x => x.includes(q)); return s ? s[L === 'mg' ? 1 : 0] : q; };
+  const pick = (box, i, now, set) => () => { const on = now() !== i; set(on ? i : -1); $(box).childNodes.forEach(b => { const x = on && +b.dataset.i === i; b.className = x ? 'on' : ''; b.setAttribute('aria-pressed', x); }); $('e').textContent = ''; };
+  const keep = () => { if ($('c')) com = $('c').value; if ($('n')) name = $('n').value; };
+
+  function draw(focus) {
+    const t = T[L], b = document.documentElement; b.lang = L; b.style.fontSize = [100, 115, 130][Z] + '%'; $('lg').textContent = L === 'mg' ? 'FR' : 'MG'; $('lg').setAttribute('aria-label', L === 'mg' ? 'Français' : 'Malagasy'); $('az').setAttribute('aria-label', t.size);
+    M.textContent = ''; const card = h('div', { class: 'card' }), page = h('a', { class: 'btn', href: './' }, t.page); M.append(card);
+    if (!O) { card.append(h('h1', { tabindex: -1 }, t.bad), h('div', { class: 'act' }, page)); return; }
+    if (sent) {
+      card.append(h('h1', { tabindex: -1 }, t.thanks), h('p', { style: 'margin:0', role: 'status' }, sent.copied ? t.copied : t.ready), h('p', { class: 'note' }, t.later),
+        h('div', { class: 'act' }, h('button', { type: 'button', class: 'btn', on: () => go(sent.msg) }, t.again), h('button', { type: 'button', class: 'btn', on: () => { O = { id: '', t: '', q: [], tel: O.tel, end: '' }; R = V = -1; com = ''; sent = null; draw(true); } }, t.share), page));
+    } else {
+      const shut = O.end && O.end < today, press = (i, n, now, set, box, ...k) => h('button', { type: 'button', 'data-i': i, class: now() === i ? 'on' : '', 'aria-pressed': String(now() === i), 'aria-label': n || false, on: pick(box, i, now, set) }, ...k);
+      if (O.id) card.append(h('p', { class: 'eye' }, t.eye)); card.append(h('h1', { tabindex: -1 }, O.id ? O.t : t.share));
+      if (O.id) card.append(h('div', { class: 'emo', id: 'r' }, ...EMO.map((x, i) => !O.sad || EMO_D.includes(i) ? press(i, t.emo[i], () => R, v => { R = v; }, 'r', x) : null))); else card.append(h('p', { style: 'margin:-6px 0 0' }, t.sharep));
+      if (O.q.length) card.append(shut ? h('p', { class: 'note' }, t.end + O.end.split('-').reverse().join('/') + '.') : h('div', { class: 'pick', id: 'v' }, ...O.q.map((q, i) => press(i, '', () => V, v => { V = v; }, 'v', say(q)))));
+      if (!O.noc) { const c = h('textarea', { id: 'c', rows: O.id ? 3 : 6, maxlength: O.id ? 600 : 1000 }); c.value = com; card.append(h('label', { for: 'c' }, O.id ? t.com : t.news), c); }
+      const n = h('input', { id: 'n', maxlength: 60, autocomplete: 'name', 'aria-describedby': 'nh' }); n.value = name; card.append(h('label', { for: 'n' }, t.name), n, h('p', { class: 'note', id: 'nh' }, t.hint),
+        h('p', { class: 'err', id: 'e', role: 'alert' }), h('div', { class: 'act' }, h('button', { type: 'button', class: 'btn', on: () => answer(true) }, t.copy), h('button', { type: 'button', class: 'btn pri', on: () => answer(false) }, t.send)), h('p', { class: 'note', style: 'margin-top:14px' }, t.note));
+    }
+    if (focus) { M.querySelector('h1').focus(); scrollTo(0, 0); }
+  }
+  function answer(copy) {
+    keep(); const t = T[L], n = clean(name, 60), c = clean(com, 1000), no = x => { $('e').textContent = x; };
+    if (R < 0 && V < 0 && !c) return no(O.id ? t.empty : t.emptyn); if (!n) { no(t.noname); return $('n').focus(); } put('asso-famille-mon-nom', n);
+    const link = HERE + '#r=' + enc(JSON.stringify([1, O.id, Math.random().toString(36).slice(2, 10), n, R, V, c]));
+    return go(['*' + (O.id ? O.t : t.eye) + '*', n + (R >= 0 ? ' ' + EMO[R] : '') + (V >= 0 ? ' : *' + say(O.q[V]) + '*' : ''), c, '', t.link, link].filter((x, i) => x || i === 3).join('\n'), copy);
+  }
+  async function go(msg, copy) {
+    let copied = !!copy; const wa = to => window.open('https://wa.me/' + to + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+    if (!copy && O.tel) wa(O.tel);
+    else if (!copy && navigator.share) { try { await navigator.share({ text: msg }); } catch (e) { if (e.name === 'AbortError') return; copied = true; } }
+    else if (!copy) wa('');
+    if (copied) { try { await navigator.clipboard.writeText(msg); } catch (e) { const a = h('textarea', {}); a.value = msg; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); } }
+    sent = { msg, copied }; draw(true);
+  }
+  $('lg').onclick = () => { keep(); L = L === 'mg' ? 'fr' : 'mg'; put('asso-famille-langue', L); draw(); };
+  $('az').onclick = () => { keep(); Z = (Z + 1) % 3; put('asso-famille-taille', Z); draw(); };
+  addEventListener('hashchange', () => location.reload()); // un autre lien ouvert dans la même fenêtre
+  draw();
+})();
+</script>
+</body>
+</html>

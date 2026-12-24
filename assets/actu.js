@@ -208,7 +208,8 @@ function delPost(id) {
 /* ---------- Envoyer à la famille (WhatsApp, Messenger…), avec un lien pour répondre ---------- */
 const b64u = s => to64(utf8(s)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), un64u = s => new TextDecoder('utf-8', { fatal: true }).decode(of64(s.replace(/-/g, '+').replace(/_/g, '/')));
 const RT_KEY = 'asso-famille-reponses'; let SH = null; // envoi en cours : { id, files }
-const invite = (p, tel) => `${pubUrl()}#v=${b64u(JSON.stringify([1, p.id, postName(p).slice(0, 90), postQ(p).map(x => $x(x).slice(0, 60)), p.tone === 'deuil' ? 1 : 0, tel ? waNumber(tel) : '', p.until || (p.kind === 'event' && postEv(p) ? postEv(p).date : ''), p.noc ? 1 : 0]))}`;
+// Le lien ouvre valio.html, une toute petite page qui a le même format : les deux changent ensemble
+const invite = (p, tel) => `${pubUrl()}valio.html#v=${b64u(JSON.stringify([1, p.id, $x(postName(p)).slice(0, 90), postQ(p).map(x => $x(x).slice(0, 60)), p.tone === 'deuil' ? 1 : 0, tel ? waNumber(tel) : '', p.until || (p.kind === 'event' && postEv(p) ? postEv(p).date : ''), p.noc ? 1 : 0]))}`;
 function postMsg(p, tel, link) {
   const e = postEv(p), Q = postQ(p), text = inDemo(p.text || ''), url = safeUrl(p.url);
   return [$t`*${S.settings.name}* — ${postKind(p)}`, `*${$x(postName(p))}*`, p.kind === 'speech' ? [p.speaker, p.occ].filter(Boolean).map($x).join(' · ') : '', e && p.kind === 'event' ? '📅 ' + [evDate(e), evWhere(e)].filter(Boolean).join(' · ') : '',
@@ -235,7 +236,7 @@ async function postSend(pics) {
 }
 
 /* ---------- « Réagir » : la petite page ouverte par le lien du message, sur le téléphone de n'importe quel membre ---------- */
-const MY_KEY = 'asso-famille-mon-nom', txt = (x, n) => typeof x === 'string' ? x.replace(/[\u0000-\u0008\u000b-\u001f\u200b\u200c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, n) : '', isDay = x => /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : '';
+const MY_KEY = 'asso-famille-mon-nom', txt = (x, n) => typeof x === 'string' ? x.replace(/[\u0000-\u0008\u000b-\u001f\u200b\u200c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, n).replace(/[\ud800-\udbff]$/, '') : '', isDay = x => /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : '';
 function inviteOpen(s) {
   try { const a = JSON.parse(un64u(s)); if (!Array.isArray(a) || a[0] !== 1 || !/^[\w-]{1,24}$/.test(a[1]) || !txt(a[2], 90)) return null; return { id: a[1], t: txt(a[2], 90), q: (Array.isArray(a[3]) ? a[3] : []).slice(0, 8).map(x => txt(x, 60)).filter(Boolean), deuil: !!a[4], tel: /^\d{8,15}$/.test(a[5]) ? a[5] : '', end: isDay(a[6]), noc: !!a[7] }; } catch { return null; }
 }
