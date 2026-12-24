@@ -99,6 +99,9 @@ Pages.parametres = () => {
       <div class="f2" style="margin-top:10px"><div class="field"><label for="r_min">Ancienneté minimum (mois)</label><input class="input" id="r_min" type="number" min="0" value="${r.minMonths}"></div>${amountField('r_cap', r.yearCap, 'Plafond par membre et par an (Ar)')}</div>
       <div class="hint muted small">Mettez 0 pour ne pas appliquer une règle. Le bureau peut toujours accorder une exception, qui est alors notée dans l'opération.</div></div>
   </div>
+  <div class="card" style="margin-top:16px"><div class="card-h"><div><h3>Où les membres peuvent payer</h3><div class="sub">Ces numéros sont écrits dans les rappels et sur la page de chaque membre. Laissez vide ce que vous n'utilisez pas.</div></div></div>
+    <div class="f2">${f('p_mv', 'Numéro MVola', s.payMv || '', '034 00 000 00')}${f('p_om', 'Numéro Orange Money', s.payOm || '', '032 00 000 00')}</div>
+    <div class="f2">${f('p_am', 'Numéro Airtel Money', s.payAm || '', '033 00 000 00')}${f('p_pn', 'Nom qui s\'affiche sur ces comptes', s.payName || '', 'Ex : RAKOTO Jean')}</div></div>
   <div class="card" style="margin-top:16px"><div class="card-h"><div><h3>Barème des aides de solidarité</h3><div class="sub">Montant versé par l'association pour chaque événement de la vie. Laissez vide pour un montant libre.</div></div><button class="btn sec sm" onclick="addAideRow()">${ic('plus')} Ajouter un événement</button></div>
     <table class="tbl cards" id="aides-tbl"><thead><tr><th>Événement</th><th>Montant (Ar)</th><th></th></tr></thead><tbody>${s.aides.map(a => $t`<tr data-id="${a.id}">${aideRow(a)}</tr>`).join('')}</tbody></table></div>
   <div class="grid g2" style="margin-top:16px">

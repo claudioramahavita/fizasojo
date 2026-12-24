@@ -316,7 +316,7 @@ function memberDoor() {
     <div class="stores" style="grid-template-columns:1fr">${b('flag', 'Démarrer avec nos données', 'Première fois : l\'association, la cotisation, puis votre compte avec un code PIN', 'openSetup()')}${b('up', 'Reprendre une sauvegarde', 'Vous avez reçu le fichier d\'un autre téléphone ou ordinateur', "$('#imp').click()")}${b('cloud', 'Relier à Google Drive', 'Les données de l\'association y sont déjà', "setEntry('exemple');go('sauvegarde')")}${b('eye', 'Voir un exemple', 'Découvrir l\'application avec une famille inventée', "setEntry('exemple');go('dashboard')")}</div>`, '');
 }
 const leaveExample = () => { famLeave(); setEntry(''); PUBV = 'ici'; go('bienvenue'); };
-const pubUrl = () => /^https:/.test(location.protocol) ? location.origin + location.pathname.replace(/(index|valio)\.html$/, '') : SITE.url;
+const pubUrl = () => /^https:/.test(location.protocol) ? location.origin + location.pathname.replace(/(index|valio|kaonty)\.html$/, '') : SITE.url;
 async function pubCopy(text, msg) {
   try { await navigator.clipboard.writeText(text); } catch { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
   toast(msg);

@@ -57,7 +57,9 @@ function doSetup() {
 
 /* ---------- Paramètres & statuts ---------- */
 function saveSettings() {
-  const s = S.settings;
+  const s = S.settings, pay = { payMv: v('p_mv').trim(), payOm: v('p_om').trim(), payAm: v('p_am').trim() }, bad = Object.entries(pay).find(([, n]) => n && !/^3\d{8}$/.test(tel9(n)));
+  if (bad) { $('#' + { payMv: 'p_mv', payOm: 'p_om', payAm: 'p_am' }[bad[0]]).focus(); return toast($t`Numéro incomplet : ${bad[1]}`); }
+  for (const k in pay) s[k] = pay[k] || undefined; s.payName = v('p_pn').trim() || undefined;
   Object.assign(s, { name: v('p_name').trim() || s.name, fullName: v('p_full').trim(), siege: vt('p_siege', s.siege), phone: v('p_phone').trim(), bank: vt('p_bank', s.bank) || 'Banque', accountNo: v('p_acc').trim(), president: v('p_pres').trim(), tresorier: v('p_tres').trim() });
   setRate(s, parseAmt(v('p_fee')), v('p_fee_from'));
   s.rules = { requireUpToDate: $('#r_up').checked, minMonths: parseInt(v('r_min')) || 0, yearCap: parseAmt(v('r_cap')) };

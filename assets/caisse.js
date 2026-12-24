@@ -30,15 +30,18 @@ function pmLines(m) {
 }
 const pmTx = (m, x, amount, date) => x.k === 'p' ? payTx(dById(x.id), { amount, date }) : dueTx(x.k, x.id, m, amount, date);
 
-let PM = null; // paiement en cours de saisie
-function openPay(mid) {
+let PM = null, PAYP = {}; // paiement en cours de saisie ; PAYP : ce qu'un message annonce (somme, mode, référence)
+// Un message ne prouve pas que l'argent est arrivé : on le dit avant d'encaisser
+const payFrom = p => p.by ? $t`<div class="alert wa" style="margin-top:0"><b>${given(p.by)}</b> dit avoir payé <b>${ar(p.sum)}</b> (${[$x(p.mode), p.ref ? esc(p.ref) : '', fdate(p.date)].filter(Boolean).join(' · ')}). Vérifiez d'abord que l'argent est bien arrivé.</div>` : p.sum ? $t`<div class="alert ok" style="margin-top:0">Somme, mode et référence viennent du message reçu. Vérifiez, puis encaissez.</div>` : '';
+function openPay(mid, pre) {
+  const p = PAYP = pre || {};
   const list = members().filter(m => memberActive(m, today())), m = mById(mid) || list.slice().sort(byCall).find(x => obligations(x).total) || list[0];
   if (!m) return toast('Ajoutez d\'abord un membre');
-  sheet('Un membre paie', $t`
+  sheet('Un membre paie', $t`${payFrom(p)}
     <div class="field"><label for="p_mem">Membre</label><select class="select" id="p_mem" onchange="pmStart(this.value)">${memberOptions(m.id, list.includes(m) ? list : [m, ...list])}</select></div>
     ${amountField('p_sum', 0, 'Somme reçue (Ar)', 'Ce que la personne donne')}
     <div id="p_extra"></div><div id="p_list"></div>
-    <details class="g-set"><summary><span id="g_set"></span><span class="link">Changer</span></summary>${modeChips('Espèces')}<div class="f2">${accountSelect('caisse', 'f_acc', 'Entre dans la caisse')}<div class="field"><label for="g_date">Date</label><input class="input" type="date" id="g_date" value="${today()}"></div></div></details>`,
+    <details class="g-set"><summary><span id="g_set"></span><span class="link">Changer</span></summary>${modeChips(p.mode || 'Espèces')}<div class="f2">${accountSelect(MODE_ACCOUNT[p.mode] || 'caisse', 'f_acc', 'Entre dans la caisse')}<div class="field"><label for="g_date">Date</label><input class="input" type="date" id="g_date" value="${p.date || today()}"></div></div><div class="field"><label for="p_ref">Référence du paiement (facultatif)</label><input class="input" id="p_ref" maxlength="40" autocomplete="off" value="${esc(p.ref || '')}" placeholder="N° de la transaction Mobile Money"></div></details>`,
     $t`<div class="g-sum" id="p_tot"></div><button class="btn pri" id="p_go" onclick="savePay()">${ic('receipt')} Encaisser</button>`, 'stick');
   groupWire(); $('#g_date').addEventListener('change', () => pmShow());
   $('#p_sum').addEventListener('amount', () => { PM.sum = parseAmt(v('p_sum')); PM.typed = true; pmSplit(); pmShow($('#p_sum')); });
@@ -50,6 +53,7 @@ function pmStart(id) {
   if (!top.length && c) { c.on = true; c.amt = m.plan === 'annuel' ? monthsCost(c.o, c.start, c.st, 12) : c.next; top = [c]; } // tout est réglé : un paiement d'avance
   L.forEach((x, i) => { x.ord = i; x.top = top.includes(x); });
   PM = { m, L, c, typed: false, back: false, sum: 0, extra: 0, adv: 0, ord: L.length, ob: obligations(m).total };
+  if (PAYP.sum) { PM.sum = PAYP.sum; PM.typed = true; pmSplit(); }
   const mine = debtsOf(id).filter(d => !isLent(d)), row = x => {
     const i = L.indexOf(x);
     return $t`<div class="prow pay" data-i="${i}"><label><input type="checkbox" onchange="pmPick(${i},this.checked)"><span><b>${esc($x(x.t))}</b><small class="${x.late ? 'bad' : ''}">${x.h}</small></span></label><input class="input amount-in" inputmode="numeric" autocomplete="off" aria-label="Montant (Ar)" oninput="pmAmt(${i},this)" hidden>${x.o ? $t`<div class="pay-m" hidden><span></span> <button type="button" class="link" onclick="this.hidden=true;this.nextElementSibling.hidden=false">Changer la durée</button><div class="chips" hidden>${[1, 2, 3, 6, 12].map(n => $t`<button type="button" onclick="pmMonths(${i},${n})">${n === 12 ? '12 mois (1 an)' : $t`${n} mois`}</button>`).join('')}</div></div>` : ''}</div>`;
@@ -92,9 +96,10 @@ function pmShow(from) {
 }
 function savePay() {
   if (!$('#p_go') || !PM) return; // déjà enregistré (double appui)
-  const date = v('g_date') || today(), mode = chipVal('f_mode'), account = v('f_acc'), L = PM.L.filter(x => x.on && x.amt > 0), much = L.find(x => x.max && x.amt > x.max);
+  const date = v('g_date') || today(), mode = chipVal('f_mode'), account = v('f_acc'), ref = (v('p_ref') || '').trim(), was = txOfRef(ref), L = PM.L.filter(x => x.on && x.amt > 0), much = L.find(x => x.max && x.amt > x.max);
   if (!L.length) return toast('Saisissez un montant'); if (much) return toast($t`« ${much.t} » : il ne reste que ${ar(much.max)}`);
-  const grp = L.length > 1 ? uid() : undefined, T = addTxs(L.map(x => Object.assign(pmTx(PM.m, x, x.amt, date), { mode, account }, grp && { grp })));
+  if (was && !confirm($t`La référence ${ref} est déjà notée : ${was.ref} du ${fdate(was.date)}, ${ar(was.amount)}. Enregistrer quand même ?`)) return;
+  const grp = L.length > 1 ? uid() : undefined, T = addTxs(L.map(x => Object.assign(pmTx(PM.m, x, x.amt, date), { mode, account }, ref && { note: refNote(ref) }, PAYP.rid && { rid: PAYP.rid }, grp && { grp })));
   PM = null; render(); toast(L.length > 1 ? $t`${L.length} paiements enregistrés` : 'Paiement enregistré'); if (grp) showPay(grp); else showReceipt(T[0].id);
 }
 // Une somme donnée par une personne, partagée entre ce qu'elle doit (encaissement de plusieurs personnes). null : elle donne plus que ce qu'elle doit, sans cotisation à avancer
@@ -120,14 +125,14 @@ function payDoc(T) {
 }
 function showPay(g) {
   const T = payTxs(g); if (!T.length) return closeModal(); if (T.length === 1) return showReceipt(T[0].id);
-  sheet($t`Reçu de ${esc(callName(mById(T[0].member)))}`, $t`<div class="paper" style="padding:22px">${payDoc(T)}</div>
+  sheet($t`Reçu de ${esc(callName(mById(T[0].member)))}`, $t`${ibHint()}<div class="paper" style="padding:22px">${payDoc(T)}</div>
     <details class="fold" style="margin:14px 0 0"><summary>Corriger ou supprimer un de ces paiements</summary><div class="pick" style="margin:0">${T.map(t => $t`<div class="prow tap" onclick="openTx('in','${t.id}')"><span><b>${esc(t.label)}</b><small>${esc(t.ref)}</small></span><b class="num">${ar(t.amount)}</b></div>`).join('')}</div>
       <button class="btn danger block" style="margin-top:12px" onclick="delTxs(payTxs('${g}').map(t=>t.id))">${ic('trash')} Tout supprimer</button></details>`,
     $t`<button class="btn sec" onclick="sharePay('${g}')">${ic('msg')} Envoyer par WhatsApp</button><button class="btn pri" onclick="printHtml(payDoc(payTxs('${g}')))">${ic('print')} Imprimer / PDF</button>`, true);
 }
 function sharePay(g) {
   const T = payTxs(g), a = T[0], m = mById(a.member);
-  shareText($t`*${S.settings.name}* — ${docName(a)} N° ${refSpan(T)}\nReçu de : ${offName(m)}\n\n${T.map(t => $t`• ${t.label} : ${ar(t.amount)}`).join('\n')}\n\nTotal : *${ar(sum(T))}* (${arLettres(sum(T))})\nDate : ${fdate(a.date)} · ${a.mode || ''}\nSituation au ${fdate(today())} : ${nowDue(m)}\nMerci pour votre contribution !`, docName(a) + ' ' + refSpan(T), m && m.phone);
+  shareText($t`*${S.settings.name}* — ${docName(a)} N° ${refSpan(T)}\nReçu de : ${offName(m)}\n\n${T.map(t => $t`• ${t.label} : ${ar(t.amount)}`).join('\n')}\n\nTotal : *${ar(sum(T))}* (${arLettres(sum(T))})\nDate : ${fdate(a.date)} · ${a.mode || ''}\nSituation au ${fdate(today())} : ${nowDue(m)}\nMerci pour votre contribution !` + pageLine(m), docName(a) + ' ' + refSpan(T), m && m.phone);
 }
 // Sur le reçu d'un seul de ces paiements : le lien vers le reçu complet
 const payHint = t => { const T = payTxs(t.grp); return T.length > 1 ? $t`<div class="alert ok" style="margin-top:0">Payé en même temps : ${T.length} paiements, ${ar(sum(T))}. <button type="button" class="link" onclick="showPay('${t.grp}')">Voir le reçu complet</button></div>` : ''; };

@@ -314,17 +314,18 @@ function repInfo(r) {
   sheet($t`Réponse de ${given(r.n)}`, $t`<p>${r.r >= 0 ? EMO[r.r] : ''}</p>${r.c ? $t`<div class="po-ct">${postText(r.c)}</div>` : ''}<div class="alert wa">Cette réponse s'ajoute dans l'application de la personne qui gère l'association. Si c'est vous : copiez le message, ouvrez l'application, puis Actualités → « Réponses reçues » → « Coller ».</div>`, $t`<button class="btn pri" onclick="closeModal()">Compris</button>`);
 }
 
-/* ---------- Lien ouvert depuis un message : #v= pour réagir, #r= pour une réponse reçue ---------- */
+/* ---------- Lien ouvert depuis un message : #v= pour réagir, #r= pour une réponse reçue, #p= pour un paiement déclaré ; ou raccourci de l'icône (#payer…) ---------- */
 let LINK = null;
 function linkRead() {
-  const m = /^#(v|r)=([\w-]{8,8000})/.exec(location.hash); if (!m) return false; const o = (m[1] === 'v' ? inviteOpen : repOpen)(m[2]);
-  LINK = o ? { k: m[1], o } : null; if (!o) setTimeout(() => toast('Ce lien est incomplet : demandez qu\'on vous le renvoie'), 500);
-  if (o && m[1] === 'r' && hasUsers() && !curUser()) setEntry('membres'); // la personne qui gère : code PIN d'abord
+  const m = /^#(v|r|p)=([\w-]{8,8000})/.exec(location.hash) || /^#(payer|depense|message|nouvelle|partage)$/.exec(location.hash); if (!m) return false; const k = m[2] ? m[1] : 'q', o = k === 'q' ? m[1] : { v: inviteOpen, r: repOpen, p: declOpen }[k](m[2]);
+  LINK = o ? { k, o } : null; if (!o) setTimeout(() => toast('Ce lien est incomplet : demandez qu\'on vous le renvoie'), 500);
+  if (o && k !== 'v' && hasUsers() && !curUser()) setEntry('membres'); // la personne qui gère : code PIN d'abord
   if (!Pages[page]) page = 'dashboard'; history.replaceState(history.state, '', '#' + page); return true;
 }
 function linkGo() {
-  if (!LINK || modalOpen() || (isLocked() && (LINK.k === 'r' || page !== 'bienvenue'))) return; viewerOff(); const { k, o } = LINK, // sans code PIN, on peut répondre à une nouvelle : rien de l'appareil n'est montré
+  if (!LINK || modalOpen() || (isLocked() && (LINK.k !== 'v' || page !== 'bienvenue'))) return; viewerOff(); const { k, o } = LINK, // sans code PIN, on peut répondre à une nouvelle : rien de l'appareil n'est montré
     mine = ownData() && !atDoor() && (!hasUsers() || !!curUser()); LINK = null;
+  if (k === 'q') return mine ? QUICK[o]() : o === 'partage' && shareIn(false); if (k === 'p') return mine && can('money') ? declGo(o) : declInfo(o);
   if (k === 'r') { if (!mine || !can('activities')) return repInfo(o); if (page !== 'actualites') go('actualites'); return openReplies([o]); }
   const p = mine && postById(o.id); if (!p || !postSees(p)) return openReact(o); if (page !== 'actualites') go('actualites'); showPost(p.id);
 }

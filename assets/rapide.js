@@ -124,7 +124,7 @@ function openGroup(k, here) {
 }
 // Mode, caisse et date : repliés, résumés sur une ligne
 function groupWire() { const e = $('#sheet .g-set'); e.addEventListener('click', () => setTimeout(groupSet)); e.addEventListener('change', groupSet); groupSet(); }
-function groupSet() { const e = $('#g_set'); if (e) e.textContent = [$x(chipVal('f_mode')), $x(accName(v('f_acc'))), fdate(v('g_date') || today())].join(' · '); }
+function groupSet() { const e = $('#g_set'); if (e) e.textContent = [$x(chipVal('f_mode')), $x(accName(v('f_acc'))), fdate(v('g_date') || today()), v('p_ref')].filter(Boolean).join(' · '); }
 function groupDraw() {
   const w = groupWhat(), here = GP.here, L = groupList(w).filter(m => !here || here.includes(m.id)); GP = { amt: new Map(), due: new Map(L.map(m => [m.id, groupDue(w, m)])), done: [], here };
   $('#g_howf').style.display = w.k === 'k' || w.k === 'a' ? 'none' : ''; $('#g_q').value = ''; $('#g_q').style.display = L.length > 8 ? '' : 'none';

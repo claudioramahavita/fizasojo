@@ -12,12 +12,13 @@ function statusPill(m, ob) {
   return $t`<span class="pill ok">À jour</span>`;
 }
 function reminderText(m) {
-  const ob = obligations(m), s = S.settings;
+  const ob = obligations(m), s = S.settings, how = payTels() + (s.payName ? $t`, au nom de ${s.payName}` : '');
   return $t`Bonjour ${callName(m)},\npetit rappel de la part de *${s.name}* : il reste *${ar(ob.total)}* à régler.\n` +
     ob.items.map(i => $t`• ${i.label} : ${ar(i.amount)}`).join('\n') +
-    $t`\n\nVous pouvez payer en espèces auprès du trésorier${s.tresorier ? ' (' + s.tresorier + ')' : ''} ou par Mobile Money${s.phone ? $t` au ${s.phone}` : ''}. Merci pour votre soutien à la famille !`;
+    $t`\n\nVous pouvez payer en espèces auprès du trésorier${s.tresorier ? ' (' + s.tresorier + ')' : ''} ou par Mobile Money${payHow().length ? $t` au ${how}` : ''}. Merci pour votre soutien à la famille !` +
+    $t`\n\nLe détail, et « J'ai payé » :\n${pageLink(m)}`;
 }
-function remind(id) { const m = mById(id); shareText(reminderText(m), $t`Rappel ${S.settings.name}`, m.phone); }
+function remind(id) { const m = mById(id); shareText(reminderText(m), $t`Rappel ${S.settings.name}`, m.phone); reminded(m); }
 
 /* ---------- Tableau de bord ---------- */
 Pages.dashboard = () => {
@@ -31,14 +32,14 @@ Pages.dashboard = () => {
   const openC = S.collectes.filter(c => !c.closed).slice(0, 3), ev = S.events.filter(e => e.date >= t).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
   const hour = new Date().getHours();
   return head(`${hour < 12 ? 'Bonjour' : hour < 18 ? 'Bon après-midi' : 'Bonsoir'}`, $t`Situation de ${esc(s.name)} au ${fdateL(t)}`,
-      $t`<button class="btn sec" onclick="go('rapports')">${ic('file')} Rapports</button><button class="btn pri" onclick="openNew()">${ic('plus')} Nouvelle opération</button>`) + stepsCard() + eventAlert() + countAlert() + debtAlert() + $t`
+      $t`<button class="btn sec" onclick="go('rapports')">${ic('file')} Rapports</button><button class="btn pri" onclick="openNew()">${ic('plus')} Nouvelle opération</button>`) + stepsCard() + eventAlert() + countAlert() + debtAlert() + buAlert() + $t`
   <div class="grid g21" style="margin-bottom:16px">
     <div class="card hero"><div class="l">${ic('bank')} Trésorerie totale de l'association</div><div class="big">${ar(tot)}</div>
       <div class="accs">${accounts().map(a => $t`<div class="acc"><span>${esc(a.name)}</span><b>${ar(balanceAt(t, a.id))}</b></div>`).join('')}</div>${heroDebts()}
-      <div class="btns"><button class="btn gold sm" onclick="openPay()">${ic('coins')} Un membre paie</button><button class="btn glass sm" onclick="openGroup()">${ic('users')} Plusieurs personnes</button><button class="btn glass sm" onclick="openAide()">${ic('heart')} Verser une aide</button><button class="btn glass sm" onclick="openTx('tr')">${ic('swap')} Mouvement entre caisses</button><button class="btn glass sm" onclick="openCount()">${ic('bill')} Compter l'argent</button></div></div>
+      <div class="btns"><button class="btn gold sm" onclick="openPay()">${ic('coins')} Un membre paie</button><button class="btn glass sm" onclick="openGroup()">${ic('users')} Plusieurs personnes</button><button class="btn glass sm" onclick="openInbox()">${ic('inbox')} Lire un message</button><button class="btn glass sm" onclick="openAide()">${ic('heart')} Verser une aide</button><button class="btn glass sm" onclick="openTx('tr')">${ic('swap')} Mouvement entre caisses</button><button class="btn glass sm" onclick="openCount()">${ic('bill')} Compter l'argent</button></div></div>
     <div class="card"><div class="card-h"><div><h3>À relancer</h3><div class="sub">${debtors.length} membre${debtors.length > 1 ? 's' : ''} · ${ar(dueTotal)} au total</div></div><button class="btn ghost sm" onclick="openReport('impayes')">Rapport</button></div>
-      ${debtors.slice(0, 5).map(({ m, ob }) => $t`<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line-2);cursor:pointer" onclick="if(!event.target.closest('button'))openMemberCard('${m.id}')">${who(m, ob.items.map(i => i.kind === 'Cotisation' ? $t`${ob.cotis.monthsLate} mois` : $x(i.label)).join(' · '))}<b class="num nowrap" style="margin-left:auto">${ar(ob.total)}</b><button class="icon-btn" title="Envoyer un rappel" onclick="remind('${m.id}')">${ic('msg')}</button></div>`).join('') || $t`<div class="empty">${act.length ? 'Tout le monde est à jour.' : 'Ajoutez les membres : vous verrez ici qui n\'a pas encore payé.'}</div>`}
-      ${debtors.length > 5 ? $t`<button class="btn sec sm block" style="margin-top:10px" onclick="go('membres')">Voir les ${debtors.length} membres</button>` : ''}</div>
+      ${debtors.slice(0, 5).map(({ m, ob }) => $t`<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line-2);cursor:pointer" onclick="if(!event.target.closest('button'))openMemberCard('${m.id}')">${who(m, ob.items.map(i => i.kind === 'Cotisation' ? $t`${ob.cotis.monthsLate} mois` : $x(i.label)).concat(remAgo(m) || []).join(' · '))}<b class="num nowrap" style="margin-left:auto">${ar(ob.total)}</b><button class="icon-btn" title="Envoyer un rappel" onclick="remind('${m.id}')">${ic('msg')}</button></div>`).join('') || $t`<div class="empty">${act.length ? 'Tout le monde est à jour.' : 'Ajoutez les membres : vous verrez ici qui n\'a pas encore payé.'}</div>`}
+      ${debtors.length > 1 ? $t`<div class="actions-row" style="margin-top:10px"><button class="btn sec sm" onclick="openTour()">${ic('send')} Envoyer un rappel à chacun</button>${debtors.length > 5 ? $t`<button class="btn ghost sm" onclick="go('membres')">Voir les ${debtors.length} membres</button>` : ''}</div>` : ''}</div>
   </div>
   ${newsCard()}
   <div class="grid g4" style="margin-bottom:16px">
@@ -83,8 +84,8 @@ Pages.membres = () => {
   if (q) list = list.filter(x => memberText(x.m).includes(q));
   if (f === 'retard') list = list.filter(x => x.ob.total > 0 && memberActive(x.m, t)); else if (f === 'ajour') list = list.filter(x => !x.ob.total && memberActive(x.m, t)); else if (f === 'sortis') list = list.filter(x => !memberActive(x.m, t));
   list.sort((a, b) => callName(a.m).localeCompare(callName(b.m)));
-  return head('Membres', $t`${counts.tous} membres · ${counts.retard} avec des impayés`, $t`<button class="btn sec" onclick="go('arbre')">${ic('tree')} Arbre familial</button><button class="btn sec" onclick="openReport('impayes')">${ic('file')} Rapport des impayés</button><button class="btn sec" onclick="openMany()">${ic('users')} Ajouter une liste</button><button class="btn pri" onclick="openMember()">${ic('plus')} Ajouter un membre</button>`) + $t`
-  <div class="actions-row mob"><button class="btn pri" onclick="openMember()">${ic('plus')} Ajouter un membre</button><button class="btn sec" onclick="openMany()">${ic('users')} Ajouter une liste</button></div>
+  return head('Membres', $t`${counts.tous} membres · ${counts.retard} avec des impayés`, $t`<button class="btn sec" onclick="go('arbre')">${ic('tree')} Arbre familial</button><button class="btn sec" onclick="openReport('impayes')">${ic('file')} Rapport des impayés</button><button class="btn sec" onclick="openTour('tous')">${ic('send')} Envoyer à chacun sa page</button><button class="btn sec" onclick="openMany()">${ic('users')} Ajouter une liste</button><button class="btn pri" onclick="openMember()">${ic('plus')} Ajouter un membre</button>`) + $t`
+  <div class="actions-row mob"><button class="btn pri" onclick="openMember()">${ic('plus')} Ajouter un membre</button><button class="btn sec" onclick="openMany()">${ic('users')} Ajouter une liste</button><button class="btn sec" onclick="openTour('tous')">${ic('send')} Envoyer à chacun sa page</button></div>
   <div class="filters"><input class="input grow" type="search" placeholder="Rechercher un nom, un surnom, un foyer, un téléphone…" value="${esc(window.mq || '')}" oninput="seek(this,v=>{window.mq=v})">
     <div class="tabs">${[['tous', 'Tous'], ['retard', 'Impayés'], ['ajour', 'À jour'], ['sortis', 'Sortis']].map(([k, l]) => $t`<button class="${f === k ? 'on' : ''}" onclick="window.mf='${k}';render()">${l} (${counts[k]})</button>`).join('')}</div></div>
   <div class="card flat-m"><div class="tbl-wrap"><table class="tbl cards slim"><thead><tr><th>Membre</th><th>Foyer</th><th>Inscription</th><th>Formule</th><th>Situation</th><th class="n"></th></tr></thead><tbody>
@@ -100,12 +101,12 @@ function openMemberCard(id) {
   const m = mById(id), ob = obligations(m), cs = ob.cotis, pays = txOf('member', id).filter(t => t.type === 'in' && !isLoan(t)).sort(newest);
   const aides = aidesOf(id).sort((a, b) => b.date.localeCompare(a.date)), aideTot = aides.reduce((s, t) => s + t.amount, 0);
   sheet(esc(callName(m)), $t`<div style="margin:-4px 0 14px">${who(m, $t`${m.nick ? m.name + ' · ' : ''}${m.role}${m.foyer ? $t` · ${m.foyer}` : ''}`)}</div>
-   <div class="actions-row" style="margin:-4px 0 14px"><button class="btn sec sm" onclick="openMember('${id}')">${ic('edit')} Modifier</button><button class="btn sec sm" onclick="closeModal();openReport('releve','${id}')">${ic('file')} Relevé imprimable</button></div>
+   <div class="actions-row" style="margin:-4px 0 14px"><button class="btn sec sm" onclick="openMember('${id}')">${ic('edit')} Modifier</button><button class="btn sec sm" onclick="seePage('${id}')">${ic('idcard')} Sa page à envoyer</button><button class="btn sec sm" onclick="closeModal();openReport('releve','${id}')">${ic('file')} Relevé imprimable</button></div>
    <div class="grid g3" style="gap:10px;margin-bottom:14px">
     <div class="card tile" style="padding:12px"><div class="l">Inscrit le</div><div class="v" style="font-size:calc(16px*var(--fb))">${fdate(m.joined)}</div><div class="d">${m.exempt ? 'Exonéré de cotisation' : m.plan === 'annuel' ? 'Formule annuelle' : 'Formule mensuelle'}</div></div>
     <div class="card tile" style="padding:12px"><div class="l">Cotisations</div><div class="v" style="font-size:calc(16px*var(--fb))">${m.exempt ? '—' : cs.paidUntil ? $t`Payé jusqu'à ${ymLabel(cs.paidUntil)}` : 'Rien payé'}</div><div class="d">${paidBefore(m) ? $t`Jusqu'à ${ymLabel(m.paidTo)} : repris du cahier` : $t`${ar(cs.paid)} versés depuis l'inscription`}</div></div>
     <div class="card tile" style="padding:12px"><div class="l">Reste dû</div><div class="v ${ob.total ? 'bad' : 'good'}" style="font-size:calc(16px*var(--fb))">${ar(ob.total)}</div><div class="d">${ob.total ? $t`${ob.items.length} obligation(s)` : 'À jour'}</div></div></div>
-   ${ob.items.length ? $t`<div class="alert ko"><b>Obligations non remplies</b><ul>${ob.items.map(i => $t`<li>${esc(i.label)} : <b>${ar(i.amount)}</b></li>`).join('')}</ul></div>` : ''}
+   ${ob.items.length ? $t`<div class="alert ko"><b>Obligations non remplies</b><ul>${ob.items.map(i => $t`<li>${esc(i.label)} : <b>${ar(i.amount)}</b></li>`).join('')}</ul>${remAgo(m) ? $t`<div class="small">${cap(remAgo(m))}</div>` : ''}</div>` : ''}
    ${memberDebts(id)}${familyLinks(m)}${evMine(id)}
    <h4 style="margin:16px 0 6px">Aides reçues (${ar(aideTot)})</h4>
    ${aides.length ? aides.map(t => $t`<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line-2)"><span>${fdate(t.date)} · ${esc((S.settings.aides.find(a => a.id === t.aide) || {}).label || t.label)}</span><b class="num">${ar(t.amount)}</b></div>`).join('') : $t`<div class="muted small">Aucune aide reçue</div>`}

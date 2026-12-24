@@ -250,7 +250,7 @@ function advance(t, p, due) {
 }
 
 /* ---------- La caisse choisie ne suffit pas, ou le retrait est bloqué : on propose des solutions ---------- */
-let SHORT = null; // sortie prête, qui attend une solution : { t, more, net, debt, msg, done, back }
+let SHORT = null; // sortie prête, qui attend une solution : { t, more, net, send, debt, msg, done, back } ; send : frais d'envoi Mobile Money
 const payNeed = () => SHORT.net ?? SHORT.t.amount, payLack = () => Math.max(0, payNeed() - balanceAt(undefined, SHORT.t.account));
 const payStop = t => t.account === 'banque' && t.date >= today() && t.cat !== 'Frais bancaires' && signState().stop;
 // Le formulaire est mis de côté tel quel, avec ce qui est déjà saisi : « Modifier la saisie » le remet
@@ -273,7 +273,7 @@ function payDone() {
 function openShort() {
   if (!SHORT) return; const { t } = SHORT, need = payNeed(), lack = payLack(), stop = payStop(t), g = signState(), bal = a => balanceAt(undefined, a), shut = a => a === 'banque' && g.stop, gap = need - bal(stop ? 'caisse' : t.account), L = [];
   for (const { id: a } of accounts()) if (a !== t.account && !shut(a)) {
-    if (bal(a) >= need) L.push(choiceBtn(`shortFrom('${a}')`, 'coins', $t`Payer depuis : ${accName(a)}`, $t`${ar(bal(a))} disponibles`));
+    if (bal(a) >= need - (SHORT.send || 0)) L.push(choiceBtn(`shortFrom('${a}')`, 'coins', $t`Payer depuis : ${accName(a)}`, $t`${ar(bal(a))} disponibles`));
     else if (!stop && bal(a) >= lack) L.push(choiceBtn(`shortMove('${a}')`, 'swap', $t`Compléter avec : ${accName(a)}`, $t`${ar(bal(a))} disponibles : l'argent change de caisse, puis la somme est payée`));
   }
   if (gap > 0 && !isLoan(t)) L.push(choiceBtn('shortLoan()', 'hand', $t`Emprunter ${ar(gap)}`, 'Quelqu\'un prête ce qui manque, puis la somme est payée'));
@@ -287,7 +287,7 @@ function openShort() {
   sheetDirty = true;
 }
 function shortBack() { const f = SHORT && SHORT.back; SHORT = null; if (f) f(); else closeModal(); }
-function shortFrom(a) { if (SHORT) payOut(Object.assign(SHORT.t, { account: a, mode: ACC_MODE[a] }), SHORT); }
+function shortFrom(a) { if (!SHORT) return; if (SHORT.send && a !== 'mobile') Object.assign(SHORT, { send: 0, net: undefined, more: [] }); /* payé autrement : plus de frais d'envoi */ payOut(Object.assign(SHORT.t, { account: a, mode: ACC_MODE[a] }), SHORT); }
 function shortMove(a) { openTx('tr', '', { from: a, to: SHORT.t.account, amount: payLack(), pend: true }); }
 function shortLoan() { const { t } = SHORT, a = payStop(t) ? 'caisse' : t.account; openLoan({ pend: true, account: a, amount: payNeed() - balanceAt(undefined, a), label: t.label, date: t.date }); }
 const shortLine = t => $t`<div class="prev"><div class="mv"><div><b>${esc(t.label)}</b><span class="small muted">${esc(payeeOf(t) || $x(t.cat))}</span></div><span class="num">${ar(t.amount)}</span></div></div>`;

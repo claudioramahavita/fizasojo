@@ -61,6 +61,14 @@ La page « Vaovao » (Actualités) réunit les nouvelles, les événements, les 
 - **Annuler une suppression** : toute suppression passe par `withUndo()`, qui remet les fiches comme avant pendant dix secondes. Le journal garde les deux lignes.
 - **Taille du texte** : chaque taille est écrite `calc(Npx*var(--fs))`, ou `--fb` pour les grands titres et les montants.
 
+## Page du membre, messages Mobile Money et bulletin
+
+- **`kaonty.html`** (« compte ») : une page à part, en un seul petit fichier, qui s'ouvre sans compte. `#k=` montre la situation d'un membre (ce qui reste à payer, ses mois, ses derniers paiements, où payer) ; `#b=` montre le bulletin du mois. Tout est dans le lien, après le `#` : rien ne passe par un serveur, et la page ne change pas d'elle-même. Ses textes, dans les deux langues, sont dans la page. Elle suit le format de `pageData` et `buData` (`assets/membre.js`) : les deux changent ensemble.
+- **« J'ai payé »** : le membre prépare un message avec un lien `#p=`. Rien n'entre dans les données : la personne qui gère l'ouvre, vérifie que l'argent est arrivé, puis encaisse.
+- **Lire un message** (`smsRead`) : reconnaît la somme, les frais, la personne, la date et la référence d'un message MVola, Orange Money ou Airtel Money, en français, en malgache ou en anglais. La référence (`note: 'Réf. …'`) évite de noter deux fois le même paiement (`txOfRef`).
+- **Tournée des rappels** (`openTour`) : un message par personne, avec le lien vers sa page. La date du dernier rappel est gardée dans `rem`.
+- **Partager vers l'application** : sur Android, un message, une photo ou une sauvegarde partagé depuis une autre application arrive par `share_target` (`manifest.webmanifest`, `shared` dans `sw.js`, `shareIn` dans `assets/membre.js`). Le contenu ne quitte pas l'appareil.
+
 ## Plusieurs fenêtres et plusieurs appareils
 
 Deux fenêtres ouvertes sur le même appareil, ou deux appareils reliés au même Drive, ne s'écrasent jamais : leurs saisies sont réunies (`mergeData` dans `assets/sync.js`). Sur l'appareil, les données sont rangées sous une forme plus petite (`toText`, `fromText`) ; les fichiers de sauvegarde gardent la forme complète.
